@@ -29,13 +29,14 @@ def render_html(result) -> str:
     """Render a static HTML report; all finding-controlled text is HTML-escaped."""
     summary = result.to_dict()
     metric_cards = [
+        ("Observed risk index", f"{summary['observed_risk_index']}/100 · {summary['observed_risk_rating']}"),
         ("Total findings", summary["finding_count"]),
         ("Actionable", summary["actionable_count"]),
         ("Suppressed", summary["suppressed_count"]),
         ("Baseline matches", summary["baselined_count"]),
     ]
     metrics = "".join(
-        f'<div class="metric"><strong>{value}</strong>{escape(label)}</div>'
+        f'<div class="metric"><strong>{escape(str(value))}</strong>{escape(label)}</div>'
         for label, value in metric_cards
     )
 
@@ -96,7 +97,7 @@ def render_html(result) -> str:
 <h2>Findings ({len(result.findings)})</h2>
 {"".join(finding_cards)}
 </section>
-<footer>Static report. Findings require human review; a clean scan is not proof of security.</footer>
+<footer>Risk index is a heuristic triage aid, not a security certification. Findings require human review; a clean scan is not proof of security.</footer>
 </main>
 </body>
 </html>
