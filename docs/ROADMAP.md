@@ -77,7 +77,8 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [ ] Add validated framework-specific control mappings and compliance evidence exports.
 - [x] Add offline security trend analytics across timestamped JSON scan reports.
 - [x] Add opt-in, summary-only Slack scan notifications with a validated webhook boundary.
-- [ ] Add automated workflow-failure monitoring and broader notification integrations.
+- [x] Add optional Slack failure alerts for main-branch Python CI and security workflow runs; PR runs do not receive the webhook secret.
+- [ ] Add broader monitoring integrations and failure telemetry.
 - [x] Add operational runbooks for CI monitoring, scan failures, finding triage, evidence handling, and release operations.
 - [x] Add tag-triggered GitHub release automation with isolated build/release permissions, test/lint gates, and wheel/source archive verification.
 - [x] Refresh the threat model for image scanning, supply-chain pinning, suppressions, baselines, fix previews, and service foundations.
