@@ -504,6 +504,53 @@ resource "azurerm_key_vault" "private_vault" {
     assert "terraform/azure-public-network-access/private_vault" not in rule_ids
 
 
+def test_terraform_policy_detects_unrestricted_aws_iam_role_trust(tmp_path):
+    import json
+
+    open_trust = json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Principal": {"AWS": "*"},
+            "Action": "sts:AssumeRole",
+        }],
+    })
+    conditional_trust = json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": "sts:AssumeRole",
+            "Condition": {"StringEquals": {"sts:ExternalId": "expected"}},
+        }],
+    })
+    scoped_trust = json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Principal": {"AWS": "arn:aws:iam::123456789012:root"},
+            "Action": "sts:AssumeRole",
+        }],
+    })
+    (tmp_path / "iam_roles.tf").write_text(
+        "resource \"aws_iam_role\" \"open_role\" {\n"
+        f"  assume_role_policy = {json.dumps(open_trust)}\n"
+        "}\n"
+        "resource \"aws_iam_role\" \"conditional_role\" {\n"
+        f"  assume_role_policy = {json.dumps(conditional_trust)}\n"
+        "}\n"
+        "resource \"aws_iam_role\" \"scoped_role\" {\n"
+        f"  assume_role_policy = {json.dumps(scoped_trust)}\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "terraform/aws-iam-role-wildcard-trust/open_role/0" in rule_ids
+    assert "terraform/aws-iam-role-wildcard-trust/conditional_role/0" not in rule_ids
+    assert "terraform/aws-iam-role-wildcard-trust/scoped_role/0" not in rule_ids
+
+
 def test_terraform_policy_detects_public_static_s3_bucket_policies(tmp_path):
     import json
 
