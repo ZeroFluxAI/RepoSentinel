@@ -39,7 +39,7 @@ The command returns exit code 1 when configured checks report findings, 0 when n
 
 ## GitHub Actions
 
-The workflow in .github/workflows/security.yml runs on pushes and pull requests. It uses read-only repository permissions for scanning and grants security-events: write only to the SARIF upload job. Code scanning availability depends on repository plan and settings.
+The workflow in .github/workflows/security.yml runs on pushes and pull requests. It grants contents: read and security-events: write at the security-job level so the job can upload SARIF; it does not grant repository content write access. Code scanning availability depends on repository plan and settings.
 
 ## Configuration
 
