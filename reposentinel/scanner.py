@@ -537,6 +537,53 @@ def _terraform_policy(root: Path) -> list[Finding]:
                         continue
                     identity = f"{resource_type}/{resource_name}"
 
+                    if resource_type == "aws_s3_bucket_public_access_block":
+                        disabled_controls = [
+                            key for key in (
+                                "block_public_acls",
+                                "block_public_policy",
+                                "ignore_public_acls",
+                                "restrict_public_buckets",
+                            )
+                            if attributes.get(key) is False
+                        ]
+                        if disabled_controls:
+                            findings.append(Finding(
+                                "terraform-policy", "high",
+                                f"{identity} disables S3 public-access protections",
+                                "Enable all S3 Block Public Access controls. Disabled controls: "
+                                + ", ".join(disabled_controls) + ".",
+                                str(manifest),
+                                rule_id=f"terraform/aws-s3-public-access-block/{resource_name}",
+                            ))
+
+                    if resource_type == "aws_db_instance":
+                        if attributes.get("publicly_accessible") is True:
+                            findings.append(Finding(
+                                "terraform-policy", "high",
+                                f"{identity} is publicly accessible",
+                                "Keep database instances in private subnets unless public access is explicitly required and tightly restricted.",
+                                str(manifest),
+                                rule_id=f"terraform/aws-rds-public/{resource_name}",
+                            ))
+                        if attributes.get("storage_encrypted") is False:
+                            findings.append(Finding(
+                                "terraform-policy", "high",
+                                f"{identity} has storage encryption disabled",
+                                "Enable storage encryption for the database instance.",
+                                str(manifest),
+                                rule_id=f"terraform/aws-rds-unencrypted/{resource_name}",
+                            ))
+
+                    if resource_type == "aws_ebs_volume" and attributes.get("encrypted") is False:
+                        findings.append(Finding(
+                            "terraform-policy", "high",
+                            f"{identity} has volume encryption disabled",
+                            "Enable EBS volume encryption and use an approved KMS key where required.",
+                            str(manifest),
+                            rule_id=f"terraform/aws-ebs-unencrypted/{resource_name}",
+                        ))
+
                     if resource_type in {"aws_s3_bucket", "aws_s3_bucket_acl"}:
                         acl = attributes.get("acl")
                         if isinstance(acl, str) and acl.lower() in {
