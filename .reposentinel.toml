@@ -1,15 +1,3 @@
-[scan]
-exclude = [
-  ".git",
-  ".venv",
-  "venv",
-  "__pycache__",
-  "node_modules",
-  "dist",
-  "build",
-  ".pytest_cache"
-]
-
 [checks]
 local_policy = true
 gitleaks = true
