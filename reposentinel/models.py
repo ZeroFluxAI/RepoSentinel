@@ -15,6 +15,9 @@ class Finding:
     path: str | None = None
     line: int | None = None
     rule_id: str | None = None
+    suppressed: bool = False
+    suppression_reason: str | None = None
+    suppression_expires: str | None = None
 
     @property
     def fingerprint(self) -> str:
@@ -47,7 +50,7 @@ class ScanResult:
 
     @property
     def has_findings(self) -> bool:
-        return any(item.severity.lower() != "info" for item in self.findings)
+        return any(item.severity.lower() != "info" and not item.suppressed for item in self.findings)
 
     def to_dict(self) -> dict[str, Any]:
         return {
