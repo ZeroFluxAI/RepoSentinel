@@ -32,15 +32,15 @@ def load_config(root: Path, profile: str = "balanced") -> dict:
         raise ValueError(f"Unknown RepoSentinel policy profile: {profile}")
     config = {section: values.copy() for section, values in DEFAULTS.items()}
     path = root / ".reposentinel.toml"
-    if not path.is_file():
-        # Strict mode is profile-controlled and cannot be weakened by repository config.
+    if path.is_file():
+        with path.open("rb") as handle:
+            supplied = tomllib.load(handle)
+        for section, values in supplied.items():
+            if section == "suppressions" and isinstance(values, list):
+                config[section] = values
+            elif isinstance(values, dict) and section in config:
+                config[section].update(values)
+
+    # Strict mode is profile-controlled and cannot be weakened by repository config.
     config["policy"]["strict_mode"] = profile == "strict"
-    return config
-    with path.open("rb") as handle:
-        supplied = tomllib.load(handle)
-    for section, values in supplied.items():
-        if section == "suppressions" and isinstance(values, list):
-            config[section] = values
-        elif isinstance(values, dict) and section in config:
-            config[section].update(values)
     return config
