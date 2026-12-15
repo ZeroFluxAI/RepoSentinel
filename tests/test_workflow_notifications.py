@@ -11,7 +11,7 @@ def _workflow(root, name):
 def test_ci_failure_notification_is_main_only_read_only_and_secret_gated():
     root = Path(__file__).resolve().parents[1]
     job = _workflow(root, "ci.yml")["jobs"]["notify-failure"]
-    assert job["needs"] == ["test"]
+    assert job["needs"] == ["test", "build"]
     assert "failure()" in job["if"]
     assert "github.event_name != 'pull_request'" in job["if"]
     assert "github.ref == 'refs/heads/main'" in job["if"]
@@ -31,3 +31,13 @@ def test_security_failure_notification_waits_for_all_security_jobs():
     assert "github.event_name != 'pull_request'" in job["if"]
     assert job["permissions"] == {"contents": "read"}
     assert all("uses" not in step for step in job["steps"])
+
+
+def test_ci_builds_and_smoke_tests_distributions_after_the_test_matrix():
+    root = Path(__file__).resolve().parents[1]
+    jobs = _workflow(root, "ci.yml")["jobs"]
+    build = jobs["build"]
+    assert build["needs"] == ["test"]
+    assert build["permissions"] == {"contents": "read"}
+    names = {step["name"] for step in build["steps"]}
+    assert {"Build wheel and source distribution", "Install built wheel and smoke-test CLI"} <= names
