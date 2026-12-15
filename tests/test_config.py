@@ -16,3 +16,9 @@ def test_user_config_overrides_defaults(tmp_path: Path):
     config = load_config(tmp_path)
     assert config["checks"]["semgrep"] is False
     assert config["checks"]["gitleaks"] is True
+
+
+def test_policy_profiles_select_expected_strictness(tmp_path: Path):
+    assert load_config(tmp_path, "strict")["policy"]["strict_mode"] is True
+    assert load_config(tmp_path, "balanced")["policy"]["strict_mode"] is False
+    assert load_config(tmp_path, "baseline")["policy"]["strict_mode"] is False
