@@ -229,7 +229,9 @@ def scan(root: Path, local_only: bool = False) -> ScanResult:
         result.checks["local-policy"] = "completed"
 
     if local_only:
-        return result
+        result.deduplicate_findings()
+        result.deduplicate_findings()
+    return result
 
     if checks.get("gitleaks", True):
         executable = shutil.which("gitleaks")
