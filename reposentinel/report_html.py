@@ -88,7 +88,6 @@ def render_html(result: ScanResult) -> str:
 <header>
 <h1>RepoSentinel security report</h1>
 <p class="muted">Target: {escape(result.target)}</p>
-<p class="muted">Generated at: {escape(result.generated_at)}</p>
 </header>
 <section class="summary" aria-label="Scan summary">{metrics}</section>
 <section class="checks">
