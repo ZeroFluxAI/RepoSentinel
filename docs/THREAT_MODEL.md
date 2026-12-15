@@ -45,6 +45,8 @@ The initial release does not perform dynamic application testing, exploit valida
 | Cross-tenant scan metadata access | SQLite job store queries are tenant-scoped, audit events are append-only, and scan claims/transitions are transactional | The store is a local foundation only; API authentication, authorization middleware, production isolation, and audit logging are not implemented |
 | Unsafe repository checkout or code execution in a future service | Architecture contract prohibits arbitrary paths/URLs and execution of repository build scripts | HTTP service and isolated worker controls are not deployed; do not expose the API publicly |
 
+| Unintended disclosure to AI providers | AI explanations are disabled by default, restricted to loopback Ollama endpoints, and transmit only normalized finding metadata | Local model processes and generated explanations remain untrusted; findings may still contain sensitive repository metadata, and users must review explanations before acting |
+
 ## Container image scanning boundary
 
 Trivy image scanning runs only when a caller explicitly supplies one or more image references. It does not automatically pull images referenced by Dockerfiles. The scan may access a registry and Trivy's vulnerability database; operators should use approved registries, pinned image digests, and controlled egress in CI.
