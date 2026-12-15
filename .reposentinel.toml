@@ -13,3 +13,7 @@ kubernetes_policy = true
 reject_write_all_workflow_permissions = true
 # Warn when a workflow omits an explicit top-level permissions declaration.
 require_explicit_workflow_permissions = true
+
+# Optional project license policy. Deny entries are SPDX identifiers.
+# require_declared_license = false
+# denied_licenses = ["AGPL-3.0-only", "GPL-3.0-only"]
