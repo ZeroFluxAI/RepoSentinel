@@ -40,7 +40,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 ## Phase 3 — Developer and security workflows
 
 - [x] Add exact-fingerprint, reason-required finding suppressions with mandatory expiry and stale/expired reporting.
-- [ ] Add baseline management and regression-only scan mode.
+- [x] Add deterministic versioned fingerprint baselines and regression-only scans.
 - [ ] Add remediation guidance and safe fix previews.
 - [ ] Add strict, balanced, and baseline policy profiles.
 - [ ] Add structured scan summaries and pull-request annotations.
