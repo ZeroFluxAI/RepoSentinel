@@ -18,6 +18,16 @@ When the target is a Git repository, RepoSentinel also runs Gitleaks against com
 
 ## Commands
 
+Select a policy profile:
+
+```bash
+reposentinel scan . --profile balanced
+reposentinel scan . --profile strict
+reposentinel scan . --profile baseline --baseline .reposentinel-baseline.json
+```
+
+`strict` elevates missing workflow permissions and missing Dockerfile `USER` declarations. `baseline` uses balanced policy checks and returns failure only for new findings; it requires an existing baseline.
+
 Run all enabled checks:
 
 ```bash
