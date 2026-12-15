@@ -230,8 +230,7 @@ def scan(root: Path, local_only: bool = False) -> ScanResult:
 
     if local_only:
         result.deduplicate_findings()
-        result.deduplicate_findings()
-    return result
+        return result
 
     if checks.get("gitleaks", True):
         executable = shutil.which("gitleaks")
@@ -287,4 +286,5 @@ def scan(root: Path, local_only: bool = False) -> ScanResult:
                 result.findings.extend(_parse_pip_audit(run))
                 result.checks["pip-audit"] = "completed"
 
+    result.deduplicate_findings()
     return result
