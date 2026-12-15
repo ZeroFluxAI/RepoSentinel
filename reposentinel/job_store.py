@@ -178,8 +178,10 @@ class ScanJobStore:
         name: str,
         default_branch: str = "main",
         provider: str = "github",
+        actor_id: str = "system",
     ) -> dict:
         tenant_id = _validate_identifier(tenant_id, "tenant ID")
+        actor_id = _validate_identifier(actor_id, "actor ID")
         repository_id = _validate_identifier(repository_id, "repository ID")
         owner = _validate_identifier(owner, "repository owner")
         name = _validate_identifier(name, "repository name")
@@ -190,6 +192,7 @@ class ScanJobStore:
         if provider != "github":
             raise ValueError("Only the GitHub provider is currently supported.")
         with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
             try:
                 connection.execute(
                     """INSERT INTO repositories
@@ -197,7 +200,19 @@ class ScanJobStore:
                        VALUES (?, ?, ?, ?, ?, ?, ?)""",
                     (repository_id, tenant_id, provider, owner, name, default_branch, _now()),
                 )
+                self._write_audit(
+                    connection, tenant_id, actor_id, "repository.registered",
+                    "repository", repository_id,
+                    {
+                        "provider": provider,
+                        "owner": owner,
+                        "name": name,
+                        "default_branch": default_branch,
+                    },
+                )
+                connection.commit()
             except sqlite3.IntegrityError as exc:
+                connection.rollback()
                 raise ValueError("Repository is already registered or its ID is in use.") from exc
         return {
             "repository_id": repository_id,
