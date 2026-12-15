@@ -6,9 +6,10 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-import yaml
 import hcl2
+import yaml
 from hcl2 import SerializationOptions
+from lark.exceptions import UnexpectedInput
 
 from .config import load_config
 from .models import Finding, ScanResult
@@ -517,7 +518,7 @@ def _terraform_policy(root: Path) -> list[Finding]:
                 rule_id="terraform/unreadable",
             ))
             continue
-        except Exception:
+        except (UnexpectedInput, ValueError):
             findings.append(Finding(
                 "terraform-policy", "warning", "Terraform syntax could not be parsed",
                 "The Terraform file could not be parsed; policy coverage for this file is incomplete.",
