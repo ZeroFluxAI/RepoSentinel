@@ -4,6 +4,7 @@ import json
 import re
 import sqlite3
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from pathlib import Path
 _IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 _IDEMPOTENCY_KEY = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 _ERROR_CODE = re.compile(r"^[a-z0-9_.-]{1,64}$")
+_BRANCH = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,254}$")
 _PROFILES = {"strict", "balanced", "baseline"}
 _SUMMARY_FIELDS = {
     "finding_count",
@@ -40,7 +42,7 @@ class ScanJobStore:
     def __init__(self, database_path: Path):
         self.database_path = Path(database_path)
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.executescript("""
                 CREATE TABLE IF NOT EXISTS repositories (
                     repository_id TEXT PRIMARY KEY,
@@ -84,6 +86,14 @@ class ScanJobStore:
         connection.execute("PRAGMA busy_timeout = 10000")
         return connection
 
+    @contextmanager
+    def _connection(self):
+        connection = self._connect()
+        try:
+            yield connection
+        finally:
+            connection.close()
+
     def register_repository(
         self,
         tenant_id: str,
@@ -97,7 +107,10 @@ class ScanJobStore:
         repository_id = _validate_identifier(repository_id, "repository ID")
         owner = _validate_identifier(owner, "repository owner")
         name = _validate_identifier(name, "repository name")
-        default_branch = _validate_identifier(default_branch, "default branch")
+        if not isinstance(default_branch, str) or not _BRANCH.fullmatch(default_branch):
+            raise ValueError("Invalid default branch.")
+        if ".." in default_branch or "//" in default_branch or default_branch.endswith("/"):
+            raise ValueError("Invalid default branch.")
         if provider != "github":
             raise ValueError("Only the GitHub provider is currently supported.")
         with self._connect() as connection:
@@ -135,7 +148,10 @@ class ScanJobStore:
             raise ValueError("The baseline profile requires a baseline ID.")
         if baseline_id is not None:
             baseline_id = _validate_identifier(baseline_id, "baseline ID")
-        if idempotency_key is not None and not _IDEMPOTENCY_KEY.fullmatch(idempotency_key):
+        if idempotency_key is not None and (
+            not isinstance(idempotency_key, str)
+            or not _IDEMPOTENCY_KEY.fullmatch(idempotency_key)
+        ):
             raise ValueError("Invalid idempotency key.")
 
         with self._connect() as connection:
