@@ -79,3 +79,59 @@ def test_sbom_schema_validation_rejects_invalid_component(tmp_path):
     bom["components"] = [{"type": "not-a-valid-component-type", "name": "bad"}]
     with pytest.raises(ValueError, match="failed schema validation"):
         validate_sbom(bom)
+
+
+def test_sbom_includes_python_project_and_lockfile_ecosystems(tmp_path):
+    (tmp_path / "pyproject.toml").write_text(
+        '''
+[project]
+dependencies = ["packaging>=24.0", "typing-extensions==4.12.2"]
+
+[project.optional-dependencies]
+dev = ["ruff>=0.6"]
+''',
+        encoding="utf-8",
+    )
+    (tmp_path / "requirements-dev.txt").write_text("pytest==8.3.4\\n", encoding="utf-8")
+    (tmp_path / "poetry.lock").write_text(
+        '''
+[[package]]
+name = "requests"
+version = "2.32.3"
+[[package]]
+name = "urllib3"
+version = "2.2.3"
+''',
+        encoding="utf-8",
+    )
+    (tmp_path / "uv.lock").write_text(
+        '''
+[[package]]
+name = "httpx"
+version = "0.27.2"
+''',
+        encoding="utf-8",
+    )
+    (tmp_path / "Pipfile.lock").write_text(
+        json.dumps({
+            "default": {"flask": {"version": "==3.0.0"}},
+            "develop": {"coverage": {"version": "==7.6.1"}},
+        }),
+        encoding="utf-8",
+    )
+    bom = generate_sbom(tmp_path)
+    by_name = {item["name"]: item for item in bom["components"]}
+    assert by_name["typing-extensions"]["version"] == "4.12.2"
+    assert "version" not in by_name["packaging"]
+    assert by_name["requests"]["version"] == "2.32.3"
+    assert by_name["httpx"]["version"] == "0.27.2"
+    assert by_name["flask"]["version"] == "3.0.0"
+    assert by_name["coverage"]["version"] == "7.6.1"
+    assert by_name["pytest"]["version"] == "8.3.4"
+    validate_sbom(bom)
+
+
+def test_invalid_python_lockfile_shape_fails_clearly(tmp_path):
+    (tmp_path / "poetry.lock").write_text('package = "not-an-array"\\n', encoding="utf-8")
+    with pytest.raises(TypeError, match="package array"):
+        generate_sbom(tmp_path)
