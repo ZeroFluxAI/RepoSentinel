@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import hcl2
 import yaml
@@ -258,8 +259,6 @@ def _npm_lockfile_policy(root: Path) -> list[Finding]:
         resolved = package.get("resolved")
         if not isinstance(resolved, str):
             continue
-        from urllib.parse import urlsplit
-
         parsed = urlsplit(resolved)
         if parsed.scheme.lower() == "http":
             findings.append(Finding(
