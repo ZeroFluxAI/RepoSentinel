@@ -54,11 +54,16 @@ def main() -> int:
     parser.add_argument("target", nargs="?", default=".", help="Repository directory (default: current directory)")
     parser.add_argument("--local-only", action="store_true", help="Run only RepoSentinel's built-in policy checks")
     parser.add_argument("--format", choices=("text", "json", "sarif"), default="text", help="Output format")
-    parser.add_argument("--output", help="Write report to a file instead of stdout")\n    parser.add_argument("--sbom-output", help="Write a CycloneDX 1.5 SBOM from requirements.txt and package-lock.json")
+    parser.add_argument("--output", help="Write report to a file instead of stdout")
+    parser.add_argument("--sbom-output", help="Write a CycloneDX 1.5 SBOM from requirements.txt and package-lock.json")
     args = parser.parse_args()
 
     try:
-        target = Path(args.target)\n        result = scan(target, local_only=args.local_only)\n        if args.sbom_output:\n            component_count = write_sbom(target, Path(args.sbom_output))\n            print(f"SBOM written: {args.sbom_output} ({component_count} components)", file=sys.stderr)
+        target = Path(args.target)
+        result = scan(target, local_only=args.local_only)
+        if args.sbom_output:
+            component_count = write_sbom(target, Path(args.sbom_output))
+            print(f"SBOM written: {args.sbom_output} ({component_count} components)", file=sys.stderr)
     except (OSError, ValueError, TimeoutError, subprocess.TimeoutExpired) as exc:
         print(f"RepoSentinel error: {exc}", file=sys.stderr)
         return 2
