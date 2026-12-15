@@ -18,7 +18,7 @@
 
 - GitHub Actions workflows pin third-party actions to full commit SHAs. Current first-party checkout/setup/artifact actions use Node 24-compatible releases.
 - Repository analysis runs with read-only contents permission. SARIF upload is isolated in a separate job with security-events write permission.
-- Release builds run with read-only repository permissions plus narrowly scoped OIDC/attestation permissions. The separate release job receives contents write only after the build job succeeds, does not check out or execute repository source, and verifies downloaded artifact attestations before publishing.
+- Release builds first run a blocking OSV scan of runtime dependencies and verify the built package version matches the requested tag. The build job uses read-only repository permissions plus narrowly scoped OIDC/attestation permissions. The separate release job receives contents write only after the build job succeeds, does not check out or execute repository source, and verifies downloaded artifact attestations before publishing.
 - Gitleaks findings are normalized without copying secret values or matched text into RepoSentinel findings. Gitleaks execution diagnostics are withheld from report output.
 - HTML finding-controlled values are escaped and the static report uses a restrictive Content Security Policy.
 - Local AI explanations are opt-in, restricted to loopback Ollama endpoints, disable environment proxy handling, send normalized finding metadata only, cap the response size, and treat generated text as untrusted.
