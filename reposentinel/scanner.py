@@ -215,7 +215,7 @@ def _parse_semgrep(result: subprocess.CompletedProcess[str]) -> list[Finding]:
 def _parse_gitleaks(report: str) -> list[Finding]:
     """Normalize Gitleaks JSON without ever copying secret or match values."""
     try:
-        data = json.loads(report or "[]")
+        data = json.loads(report)
     except json.JSONDecodeError:
         return [Finding("gitleaks", "warning", "Could not parse Gitleaks report",
                         "Gitleaks produced invalid JSON; secret details were not included.")]
@@ -488,6 +488,25 @@ def _kubernetes_policy(root: Path) -> list[Finding]:
     return findings
 
 
+
+def _load_gitleaks_report(report_path: Path, check: str) -> tuple[list[Finding], bool]:
+    """Load a Gitleaks report and fail closed when it is missing or malformed."""
+    try:
+        report = report_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return [Finding(
+            check, "warning", "Gitleaks report unavailable",
+            "The scanner did not produce a readable report; this check cannot be treated as clean.",
+        )], False
+    findings = _parse_gitleaks(report)
+    parse_failed = bool(findings) and findings[0].title in {
+        "Could not parse Gitleaks report", "Invalid Gitleaks report"
+    }
+    for finding in findings:
+        finding.check = check
+    return findings, not parse_failed
+
+
 def scan(root: Path, local_only: bool = False) -> ScanResult:
     root = root.resolve()
     if not root.is_dir():
@@ -532,13 +551,9 @@ def scan(root: Path, local_only: bool = False) -> ScanResult:
                     ))
                     result.checks["gitleaks"] = "error"
                 else:
-                    try:
-                        report = report_path.read_text(encoding="utf-8") if report_path.exists() else "[]"
-                    except (OSError, UnicodeError):
-                        report = ""
-                    parsed = _parse_gitleaks(report)
+                    parsed, report_ok = _load_gitleaks_report(report_path, "gitleaks")
                     result.findings.extend(parsed)
-                    result.checks["gitleaks"] = "completed"
+                    result.checks["gitleaks"] = "completed" if report_ok else "error"
 
             if checks.get("gitleaks_history", True):
                 git = shutil.which("git")
@@ -564,17 +579,13 @@ def scan(root: Path, local_only: bool = False) -> ScanResult:
                                 ))
                                 result.checks["gitleaks-history"] = "error"
                             else:
-                                try:
-                                    history_report = (
-                                        report_path.read_text(encoding="utf-8")
-                                        if report_path.exists() else "[]"
-                                    )
-                                except (OSError, UnicodeError):
-                                    history_report = ""
-                                for finding in _parse_gitleaks(history_report):
-                                    finding.check = "gitleaks-history"
-                                    result.findings.append(finding)
-                                result.checks["gitleaks-history"] = "completed"
+                                parsed, report_ok = _load_gitleaks_report(
+                                    report_path, "gitleaks-history"
+                                )
+                                result.findings.extend(parsed)
+                                result.checks["gitleaks-history"] = (
+                                    "completed" if report_ok else "error"
+                                )
 
     if not checks.get("gitleaks", True) and checks.get("gitleaks_history", True):
         result.checks["gitleaks-history"] = "skipped: Gitleaks check is disabled"
