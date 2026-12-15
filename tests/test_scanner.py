@@ -210,3 +210,16 @@ def test_invalid_permission_scope_value_is_flagged(tmp_path: Path):
     _write_workflow(tmp_path, "permissions:\n  contents: admin\n")
     result = scan(tmp_path, local_only=True)
     assert any("Invalid permission level for contents" in item.title for item in result.findings)
+
+
+def test_dockerfile_policy_reports_root_latest_and_remote_add(tmp_path: Path):
+    dockerfile = tmp_path / "Dockerfile"
+    dockerfile.write_text(
+        "FROM python:latest\nUSER root\nADD https://example.com/app.tar.gz /tmp/app.tar.gz\n",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "dockerfile/unpinned-base-image" in rule_ids
+    assert "dockerfile/user-root" in rule_ids
+    assert "dockerfile/remote-add" in rule_ids
