@@ -56,6 +56,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Add regression tests for suppression expiry, baseline integrity, stale entries, and SARIF baseline states.
 
 - [x] Add a versioned, transparent observed-risk index to JSON and HTML reports; suppressed findings are excluded and baseline findings remain counted.
+- [x] Add escaped GitHub Actions priority annotations for new evidence-backed risk candidates, excluding baseline-only candidates and paths outside the scanned repository.
 
 ## Phase 4 — Platform architecture
 
