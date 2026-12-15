@@ -2,7 +2,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from reposentinel.scanner import _parse_gitleaks, _parse_pip_audit, scan
+from reposentinel.scanner import _parse_gitleaks, _parse_pip_audit, _parse_semgrep, scan
 
 
 def _write_workflow(tmp_path: Path, content: str) -> None:
@@ -111,3 +111,9 @@ def test_duplicate_top_level_permissions_keys_are_rejected(tmp_path: Path):
     finding = next(item for item in result.findings if item.title == "Invalid workflow YAML")
     assert finding.severity == "high"
     assert finding.rule_id == "workflow/invalid-yaml"
+
+
+def test_semgrep_parser_rejects_unexpected_json_shape():
+    findings = _parse_semgrep(subprocess.CompletedProcess([], 0, "[]", ""))
+    assert len(findings) == 1
+    assert findings[0].title == "Invalid Semgrep report"
