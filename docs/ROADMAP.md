@@ -91,7 +91,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 
 ## SBOM scope
 
-The current generator inventories requirements text files, PEP 621 project dependencies, Poetry/uv/PDM lockfiles, Pipfile.lock, and npm package-lock entries. It does not resolve every Python transitive dependency or inspect deployed artifacts. CycloneDX 1.5 JSON output is validated against the official strict schema; SPDX output and broader ecosystem coverage remain open.
+The current generator inventories requirements text files, PEP 621 project dependencies, Poetry/uv/PDM lockfiles, Pipfile.lock, npm package-lock entries, pnpm/Yarn lockfiles, Cargo.lock, and Go go.sum module/version entries. It does not resolve every Python transitive dependency, infer Go package reachability from go.sum, or inspect deployed artifacts. CycloneDX 1.5 JSON output is validated against the official strict schema; SPDX 2.3 output is generated from the same supported inventory.
 
 ## Verification rule
 
