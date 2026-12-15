@@ -989,6 +989,56 @@ def _terraform_policy(root: Path) -> list[Finding]:
                             str(manifest), rule_id=f"terraform/aws-public-ip/{resource_name}",
                         ))
 
+                    if resource_type == "aws_iam_role":
+                        raw_trust_policy = attributes.get("assume_role_policy")
+                        try:
+                            trust_document = (
+                                json.loads(raw_trust_policy)
+                                if isinstance(raw_trust_policy, str) else None
+                            )
+                        except json.JSONDecodeError:
+                            trust_document = None
+                        trust_statements = (
+                            trust_document.get("Statement", [])
+                            if isinstance(trust_document, dict) else []
+                        )
+                        if isinstance(trust_statements, dict):
+                            trust_statements = [trust_statements]
+                        if isinstance(trust_statements, list):
+                            for index, statement in enumerate(trust_statements):
+                                if not isinstance(statement, dict):
+                                    continue
+                                if str(statement.get("Effect", "")).strip().lower() != "allow":
+                                    continue
+                                if statement.get("Condition"):
+                                    continue
+                                actions = statement.get("Action", [])
+                                actions = [actions] if isinstance(actions, str) else actions
+                                if not any(
+                                    str(action).strip().lower() in {
+                                        "sts:assumerole", "sts:*", "*"
+                                    }
+                                    for action in actions
+                                ):
+                                    continue
+                                principal = statement.get("Principal")
+                                aws_principal = (
+                                    principal.get("AWS")
+                                    if isinstance(principal, dict) else principal
+                                )
+                                principals = (
+                                    aws_principal if isinstance(aws_principal, list)
+                                    else [aws_principal]
+                                )
+                                if any(str(value).strip() == "*" for value in principals):
+                                    findings.append(Finding(
+                                        "terraform-policy", "high",
+                                        f"{identity} trusts any AWS principal",
+                                        "The static role trust policy allows an unconditional wildcard AWS principal to assume the role. Restrict trusted account, role, or federated identities and add required conditions.",
+                                        str(manifest),
+                                        rule_id=f"terraform/aws-iam-role-wildcard-trust/{resource_name}/{index}",
+                                    ))
+
                     if resource_type == "aws_iam_policy":
                         policy = attributes.get("policy")
                         statements = policy.get("Statement", []) if isinstance(policy, dict) else []
