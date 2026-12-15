@@ -1,6 +1,6 @@
 """Opt-in, loopback-only AI explanations through a local Ollama service."""
 
-import json
+import json  # noqa: I001
 from urllib.error import URLError
 from urllib.parse import urlsplit, urlunsplit
 from urllib.request import Request, urlopen
@@ -28,7 +28,9 @@ def _ollama_endpoint(base_url: str) -> str:
     ):
         raise ValueError("AI explanations are restricted to a local Ollama URL such as http://127.0.0.1:11434.")
     try:
-        parsed.port
+        port = parsed.port
+        if port is not None and port < 1:
+            raise ValueError("Invalid local Ollama port.")
     except ValueError as exc:
         raise ValueError("Invalid local Ollama port.") from exc
     return urlunsplit((parsed.scheme, parsed.netloc, "/api/generate", "", ""))
@@ -83,14 +85,14 @@ def explain_findings(result, model: str, base_url: str = "http://127.0.0.1:11434
     except (OSError, UnicodeError, json.JSONDecodeError, URLError, TimeoutError) as exc:
         raise RuntimeError("Local Ollama explanation request failed; no AI explanation was added.") from exc
     if not isinstance(data, dict) or not isinstance(data.get("response"), str):
-        raise RuntimeError("Local Ollama returned an invalid response envelope.")
+        raise ValueError("Local Ollama returned an invalid response envelope.")
     try:
         generated = json.loads(data["response"])
     except json.JSONDecodeError as exc:
         raise RuntimeError("Local Ollama returned explanations that were not valid JSON.") from exc
     explanations = generated.get("explanations") if isinstance(generated, dict) else None
     if not isinstance(explanations, list):
-        raise RuntimeError("Local Ollama response must contain an explanations array.")
+        raise ValueError("Local Ollama response must contain an explanations array.")
 
     allowed = {item.fingerprint: item for item in findings}
     applied = 0
