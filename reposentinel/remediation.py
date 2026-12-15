@@ -4,6 +4,7 @@ from .models import Finding, ScanResult
 
 _GUIDANCE = {
     "workflow/missing-permissions": "Declare top-level workflow permissions and grant only the scopes and access levels required by the workflow.",
+    "workflow/unpinned-action": "Pin the action or reusable workflow to a full 40-character commit SHA, keep the release tag in a comment, and update the pin through a reviewed process.",
     "workflow/write-all": "Replace write-all with explicit least-privilege permissions; prefer read-only defaults and elevate only the job that needs write access.",
     "workflow/job-write-all": "Replace job-level write-all with explicit permissions limited to that job's required scopes.",
     "dockerfile/user-root": "Run the application as a dedicated non-root user. Create the user explicitly and verify file ownership and runtime requirements before changing the image.",
