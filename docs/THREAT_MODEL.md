@@ -47,6 +47,8 @@ The initial release does not perform dynamic application testing, exploit valida
 
 | Unintended disclosure to AI providers | AI explanations are disabled by default, restricted to loopback Ollama endpoints, and transmit only normalized finding metadata | Local model processes and generated explanations remain untrusted; findings may still contain sensitive repository metadata, and users must review explanations before acting |
 
+| Unintended disclosure through notifications | Slack notifications are disabled by default, require an environment-held webhook, validate the Slack HTTPS host/path, reject redirects, and transmit aggregate counts/risk/timestamp only | Scan metadata is still disclosed to Slack when explicitly enabled; protect the webhook secret and Slack workspace access |
+
 ## Container image scanning boundary
 
 Trivy image scanning runs only when a caller explicitly supplies one or more image references. It does not automatically pull images referenced by Dockerfiles. The scan may access a registry and Trivy's vulnerability database; operators should use approved registries, pinned image digests, and controlled egress in CI.
