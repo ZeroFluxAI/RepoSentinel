@@ -29,3 +29,11 @@ def test_cli_converts_scanner_timeout_to_exit_code_two(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["reposentinel", "scan", "."])
     assert cli.main() == 2
     assert "RepoSentinel error:" in capsys.readouterr().err
+
+
+def test_sarif_maps_informational_findings_to_note():
+    result = ScanResult(target="repo", findings=[
+        Finding("policy", "info", "Informational note", "No action required.", rule_id="policy/info")
+    ])
+    report = _sarif_report(result)
+    assert report["runs"][0]["results"][0]["level"] == "note"
