@@ -1169,3 +1169,61 @@ def test_npm_lockfile_policy_accepts_matching_manifest_and_https_sources(tmp_pat
         encoding="utf-8",
     )
     assert scanner._npm_lockfile_policy(tmp_path) == []
+
+
+def test_kubernetes_policy_detects_explicit_service_account_token_automount(tmp_path):
+    (tmp_path / "k8s_service_account_token.yaml").write_text(
+        """
+apiVersion: v1
+kind: Pod
+metadata:
+  name: token-mounted-pod
+spec:
+  automountServiceAccountToken: true
+  containers:
+    - name: app
+      image: example/app:1.0
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: token-disabled-deployment
+spec:
+  selector:
+    matchLabels:
+      app: token-disabled
+  template:
+    metadata:
+      labels:
+        app: token-disabled
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: app
+          image: example/app:1.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: token-default-pod
+spec:
+  containers:
+    - name: app
+      image: example/app:1.0
+""",
+        encoding="utf-8",
+    )
+
+    result = scan(tmp_path, local_only=True)
+    token_findings = [
+        item for item in result.findings
+        if item.rule_id and item.rule_id.startswith(
+            "kubernetes/service-account-token-automount/"
+        )
+    ]
+
+    assert len(token_findings) == 1
+    assert token_findings[0].severity == "warning"
+    assert token_findings[0].rule_id == (
+        "kubernetes/service-account-token-automount/token-mounted-pod"
+    )
