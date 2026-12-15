@@ -37,3 +37,14 @@ def test_sarif_maps_informational_findings_to_note():
     ])
     report = _sarif_report(result)
     assert report["runs"][0]["results"][0]["level"] == "note"
+
+
+def test_sarif_includes_opt_in_ai_explanation_as_property():
+    result = ScanResult(target="repo", findings=[
+        Finding(
+            "policy", "warning", "Finding", "Details.",
+            ai_explanation="Review and pin the action to a verified commit.",
+        )
+    ])
+    report = _sarif_report(result)
+    assert report["runs"][0]["results"][0]["properties"]["aiExplanation"].startswith("Review and pin")
