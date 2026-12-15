@@ -24,7 +24,7 @@ Run all enabled checks:
 reposentinel scan .
 ```
 
-Run built-in policy checks for GitHub Actions workflows, Dockerfiles, Kubernetes workload manifests, and Terraform files only:
+Run built-in policy checks for GitHub Actions workflows, Dockerfiles, Kubernetes workload manifests, and Terraform files (including initial AWS ingress, storage-encryption, and public-access checks) only:
 
 ```bash
 reposentinel scan . --local-only
