@@ -74,7 +74,8 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [ ] Expand preview-only remediation patches to more rules without guessing application-specific values.
 - [x] Add a scoped JSON security evidence bundle with explicit limitations and a SHA-256 integrity digest (not a signature or compliance attestation).
 - [ ] Add validated framework-specific control mappings and compliance evidence exports.
-- [ ] Add monitoring and operational runbooks.
+- [ ] Add automated monitoring integrations and failure notifications.
+- [x] Add operational runbooks for CI monitoring, scan failures, finding triage, evidence handling, and release operations.
 - [x] Add tag-triggered GitHub release automation with isolated build/release permissions, test/lint gates, and wheel/source archive verification.
 - [x] Refresh the threat model for image scanning, supply-chain pinning, suppressions, baselines, fix previews, and service foundations.
 - [ ] Complete an independent security review and release readiness checklist.
