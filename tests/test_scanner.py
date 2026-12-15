@@ -195,3 +195,18 @@ def test_scan_invokes_npm_audit_for_package_lock(tmp_path: Path, monkeypatch):
     result = scan(tmp_path)
     assert result.checks["npm-audit"] == "completed"
     assert any(item.check == "npm-audit" for item in result.findings)
+
+
+def test_job_level_write_all_permissions_are_flagged(tmp_path: Path):
+    _write_workflow(
+        tmp_path,
+        "name: CI\\njobs:\\n  build:\\n    permissions: write-all\\n",
+    )
+    result = scan(tmp_path, local_only=True)
+    assert any("Job build grants write-all" in item.title for item in result.findings)
+
+
+def test_invalid_permission_scope_value_is_flagged(tmp_path: Path):
+    _write_workflow(tmp_path, "permissions:\\n  contents: admin\\n")
+    result = scan(tmp_path, local_only=True)
+    assert any("Invalid permission level for contents" in item.title for item in result.findings)
