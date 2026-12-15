@@ -28,6 +28,8 @@ def test_slack_webhook_url_is_strictly_validated():
         _validate_slack_webhook("https://example.com/services/T123/B123/secret")
     with pytest.raises(ValueError):
         _validate_slack_webhook("https://hooks.slack.com/services/T123/B123/secret?token=leak")
+    with pytest.raises(ValueError, match="standard HTTPS port"):
+        _validate_slack_webhook("https://hooks.slack.com:444/services/T123/B123/secret")
 
 
 def test_slack_notification_sends_aggregate_metrics_only(monkeypatch):
