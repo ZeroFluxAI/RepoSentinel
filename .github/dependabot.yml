@@ -4,14 +4,26 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: monday
+      time: "04:15"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 5
     labels:
       - dependencies
       - security
+    commit-message:
+      prefix: ci
 
   - package-ecosystem: pip
     directory: /
     schedule:
       interval: weekly
+      day: monday
+      time: "04:00"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 5
     labels:
       - dependencies
       - security
+    commit-message:
+      prefix: deps
