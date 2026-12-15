@@ -94,6 +94,14 @@ reposentinel scan . --github-annotations
 
 The repository security workflow enables this option so built-in policy findings appear as workflow annotations. Annotation fields and messages are escaped before emission. The workflow also runs weekly at 03:17 UTC on Mondays and can be started manually from GitHub Actions.
 
+Generate a self-contained HTML report:
+
+```bash
+reposentinel scan . --format html --output reposentinel-report.html
+```
+
+The HTML report escapes finding-controlled content and uses a restrictive Content Security Policy. It is a static artifact, not a hosted dashboard or persistent scan-history service.
+
 Export normalized findings as JSON:
 
 ```bash
