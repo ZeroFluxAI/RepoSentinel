@@ -13,7 +13,7 @@ Optional scanners must be installed separately and available on PATH:
 - pip-audit (used when the target contains `requirements.txt`)
 - npm (used for `npm audit` when the target contains `package-lock.json`)
 
-When the target is a Git repository, RepoSentinel also runs Gitleaks against commit history. This history check can be disabled with `gitleaks_history = false` under `[checks]` in `.reposentinel.toml`.
+When the target is a Git repository, RepoSentinel also runs Gitleaks against commit history. Shallow clones are reported as partial coverage; fetch the full history for a complete scan. This history check can be disabled with `gitleaks_history = false` under `[checks]` in `.reposentinel.toml`.
 
 ## Commands
 
