@@ -1,10 +1,10 @@
 # Releasing RepoSentinel
 
-RepoSentinel releases are built by GitHub Actions from version tags. The workflow runs the full test suite and lint checks, builds both a wheel and source distribution, verifies their basic archive structure, and only then creates a GitHub release with those artifacts.
+RepoSentinel releases are built by GitHub Actions from version tags. The workflow first runs a blocking OSV scan of the application runtime dependency manifest, then runs the full test suite and lint checks, builds both a wheel and source distribution, verifies their archive structure and exact version match with the requested tag, generates signed SLSA provenance, and only then creates a GitHub release with those artifacts.
 
 ## Standard release procedure
 
-1. Confirm the default branch is green in the Python CI and RepoSentinel Security Gate workflows. Python CI also builds a wheel/source archive and installs the wheel for a CLI smoke test.
+1. Confirm the default branch is green in the Python CI and RepoSentinel Security Gate workflows. The tag-triggered release workflow independently runs a blocking OSV scan of `requirements.txt`. Python CI also builds a wheel/source archive and installs the wheel for a CLI smoke test.
 2. Update the project version in `pyproject.toml` and relevant release notes.
 3. Commit and merge the release preparation.
 4. Create and push an annotated semantic-version tag matching the project version, for example:
@@ -24,6 +24,7 @@ RepoSentinel releases are built by GitHub Actions from version tags. The workflo
 - The release job receives `contents: write` only to create the GitHub release and `attestations: read` to verify the build provenance.
 - The build job uses the pinned `actions/attest` action to create Sigstore-signed SLSA build provenance for the wheel and source distribution. It requires `id-token: write`, `attestations: write`, and `artifact-metadata: write`.
 - Before publishing, the isolated release job verifies each downloaded distribution with `gh attestation verify` against this repository. A failed or missing attestation blocks publication.
+- The build checks that the wheel and source distribution version exactly matches the version encoded in the release tag.
 - The workflow does not publish to PyPI or any other package registry. Trusted publishing must be designed and configured separately.
 - Artifact attestations establish build provenance, not that the software is vulnerability-free. Independent security review remains required.
 
