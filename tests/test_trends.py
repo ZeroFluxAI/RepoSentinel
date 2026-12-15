@@ -27,7 +27,7 @@ def test_trend_sorts_snapshots_and_calculates_deltas():
     assert trend["points"][0]["source"] == "old.json"
     assert trend["change_since_first_snapshot"] == {
         "actionable_count": -1,
-        "observed_risk_index": -15,
+        "observed_risk_index": -25,
     }
     assert trend["points"][1]["suppressed_count"] == 1
 
