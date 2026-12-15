@@ -15,8 +15,22 @@ permissions:
   contents: read
 
 jobs:
+
+  dependency-scan:
+    name: Blocking OSV runtime dependency scan
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932
+    with:
+      scan-args: |-
+        --lockfile=requirements.txt
+      fail-on-vuln: true
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+
   build:
     name: Test and build distribution
+    needs: [dependency-scan]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -44,8 +58,11 @@ jobs:
       - name: Build wheel and source distribution
         run: python -m build
       - name: Verify distribution metadata
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           python - <<'PY'
+          from email.parser import BytesParser
           from pathlib import Path
           from zipfile import ZipFile
           from tarfile import open as tar_open
@@ -55,9 +72,18 @@ jobs:
           assert len(wheels) == 1, f"Expected one wheel, found {len(wheels)}"
           assert len(sdists) == 1, f"Expected one sdist, found {len(sdists)}"
           with ZipFile(wheels[0]) as archive:
-              assert any(name.endswith(".dist-info/METADATA") for name in archive.namelist())
+              metadata_name = next(name for name in archive.namelist() if name.endswith(".dist-info/METADATA"))
+              metadata = BytesParser().parsebytes(archive.read(metadata_name))
+              assert metadata["Name"] == "reposentinel"
+              assert metadata["Version"] == __import__("os").environ["RELEASE_TAG"].removeprefix("v")
           with tar_open(sdists[0], "r:gz") as archive:
-              assert any(name.endswith("/pyproject.toml") for name in archive.getnames())
+              names = archive.getnames()
+              assert any(name.endswith("/pyproject.toml") for name in names)
+              metadata_name = next(name for name in names if name.endswith("/PKG-INFO"))
+              metadata_file = archive.extractfile(metadata_name)
+              assert metadata_file is not None
+              sdist_metadata = BytesParser().parsebytes(metadata_file.read())
+              assert sdist_metadata["Version"] == metadata["Version"]
           print("Wheel and source distribution structure verified.")
           PY
       - name: Generate signed SLSA build provenance
