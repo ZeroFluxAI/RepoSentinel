@@ -81,7 +81,10 @@ def explain_findings(result, model: str, base_url: str = "http://127.0.0.1:11434
     )
     try:
         with urlopen(request, timeout=90) as response:
-            data = json.loads(response.read().decode("utf-8"))
+            raw_response = response.read(2_000_001)
+            if len(raw_response) > 2_000_000:
+                raise ValueError("Local Ollama response exceeded the 2 MB safety limit.")
+            data = json.loads(raw_response.decode("utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError, URLError, TimeoutError) as exc:
         raise RuntimeError("Local Ollama explanation request failed; no AI explanation was added.") from exc
     if not isinstance(data, dict) or not isinstance(data.get("response"), str):
