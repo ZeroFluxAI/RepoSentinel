@@ -507,8 +507,8 @@ def scan(root: Path, local_only: bool = False) -> ScanResult:
             with tempfile.TemporaryDirectory(prefix="reposentinel-gitleaks-") as temp_dir:
                 report_path = Path(temp_dir) / "gitleaks-report.json"
                 run = _run([
-                    executable, "dir", str(root), "--no-banner", "--redact",
-                    "--report-format", "json", "--report-path", str(report_path),
+                    executable, "dir", "--no-banner", "--redact",
+                    "--report-format", "json", "--report-path", str(report_path), str(root),
                 ], root)
                 if run.returncode not in (0, 1):
                     result.findings.append(Finding(
@@ -539,8 +539,8 @@ def scan(root: Path, local_only: bool = False) -> ScanResult:
                         with tempfile.TemporaryDirectory(prefix="reposentinel-git-history-") as temp_dir:
                             report_path = Path(temp_dir) / "gitleaks-history.json"
                             history_run = _run([
-                                executable, "git", str(root), "--no-banner", "--redact",
-                                "--report-format", "json", "--report-path", str(report_path),
+                                executable, "git", "--no-banner", "--redact",
+                                "--report-format", "json", "--report-path", str(report_path), str(root),
                             ], root)
                             if history_run.returncode not in (0, 1):
                                 result.findings.append(Finding(
