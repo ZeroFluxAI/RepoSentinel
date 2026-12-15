@@ -30,7 +30,7 @@ def _ports_include_sensitive_access(ports) -> bool:
         value = str(raw_port).strip()
         if value in {"*", "0-65535", "22", "3389"}:
             return True
-        match = re.fullmatch(r"(\\d+)\\s*-\\s*(\\d+)", value)
+        match = re.fullmatch(r"(\d+)\s*-\s*(\d+)", value)
         if match:
             start, end = (int(part) for part in match.groups())
             if start <= end and any(start <= port <= end for port in (22, 3389)):
