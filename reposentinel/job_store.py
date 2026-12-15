@@ -350,14 +350,21 @@ class ScanJobStore:
         if not isinstance(error_code, str) or not _ERROR_CODE.fullmatch(error_code):
             raise ValueError("Invalid scan error code.")
         with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
             updated = connection.execute(
                 """UPDATE scans SET status = 'failed', completed_at = ?, error_code = ?
                    WHERE scan_id = ? AND tenant_id = ? AND status = 'running'""",
                 (_now(), error_code, scan_id, tenant_id),
             )
             if updated.rowcount != 1:
+                connection.rollback()
                 raise InvalidTransition("Only a running scan owned by this tenant can fail.")
             row = connection.execute("SELECT * FROM scans WHERE scan_id = ?", (scan_id,)).fetchone()
+            self._write_audit(
+                connection, tenant_id, row["worker_id"] or "system", "scan.failed",
+                "scan", scan_id, {"error_code": error_code},
+            )
+            connection.commit()
             return self._scan_dict(row)
 
     def cancel_scan(self, tenant_id: str, scan_id: str) -> dict:
