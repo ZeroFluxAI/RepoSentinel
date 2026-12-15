@@ -5,12 +5,12 @@ This checklist records engineering evidence and release blockers. It is not an i
 ## Engineering verification
 
 - [x] Python CI matrix covers Python 3.10, 3.11, and 3.12.
-- [x] Automated tests and Ruff lint pass on commit `65334f33b27753ea8be2063ccc2621a497c3aa22` (143 tests passed in each Python 3.10, 3.11, and 3.12 matrix job; Ruff lint passed).
-- [x] RepoSentinel Security Gate passed on revision `65334f33b27753ea8be2063ccc2621a497c3aa22` (repository analysis, Git-history secret scan, and isolated SARIF upload succeeded).
+- [x] Automated tests and Ruff lint pass on commit `d2fe100ff0bb00b65b3973d633985cdb7e334f6b` (143 tests passed in each Python 3.10, 3.11, and 3.12 matrix job; Ruff lint passed).
+- [x] RepoSentinel Security Gate passed on revision `d2fe100ff0bb00b65b3973d633985cdb7e334f6b` (repository analysis, Git-history secret scan, and isolated SARIF upload succeeded).
 - [x] Workflow actions are pinned to full commit SHAs, use Node 24-compatible releases, and write permissions are isolated by job.
 - [x] Evidence, AI explanation, trend analytics, Slack notifications, and observed-risk features disclose their scope and limitations.
 - [ ] Exercise the tag-triggered release workflow with a disposable prerelease tag and inspect the produced wheel/source archives.
-- [x] Test installation and CLI operation from the built wheel in the read-only CI build job; wheel and source archive checks passed on revision `65334f33b27753ea8be2063ccc2621a497c3aa22`.
+- [x] Test installation and CLI operation from the built wheel in the read-only CI build job; wheel and source archive checks passed on revision `d2fe100ff0bb00b65b3973d633985cdb7e334f6b`.
 - [ ] Add signed build provenance and artifact verification.
 
 ## Security and governance
