@@ -1,0 +1,64 @@
+# RepoSentinel Engineering Roadmap
+
+This roadmap separates shipped capabilities from work that still needs implementation and verification.
+
+## Phase 0 — Engineering baseline
+
+- [x] Inspect CI, tests, packaging, and workflow permissions.
+- [x] Fix lint and packaging compatibility issues.
+- [x] Add Python 3.10, 3.11, and 3.12 CI coverage.
+- [x] Isolate read-only analysis from write-capable SARIF and Gitleaks jobs.
+- [x] Establish shared finding and scan-result models.
+
+## Phase 1 — Core scanning engine
+
+- [x] Parse GitHub Actions YAML safely and reject duplicate mapping keys.
+- [x] Validate top-level and job-level workflow permissions.
+- [x] Normalize Gitleaks, Semgrep, pip-audit, and npm audit findings.
+- [x] Redact Gitleaks secret values and matched text from normalized output.
+- [x] Add stable finding fingerprints and duplicate suppression.
+- [x] Add SARIF partial fingerprints and severity mapping.
+- [x] Fail closed when Gitleaks reports are missing or malformed.
+- [x] Add parser, regression, and CLI timeout tests.
+
+## Phase 2 — Security coverage
+
+- [x] Scan the working tree and Git history for secrets.
+- [x] Audit Python requirements and npm lockfiles.
+- [x] Add initial Dockerfile hardening checks.
+- [x] Add initial Kubernetes workload security checks.
+- [ ] Add SBOM generation and validation (CycloneDX/SPDX).
+- [ ] Add Terraform and cloud-configuration policy checks.
+- [ ] Expand dependency manifest/lockfile coverage beyond current Python and npm inputs.
+- [ ] Add container image scanning and provenance checks.
+- [ ] Expand supply-chain checks for reusable workflows and pinned actions.
+
+## Phase 3 — Developer and security workflows
+
+- [ ] Add expiring, reason-required finding suppressions.
+- [ ] Add baseline management and regression-only scan mode.
+- [ ] Add remediation guidance and safe fix previews.
+- [ ] Add strict, balanced, and baseline policy profiles.
+- [ ] Add structured scan summaries and pull-request annotations.
+- [ ] Add policy tests for suppression expiry and baseline integrity.
+
+## Phase 4 — Platform architecture
+
+- [ ] Define a versioned API and service boundary.
+- [ ] Add repository registration and scan-job lifecycle.
+- [ ] Add authenticated dashboard and scan history.
+- [ ] Add role-based authorization and audit logs.
+- [ ] Add multi-repository scheduling and notification integrations.
+- [ ] Define storage, retention, and tenant-isolation controls.
+
+## Phase 5 — Advanced capabilities and release
+
+- [ ] Add opt-in AI explanations with explicit data-sharing controls.
+- [ ] Add remediation previews without automatic repository writes.
+- [ ] Add compliance evidence exports with clear scope limitations.
+- [ ] Add monitoring, release automation, and operational runbooks.
+- [ ] Complete a security review, threat-model refresh, and release readiness checklist.
+
+## Verification rule
+
+A checkbox is complete only after the implementation is committed and the relevant automated checks pass. A skipped external scanner is never treated as a pass. A clean scan is not proof that a repository is secure.
