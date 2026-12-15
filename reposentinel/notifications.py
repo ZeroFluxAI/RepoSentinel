@@ -3,7 +3,6 @@
 import json
 import os
 import re
-from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -25,6 +24,12 @@ def _validate_slack_webhook(url: str) -> None:
         or not re.fullmatch(r"/services/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+", parsed.path)
     ):
         raise ValueError("Slack notification requires an HTTPS Slack incoming-webhook URL.")
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("Slack webhook URL has an invalid port.") from exc
+    if port not in {None, 443}:
+        raise ValueError("Slack webhook URL must use the standard HTTPS port.")
     if len(url) > 2048:
         raise ValueError("Slack webhook URL exceeds the allowed length.")
 
@@ -57,5 +62,5 @@ def send_slack_summary(result, webhook_url: str | None = None) -> None:
             body = response.read(4096).decode("utf-8", errors="replace")
             if response.status != 200 or body.strip() != "ok":
                 raise RuntimeError("Slack did not confirm the notification.")
-    except (OSError, UnicodeError, URLError, HTTPError, TimeoutError) as exc:
+    except (OSError, UnicodeError, TimeoutError) as exc:
         raise RuntimeError("Slack notification failed; the webhook URL was not logged.") from exc
