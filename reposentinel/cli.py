@@ -64,7 +64,7 @@ def main() -> int:
         if args.sbom_output:
             component_count = write_sbom(target, Path(args.sbom_output))
             print(f"SBOM written: {args.sbom_output} ({component_count} components)", file=sys.stderr)
-    except (OSError, ValueError, TimeoutError, subprocess.TimeoutExpired) as exc:
+    except (OSError, ValueError, TypeError, TimeoutError, subprocess.TimeoutExpired) as exc:
         print(f"RepoSentinel error: {exc}", file=sys.stderr)
         return 2
 
