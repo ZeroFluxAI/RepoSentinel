@@ -50,7 +50,9 @@ def send_slack_summary(
     if attack_paths is None:
         attack_paths = build_attack_paths(result.findings)
     candidates = attack_paths["candidates"]
-    candidate_summary = f"{len(candidates)} risk candidates"
+    candidate_count = len(candidates)
+    candidate_label = "risk candidate" if candidate_count == 1 else "risk candidates"
+    candidate_summary = f"{candidate_count} {candidate_label}"
     if candidates:
         highest = max(
             candidates,
