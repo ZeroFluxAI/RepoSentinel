@@ -14,3 +14,18 @@ def test_sarif_report_contains_rule_and_location(tmp_path: Path):
     assert finding["ruleId"] == "reposentinel/local-policy/risky-workflow"
     assert len(finding["partialFingerprints"]["reposentinel/v1"]) == 64
     assert finding["locations"][0]["physicalLocation"]["region"]["startLine"] == 4
+
+
+def test_cli_converts_scanner_timeout_to_exit_code_two(monkeypatch, capsys):
+    import subprocess
+    import sys
+
+    import reposentinel.cli as cli
+
+    def timeout(*args, **kwargs):
+        raise subprocess.TimeoutExpired(["semgrep"], 180)
+
+    monkeypatch.setattr(cli, "scan", timeout)
+    monkeypatch.setattr(sys, "argv", ["reposentinel", "scan", "."])
+    assert cli.main() == 2
+    assert "RepoSentinel error:" in capsys.readouterr().err
