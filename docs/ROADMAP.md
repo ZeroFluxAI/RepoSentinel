@@ -66,7 +66,8 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [ ] Add remediation previews without automatic repository writes.
 - [ ] Add compliance evidence exports with clear scope limitations.
 - [ ] Add monitoring, release automation, and operational runbooks.
-- [x] Refresh the threat model for image scanning, supply-chain pinning, suppressions, baselines, fix previews, and service foundations.\n- [ ] Complete an independent security review and release readiness checklist.
+- [x] Refresh the threat model for image scanning, supply-chain pinning, suppressions, baselines, fix previews, and service foundations.
+- [ ] Complete an independent security review and release readiness checklist.
 
 ## SBOM scope
 
