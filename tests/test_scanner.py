@@ -264,3 +264,12 @@ def test_gitleaks_malformed_report_sets_error_status(tmp_path: Path):
     findings, report_ok = _load_gitleaks_report(report, "gitleaks")
     assert not report_ok
     assert findings[0].title == "Could not parse Gitleaks report"
+
+
+def test_dockerfile_policy_detects_root_uid_and_inline_comment(tmp_path: Path):
+    (tmp_path / "Dockerfile").write_text(
+        "FROM python:3.12\nUSER 0:root # privileged identity\n",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    assert any(item.rule_id == "dockerfile/user-root" for item in result.findings)
