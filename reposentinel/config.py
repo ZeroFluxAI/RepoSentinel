@@ -20,11 +20,14 @@ DEFAULTS = {
         "kubernetes_policy": True,
         "terraform_policy": True,
         "trivy_image": True,
+        "license_policy": True,
     },
     "suppressions": [],
     "policy": {
         "reject_write_all_workflow_permissions": True,
         "require_explicit_workflow_permissions": True,
+        "require_declared_license": False,
+        "denied_licenses": [],
     },
 }
 
