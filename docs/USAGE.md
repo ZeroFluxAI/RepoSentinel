@@ -32,6 +32,17 @@ reposentinel scan . --local-only
 
 Findings include a stable fingerprint derived from the check, rule, path, and line. Duplicate findings with the same identity are collapsed within each scan. SARIF output carries the same identity as a partial fingerprint.
 
+Suppress only an exact finding fingerprint, with a documented reason and expiry, in `.reposentinel.toml`:
+
+```toml
+[[suppressions]]
+fingerprint = "<64-character SHA-256 fingerprint from the JSON report>"
+reason = "Temporary exception approved in change review."
+expires = "2027-01-31"
+```
+
+Expired suppressions do not hide findings and are reported. Entries that no longer match a finding are reported as stale. Review suppression changes like code changes; the mechanism is not a substitute for security approval.
+
 Generate a CycloneDX 1.5 SBOM from `requirements.txt` and `package-lock.json`:
 
 ```bash
