@@ -51,6 +51,15 @@ reposentinel scan . --sbom-output sbom.cdx.json
 
 Python versions are included only for exact `==` pins; npm versions come from lockfile entries. The generated document is validated against the official CycloneDX 1.5 JSON schema before it is written. This is a manifest-derived inventory, not a scan of installed packages. Unsupported requirement lines are skipped.
 
+Create a baseline from current actionable findings, then fail only when new findings appear:
+
+```bash
+reposentinel scan . --update-baseline .reposentinel-baseline.json
+reposentinel scan . --baseline .reposentinel-baseline.json --fail-on-new
+```
+
+Baselines contain sorted SHA-256 finding fingerprints and a format version. Informational and suppressed findings are excluded. Review baseline changes in pull requests; baseline files are not cryptographically signed and must not be treated as trusted attestations. The regression-only option requires an existing baseline.
+
 Export normalized findings as JSON:
 
 ```bash
