@@ -745,6 +745,35 @@ def _terraform_policy(root: Path) -> list[Finding]:
                                     rule_id=f"terraform/gcp-public-ingress/{resource_name}/{index}",
                                 ))
 
+                    if resource_type in {
+                        "google_storage_bucket_iam_member",
+                        "google_storage_bucket_iam_binding",
+                    }:
+                        role = str(attributes.get("role", "")).strip().lower()
+                        members = attributes.get("member") or attributes.get("members") or []
+                        if isinstance(members, str):
+                            members = [members]
+                        public_read_roles = {
+                            "roles/storage.objectviewer",
+                            "roles/storage.objectadmin",
+                            "roles/storage.admin",
+                            "roles/storage.legacybucketreader",
+                            "roles/storage.legacyobjectreader",
+                            "roles/storage.legacybucketowner",
+                        }
+                        public_principals = {"allusers", "allauthenticatedusers"}
+                        if role in public_read_roles and any(
+                            str(member).strip().lower() in public_principals
+                            for member in members
+                        ):
+                            findings.append(Finding(
+                                "terraform-policy", "high",
+                                f"{identity} grants public access to Google Cloud Storage",
+                                "A public principal has a bucket role that can expose stored objects. Remove allUsers/allAuthenticatedUsers and grant access to specific identities.",
+                                str(manifest),
+                                rule_id=f"terraform/gcp-storage-public-iam/{resource_name}",
+                            ))
+
                     if resource_type == "aws_s3_bucket_public_access_block":
                         disabled_controls = [
                             key for key in (
