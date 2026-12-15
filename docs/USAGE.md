@@ -92,7 +92,7 @@ Emit GitHub Actions annotations for new findings (suppressed and baseline-matche
 reposentinel scan . --github-annotations
 ```
 
-The repository security workflow enables this option so built-in policy findings appear as workflow annotations. Annotation fields and messages are escaped before emission.
+The repository security workflow enables this option so built-in policy findings appear as workflow annotations. Annotation fields and messages are escaped before emission. The workflow also runs weekly at 03:17 UTC on Mondays and can be started manually from GitHub Actions.
 
 Export normalized findings as JSON:
 
