@@ -362,3 +362,46 @@ resource "aws_ebs_volume" "plain" {
     assert "terraform/aws-rds-public/public_db" in rule_ids
     assert "terraform/aws-rds-unencrypted/public_db" in rule_ids
     assert "terraform/aws-ebs-unencrypted/plain" in rule_ids
+
+
+def test_terraform_policy_detects_azure_storage_and_network_exposure(tmp_path):
+    (tmp_path / "azure.tf").write_text(
+        '''
+resource "azurerm_storage_account" "weak" {
+  https_traffic_only_enabled       = false
+  allow_nested_items_to_be_public  = true
+  min_tls_version                  = "TLS1_0"
+}
+resource "azurerm_network_security_rule" "ssh" {
+  direction                 = "Inbound"
+  access                    = "Allow"
+  source_address_prefix     = "*"
+  destination_port_range    = "22"
+}
+''',
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "terraform/azure-storage-hardening/weak" in rule_ids
+    assert "terraform/azure-public-ingress/ssh" in rule_ids
+
+
+def test_terraform_policy_detects_public_gcp_ssh_firewall(tmp_path):
+    (tmp_path / "gcp.tf").write_text(
+        '''
+resource "google_compute_firewall" "ssh" {
+  source_ranges = ["0.0.0.0/0"]
+  allow {
+    protocol = "tcp"
+    ports    = ["22"]
+  }
+}
+''',
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    assert any(
+        item.rule_id == "terraform/gcp-public-ingress/ssh/0"
+        for item in result.findings
+    )
