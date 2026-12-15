@@ -26,7 +26,9 @@ def test_ci_failure_notification_is_main_only_read_only_and_secret_gated():
 def test_security_failure_notification_waits_for_all_security_jobs():
     root = Path(__file__).resolve().parents[1]
     job = _workflow(root, "security.yml")["jobs"]["notify-failure"]
-    assert set(job["needs"]) == {"scan", "upload-sarif", "gitleaks", "osv-scan"}
+    assert set(job["needs"]) == {
+        "scan", "upload-sarif", "gitleaks", "osv-scan", "osv-toolchain-advisory"
+    }
     assert "failure()" in job["if"]
     assert "github.event_name != 'pull_request'" in job["if"]
     assert job["permissions"] == {"contents": "read"}
@@ -52,6 +54,7 @@ def test_security_workflow_uses_pinned_official_osv_scanner_reusable_workflow():
         "32d3cd482bdadfb38b186c0ad1b031902d55d932"
     )
     assert job["with"]["fail-on-vuln"] is True
+    assert job["with"]["scan-args"].strip() == "--lockfile=requirements.txt"
     assert job["permissions"] == {
         "actions": "read", "contents": "read", "security-events": "write"
     }
@@ -65,3 +68,18 @@ def test_ci_security_scanner_toolchain_uses_exact_reviewable_pins():
     workflow = _workflow(root, "security.yml")
     install = next(step for step in workflow["jobs"]["scan"]["steps"] if step.get("name") == "Install RepoSentinel and scanners")
     assert "requirements-security.txt" in install["run"]
+
+
+def test_security_workflow_reports_scanner_toolchain_advisories_without_hiding_them():
+    root = Path(__file__).resolve().parents[1]
+    workflow = _workflow(root, "security.yml")
+    job = workflow["jobs"]["osv-toolchain-advisory"]
+    assert job["uses"] == (
+        "google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@"
+        "32d3cd482bdadfb38b186c0ad1b031902d55d932"
+    )
+    assert job["with"]["scan-args"].strip() == "--lockfile=requirements-security.txt"
+    assert job["with"]["fail-on-vuln"] is False
+    assert job["permissions"] == {
+        "actions": "read", "contents": "read", "security-events": "write"
+    }
