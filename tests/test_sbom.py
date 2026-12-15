@@ -135,3 +135,42 @@ def test_invalid_python_lockfile_shape_fails_clearly(tmp_path):
     (tmp_path / "poetry.lock").write_text('package = "not-an-array"\n', encoding="utf-8")
     with pytest.raises(TypeError, match="package array"):
         generate_sbom(tmp_path)
+
+
+def test_sbom_includes_pnpm_yarn_cargo_and_go_lockfiles(tmp_path):
+    (tmp_path / "pnpm-lock.yaml").write_text(
+        """lockfileVersion: '9.0'\npackages:\n  lodash@4.17.21:\n    resolution: {integrity: sha512-example}\n    version: 4.17.21\n  '@scope/tool@2.0.0':\n    version: 2.0.0\n""",
+        encoding="utf-8",
+    )
+    (tmp_path / "yarn.lock").write_text(
+        """__metadata:\n  version: 8\n  cacheKey: 10c0\n\n'left-pad@npm:^1.3.0':\n  version: 1.3.0\n  resolution: 'left-pad@npm:1.3.0'\n\n'@scope/pkg@npm:^2.0.0':\n  version: 2.1.0\n  resolution: '@scope/pkg@npm:2.1.0'\n""",
+        encoding="utf-8",
+    )
+    (tmp_path / "Cargo.lock").write_text(
+        """version = 3\n\n[[package]]\nname = "regex"\nversion = "1.10.2"\n\n[[package]]\nname = "serde"\nversion = "1.0.193"\n""",
+        encoding="utf-8",
+    )
+    (tmp_path / "go.sum").write_text(
+        "github.com/golang/protobuf v1.5.3 h1:abc\ngithub.com/golang/protobuf v1.5.3/go.mod h1:def\n",
+        encoding="utf-8",
+    )
+    bom = generate_sbom(tmp_path)
+    by_name = {item["name"]: item for item in bom["components"]}
+    assert by_name["lodash"]["purl"] == "pkg:npm/lodash@4.17.21"
+    assert by_name["@scope/tool"]["purl"] == "pkg:npm/%40scope/tool@2.0.0"
+    assert by_name["left-pad"]["version"] == "1.3.0"
+    assert by_name["@scope/pkg"]["version"] == "2.1.0"
+    assert by_name["regex"]["purl"] == "pkg:cargo/regex@1.10.2"
+    assert by_name["serde"]["version"] == "1.0.193"
+    assert by_name["github.com/golang/protobuf"]["purl"] == "pkg:golang/github.com/golang/protobuf@v1.5.3"
+    validate_sbom(bom)
+
+
+def test_sbom_rejects_malformed_pnpm_and_cargo_lockfiles(tmp_path):
+    (tmp_path / "pnpm-lock.yaml").write_text("packages: []\n", encoding="utf-8")
+    with pytest.raises(TypeError, match="packages section"):
+        generate_sbom(tmp_path)
+    (tmp_path / "pnpm-lock.yaml").unlink()
+    (tmp_path / "Cargo.lock").write_text('package = "not-an-array"\n', encoding="utf-8")
+    with pytest.raises(TypeError, match="package array"):
+        generate_sbom(tmp_path)
