@@ -280,6 +280,34 @@ def test_dockerfile_policy_reports_root_latest_and_remote_add(tmp_path: Path):
     assert "dockerfile/remote-add" in rule_ids
 
 
+def test_kubernetes_policy_detects_windows_host_process(tmp_path: Path):
+    (tmp_path / "k8s_windows_host_process.yaml").write_text(
+        """
+apiVersion: v1
+kind: Pod
+metadata:
+  name: windows-host-process
+spec:
+  securityContext:
+    windowsOptions:
+      hostProcess: true
+  containers:
+    - name: agent
+      image: example/agent:1.0
+    - name: isolated
+      image: example/app:1.0
+      securityContext:
+        windowsOptions:
+          hostProcess: false
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "kubernetes/windows-host-process/windows-host-process/agent" in rule_ids
+    assert "kubernetes/windows-host-process/windows-host-process/isolated" not in rule_ids
+
+
 def test_kubernetes_policy_detects_unconfined_seccomp_and_unmasked_proc(tmp_path: Path):
     (tmp_path / "k8s_runtime_profiles.yaml").write_text(
         """
