@@ -75,3 +75,19 @@ def test_slack_notification_requires_opt_in_secret_and_rejects_redirect(monkeypa
     )
     with pytest.raises(ValueError, match="HTTPS Slack incoming-webhook"):
         send_slack_summary(result, "https://evil.example/services/T123/B123/secret")
+
+
+def test_cli_slack_notification_is_explicitly_opt_in(monkeypatch, tmp_path, capsys):
+    import sys
+
+    from reposentinel import cli
+
+    called = []
+    monkeypatch.setattr(cli, "scan", lambda *args, **kwargs: ScanResult("repo"))
+    monkeypatch.setattr(cli, "send_slack_summary", lambda result: called.append(result))
+    monkeypatch.setattr(sys, "argv", [
+        "reposentinel", "scan", str(tmp_path), "--local-only", "--notify-slack"
+    ])
+    assert cli.main() == 0
+    assert len(called) == 1
+    assert "Slack summary notification sent" in capsys.readouterr().err
