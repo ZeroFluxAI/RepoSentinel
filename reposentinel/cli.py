@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .ai_explain import explain_findings
 from .baseline import apply_baseline, write_baseline
 from .evidence import write_evidence
 from .fix_preview import write_fix_previews
@@ -74,6 +75,9 @@ def main() -> int:
     parser.add_argument("--sbom-output", help="Write a CycloneDX 1.5 SBOM from supported dependency manifests")
     parser.add_argument("--spdx-output", help="Write an SPDX 2.3 JSON SBOM from supported dependency manifests")
     parser.add_argument("--evidence-output", help="Write a scoped JSON security evidence bundle")
+    parser.add_argument("--explain-with-ollama", action="store_true", help="Opt in to local-only AI explanations using Ollama")
+    parser.add_argument("--ollama-model", default="qwen2.5:3b", help="Installed local Ollama model for --explain-with-ollama")
+    parser.add_argument("--ollama-url", default="http://127.0.0.1:11434", help="Loopback Ollama base URL; remote hosts are rejected")
     parser.add_argument("--fix-preview", help="Write preview-only safe remediation diffs to a separate JSON artifact")
     parser.add_argument("--github-annotations", action="store_true", help="Emit escaped GitHub Actions annotations for new, unsuppressed findings")
     parser.add_argument("--image", action="append", default=[], help="Explicit container image to scan with Trivy; may be repeated")
@@ -107,13 +111,16 @@ def main() -> int:
         if args.spdx_output:
             package_count = write_spdx(target, Path(args.spdx_output))
             print(f"SPDX SBOM written: {args.spdx_output} ({package_count} packages)", file=sys.stderr)
+        if args.explain_with_ollama:
+            explained = explain_findings(result, args.ollama_model, args.ollama_url)
+            print(f"Local AI explanations added: {explained}", file=sys.stderr)
         if args.evidence_output:
             evidence_count = write_evidence(result, Path(args.evidence_output))
             print(f"Evidence bundle written: {args.evidence_output} ({evidence_count} findings)", file=sys.stderr)
         if args.fix_preview:
             preview_count = write_fix_previews(target, result, Path(args.fix_preview))
             print(f"Fix previews written: {args.fix_preview} ({preview_count} previews)", file=sys.stderr)
-    except (OSError, ValueError, TypeError, TimeoutError, subprocess.TimeoutExpired) as exc:
+    except (OSError, ValueError, TypeError, RuntimeError, TimeoutError, subprocess.TimeoutExpired) as exc:
         print(f"RepoSentinel error: {exc}", file=sys.stderr)
         return 2
 
