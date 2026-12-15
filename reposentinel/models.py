@@ -3,6 +3,7 @@
 import hashlib  # noqa: I001
 import json
 from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
 from typing import Any
 
 
@@ -47,6 +48,9 @@ class ScanResult:
     target: str
     findings: list[Finding] = field(default_factory=list)
     checks: dict[str, str] = field(default_factory=dict)
+    scanned_at: str = field(
+        default_factory=lambda: datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    )
 
     def deduplicate_findings(self) -> None:
         """Keep the first occurrence of each stable finding identity."""
@@ -86,6 +90,7 @@ class ScanResult:
     def to_dict(self) -> dict[str, Any]:
         return {
             "target": self.target,
+            "scanned_at": self.scanned_at,
             "checks": self.checks,
             "finding_count": len(self.findings),
             "actionable_count": sum(
