@@ -38,7 +38,7 @@ Generate a CycloneDX 1.5 SBOM from `requirements.txt` and `package-lock.json`:
 reposentinel scan . --sbom-output sbom.cdx.json
 ```
 
-Python versions are included only for exact `==` pins; npm versions come from lockfile entries. This is a manifest-derived inventory, not a scan of installed packages. Unsupported requirement lines are skipped.
+Python versions are included only for exact `==` pins; npm versions come from lockfile entries. The generated document is validated against the official CycloneDX 1.5 JSON schema before it is written. This is a manifest-derived inventory, not a scan of installed packages. Unsupported requirement lines are skipped.
 
 Export normalized findings as JSON:
 
