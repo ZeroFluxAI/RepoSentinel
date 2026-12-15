@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .baseline import apply_baseline, write_baseline
 from .fix_preview import write_fix_previews
+from .evidence import write_evidence
 from .github_annotations import github_annotations
 from .report_html import render_html
 from .sbom import write_sbom
@@ -72,6 +73,7 @@ def main() -> int:
     parser.add_argument("--output", help="Write report to a file instead of stdout")
     parser.add_argument("--sbom-output", help="Write a CycloneDX 1.5 SBOM from supported dependency manifests")
     parser.add_argument("--spdx-output", help="Write an SPDX 2.3 JSON SBOM from supported dependency manifests")
+    parser.add_argument("--evidence-output", help="Write a scoped JSON security evidence bundle")
     parser.add_argument("--fix-preview", help="Write preview-only safe remediation diffs to a separate JSON artifact")
     parser.add_argument("--github-annotations", action="store_true", help="Emit escaped GitHub Actions annotations for new, unsuppressed findings")
     parser.add_argument("--image", action="append", default=[], help="Explicit container image to scan with Trivy; may be repeated")
@@ -105,6 +107,9 @@ def main() -> int:
         if args.spdx_output:
             package_count = write_spdx(target, Path(args.spdx_output))
             print(f"SPDX SBOM written: {args.spdx_output} ({package_count} packages)", file=sys.stderr)
+        if args.evidence_output:
+            evidence_count = write_evidence(result, Path(args.evidence_output))
+            print(f"Evidence bundle written: {args.evidence_output} ({evidence_count} findings)", file=sys.stderr)
         if args.fix_preview:
             preview_count = write_fix_previews(target, result, Path(args.fix_preview))
             print(f"Fix previews written: {args.fix_preview} ({preview_count} previews)", file=sys.stderr)
