@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .baseline import apply_baseline, write_baseline
 from .sbom import write_sbom
 from .scanner import scan
 
@@ -62,11 +63,24 @@ def main() -> int:
     parser.add_argument("--format", choices=("text", "json", "sarif"), default="text", help="Output format")
     parser.add_argument("--output", help="Write report to a file instead of stdout")
     parser.add_argument("--sbom-output", help="Write a CycloneDX 1.5 SBOM from requirements.txt and package-lock.json")
+    parser.add_argument("--baseline", help="Compare findings with a RepoSentinel baseline JSON file")
+    parser.add_argument("--update-baseline", help="Write a baseline JSON file from current actionable findings")
+    parser.add_argument("--fail-on-new", action="store_true", help="Return exit code 1 only for findings not present in --baseline")
     args = parser.parse_args()
+    if args.fail_on_new and not args.baseline:
+        parser.error("--fail-on-new requires --baseline")
+    if args.baseline and args.update_baseline:
+        parser.error("--baseline and --update-baseline cannot be used together")
 
     try:
         target = Path(args.target)
         result = scan(target, local_only=args.local_only)
+        if args.baseline:
+            baseline_count = apply_baseline(result, Path(args.baseline))
+            print(f"Baseline matched: {baseline_count} findings", file=sys.stderr)
+        if args.update_baseline:
+            baseline_count = write_baseline(result, Path(args.update_baseline))
+            print(f"Baseline written: {args.update_baseline} ({baseline_count} findings)", file=sys.stderr)
         if args.sbom_output:
             component_count = write_sbom(target, Path(args.sbom_output))
             print(f"SBOM written: {args.sbom_output} ({component_count} components)", file=sys.stderr)
@@ -96,6 +110,11 @@ def main() -> int:
     else:
         print(rendered)
 
+    if args.fail_on_new:
+        return 1 if any(
+            item.severity.lower() != "info" and not item.suppressed and not item.baselined
+            for item in result.findings
+        ) else 0
     return 1 if result.has_findings else 0
 
 
