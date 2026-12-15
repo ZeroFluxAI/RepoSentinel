@@ -1,0 +1,55 @@
+import json
+
+import pytest
+
+from reposentinel.sbom import generate_sbom, write_sbom
+
+
+def test_generates_cyclonedx_from_python_and_npm_manifests(tmp_path):
+    (tmp_path / "requirements.txt").write_text(
+        "requests==2.32.3\nFlask>=3.0\n# comment\n-r other.txt\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "package-lock.json").write_text(
+        json.dumps({
+            "lockfileVersion": 3,
+            "packages": {
+                "": {"name": "demo-app", "version": "1.0.0"},
+                "node_modules/lodash": {"version": "4.17.21"},
+                "node_modules/@scope/tool": {"version": "2.0.0"},
+            },
+        }),
+        encoding="utf-8",
+    )
+
+    bom = generate_sbom(tmp_path)
+
+    assert bom["bomFormat"] == "CycloneDX"
+    assert bom["specVersion"] == "1.5"
+    assert bom["serialNumber"].startswith("urn:uuid:")
+    by_name = {item["name"]: item for item in bom["components"]}
+    assert by_name["requests"]["version"] == "2.32.3"
+    assert "version" not in by_name["Flask"]
+    assert by_name["lodash"]["purl"] == "pkg:npm/lodash@4.17.21"
+    assert by_name["@scope/tool"]["purl"] == "pkg:npm/%40scope/tool@2.0.0"
+
+
+def test_missing_manifests_produce_valid_empty_inventory(tmp_path):
+    bom = generate_sbom(tmp_path)
+    assert bom["components"] == []
+    assert bom["metadata"]["component"]["type"] == "application"
+
+
+def test_invalid_npm_lockfile_shape_fails_clearly(tmp_path):
+    (tmp_path / "package-lock.json").write_text('{"lockfileVersion": 1}', encoding="utf-8")
+    with pytest.raises(ValueError, match="packages object"):
+        generate_sbom(tmp_path)
+
+
+def test_write_sbom_creates_parent_and_json_file(tmp_path):
+    output = tmp_path / "artifacts" / "sbom.cdx.json"
+    (tmp_path / "requirements.txt").write_text("idna==3.10\n", encoding="utf-8")
+    count = write_sbom(tmp_path, output)
+    data = json.loads(output.read_text(encoding="utf-8"))
+    assert count == 1
+    assert data["components"][0]["name"] == "idna"
