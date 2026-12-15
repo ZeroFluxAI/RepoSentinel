@@ -39,6 +39,8 @@ def _sarif_report(result) -> dict:
             "message": {"text": finding.message},
             "partialFingerprints": {"reposentinel/v1": finding.fingerprint},
         }
+        if finding.ai_explanation:
+            item["properties"] = {"aiExplanation": finding.ai_explanation}
         if finding.path:
             location = {"physicalLocation": {"artifactLocation": {"uri": finding.path}}}
             if finding.line:
@@ -146,6 +148,8 @@ def main() -> int:
             lines.append(f"    {item.message}")
             if item.remediation:
                 lines.append(f"    Fix guidance: {item.remediation}")
+            if item.ai_explanation:
+                lines.append(f"    Local AI explanation (review before acting): {item.ai_explanation}")
             if item.suppressed:
                 lines.append(f"    Reason: {item.suppression_reason} (expires {item.suppression_expires})")
         rendered = "\n".join(lines)
