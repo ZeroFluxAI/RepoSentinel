@@ -426,7 +426,7 @@ def test_scan_applies_exact_expiring_suppression_from_toml(tmp_path):
 
 
 def test_strict_profile_elevates_missing_workflow_permissions(tmp_path):
-    _write_workflow(tmp_path, "name: CI\\n")
+    _write_workflow(tmp_path, "name: CI\n")
     balanced = scan(tmp_path, local_only=True, profile="balanced")
     strict = scan(tmp_path, local_only=True, profile="strict")
     balanced_finding = next(item for item in balanced.findings if item.rule_id == "workflow/missing-permissions")
@@ -436,7 +436,7 @@ def test_strict_profile_elevates_missing_workflow_permissions(tmp_path):
 
 
 def test_strict_profile_elevates_missing_docker_user(tmp_path):
-    (tmp_path / "Dockerfile").write_text("FROM python:3.12\\n", encoding="utf-8")
+    (tmp_path / "Dockerfile").write_text("FROM python:3.12\n", encoding="utf-8")
     balanced = scan(tmp_path, local_only=True, profile="balanced")
     strict = scan(tmp_path, local_only=True, profile="strict")
     balanced_finding = next(item for item in balanced.findings if item.rule_id == "dockerfile/missing-user")
@@ -448,12 +448,12 @@ def test_workflow_policy_flags_mutable_action_refs_but_allows_sha_pins_and_local
     sha = "a" * 40
     _write_workflow(
         tmp_path,
-        "name: CI\\npermissions:\\n  contents: read\\njobs:\\n"
-        "  build:\\n    steps:\\n"
-        "      - uses: actions/checkout@v4\\n"
-        f"      - uses: actions/setup-python@{sha}\\n"
-        "      - uses: ./.github/actions/local\\n"
-        "      - uses: org/deploy@${{ github.sha }}\\n",
+        "name: CI\npermissions:\n  contents: read\njobs:\n"
+        "  build:\n    steps:\n"
+        "      - uses: actions/checkout@v4\n"
+        f"      - uses: actions/setup-python@{sha}\n"
+        "      - uses: ./.github/actions/local\n"
+        "      - uses: org/deploy@${{ github.sha }}\n",
     )
     result = scan(tmp_path, local_only=True)
     findings = [
@@ -467,7 +467,7 @@ def test_workflow_policy_flags_mutable_action_refs_but_allows_sha_pins_and_local
 def test_strict_profile_elevates_unpinned_workflow_actions(tmp_path):
     _write_workflow(
         tmp_path,
-        "name: CI\\njobs:\\n  build:\\n    steps:\\n      - uses: actions/checkout@v4\\n",
+        "name: CI\njobs:\n  build:\n    steps:\n      - uses: actions/checkout@v4\n",
     )
     result = scan(tmp_path, local_only=True, profile="strict")
     finding = next(
