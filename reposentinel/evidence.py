@@ -8,6 +8,104 @@ from pathlib import Path
 from . import __version__
 
 
+_INTERNAL_CONTROLS = [
+    {
+        "id": "RS-SECRET-WORKTREE-001",
+        "name": "Working-tree secret scanning",
+        "checks": ["gitleaks"],
+        "finding_checks": ["gitleaks"],
+    },
+    {
+        "id": "RS-SECRET-HISTORY-001",
+        "name": "Git-history secret scanning",
+        "checks": ["gitleaks-history"],
+        "finding_checks": ["gitleaks-history"],
+    },
+    {
+        "id": "RS-SAST-001",
+        "name": "Static application security analysis",
+        "checks": ["semgrep"],
+        "finding_checks": ["semgrep"],
+    },
+    {
+        "id": "RS-DEPENDENCY-PYTHON-001",
+        "name": "Python dependency vulnerability audit",
+        "checks": ["pip-audit"],
+        "finding_checks": ["pip-audit"],
+    },
+    {
+        "id": "RS-DEPENDENCY-NPM-001",
+        "name": "JavaScript dependency vulnerability audit",
+        "checks": ["npm-audit"],
+        "finding_checks": ["npm-audit", "npm-lockfile"],
+    },
+    {
+        "id": "RS-WORKFLOW-POLICY-001",
+        "name": "GitHub Actions workflow policy",
+        "checks": ["local-policy"],
+        "finding_checks": ["workflow-policy"],
+    },
+    {
+        "id": "RS-CONTAINER-BUILD-001",
+        "name": "Dockerfile hardening policy",
+        "checks": ["dockerfile-policy"],
+        "finding_checks": ["dockerfile-policy"],
+    },
+    {
+        "id": "RS-KUBERNETES-POLICY-001",
+        "name": "Kubernetes workload policy",
+        "checks": ["kubernetes-policy"],
+        "finding_checks": ["kubernetes-policy"],
+    },
+    {
+        "id": "RS-INFRASTRUCTURE-POLICY-001",
+        "name": "Terraform infrastructure policy",
+        "checks": ["terraform-policy"],
+        "finding_checks": ["terraform-policy"],
+    },
+    {
+        "id": "RS-CONTAINER-IMAGE-001",
+        "name": "Explicit container image vulnerability scan",
+        "checks": ["trivy-image"],
+        "finding_checks": ["trivy-image"],
+    },
+]
+
+
+def _internal_control_evidence(result, checks: dict) -> list[dict]:
+    evidence = []
+    for control in _INTERNAL_CONTROLS:
+        statuses = [checks.get(key, "not assessed") for key in control["checks"]]
+        if all(status == "completed" for status in statuses):
+            assessment = "assessed"
+        elif any(status == "completed" for status in statuses):
+            assessment = "partially_assessed"
+        else:
+            assessment = "not_assessed"
+
+        matching = [
+            finding for finding in result.findings
+            if finding.check in control["finding_checks"]
+        ]
+        active_count = sum(not finding.suppressed for finding in matching)
+        suppressed_count = sum(finding.suppressed for finding in matching)
+        if assessment == "assessed":
+            state = "findings_detected" if active_count else "no_findings_detected"
+        else:
+            state = assessment
+        evidence.append({
+            "control_id": control["id"],
+            "name": control["name"],
+            "assessment": state,
+            "check_statuses": dict(zip(control["checks"], statuses, strict=True)),
+            "active_finding_count": active_count,
+            "suppressed_finding_count": suppressed_count,
+            "finding_fingerprints": [finding.fingerprint for finding in matching],
+            "control_framework_mapping": None,
+        })
+    return evidence
+
+
 def generate_evidence(result) -> dict:
     """Build a portable evidence bundle; it does not assert regulatory compliance."""
     report = result.to_dict()
@@ -36,6 +134,7 @@ def generate_evidence(result) -> dict:
             "observed_risk_rating": report["observed_risk_rating"],
             "risk_index_method": report["risk_index_method"],
         },
+        "internal_control_evidence": _internal_control_evidence(result, report["checks"]),
         "findings": report["findings"],
     }
     canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
