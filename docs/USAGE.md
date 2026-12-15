@@ -39,8 +39,8 @@ reposentinel scan . --format json --output report.json
 
 ## Exit codes
 
-- `0`: no normalized findings were reported.
-- `1`: one or more findings were reported.
+- `0`: no actionable findings were reported (informational notes may still be present).
+- `1`: one or more actionable findings were reported.
 - `2`: invalid target or execution/configuration error.
 
 Optional tools that are not installed are reported as skipped. A skipped check is not a pass. Gitleaks and pip-audit JSON results are normalized into individual findings. Gitleaks secret values and matched text are intentionally omitted from RepoSentinel reports. Optional scanner diagnostics are withheld when they could disclose sensitive output.
