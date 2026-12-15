@@ -1,0 +1,23 @@
+[scan]
+exclude = [
+  ".git",
+  ".venv",
+  "venv",
+  "__pycache__",
+  "node_modules",
+  "dist",
+  "build",
+  ".pytest_cache"
+]
+
+[checks]
+local_policy = true
+gitleaks = true
+semgrep = true
+pip_audit = true
+
+[policy]
+# Fail the scan when a GitHub Actions workflow grants write-all permissions.
+reject_write_all_workflow_permissions = true
+# Warn when a workflow omits an explicit top-level permissions declaration.
+require_explicit_workflow_permissions = true
