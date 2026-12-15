@@ -475,14 +475,18 @@ def _dockerfile_policy(root: Path, strict: bool = False) -> list[Finding]:
                 "Could not read Dockerfile as UTF-8.", str(dockerfile),
             ))
             continue
-        has_user = False
+        # USER state resets at every FROM; only the final stage determines
+        # the default runtime identity of the resulting image.
+        final_stage_has_user = False
         for line_number, raw_line in enumerate(lines, start=1):
             line = raw_line.strip()
             if not line or line.startswith("#"):
                 continue
             upper = line.upper()
+            if upper.startswith("FROM "):
+                final_stage_has_user = False
             if upper.startswith("USER "):
-                has_user = True
+                final_stage_has_user = True
                 identity = line.split(None, 1)[1].split("#", 1)[0].strip().lower()
                 if identity.split(":", 1)[0] in {"root", "0"}:
                     findings.append(Finding(
@@ -517,10 +521,10 @@ def _dockerfile_policy(root: Path, strict: bool = False) -> list[Finding]:
                     "Prefer a verified download step with checksum validation and COPY.",
                     str(dockerfile), line_number, "dockerfile/remote-add",
                 ))
-        if not has_user:
+        if not final_stage_has_user:
             findings.append(Finding(
                 "dockerfile-policy", "warning" if strict else "info",
-                "Dockerfile has no USER instruction",
+                "Final Dockerfile stage has no USER instruction",
                 "The runtime identity depends on the base image and runtime configuration; verify it is non-root.",
                 str(dockerfile), rule_id="dockerfile/missing-user",
             ))
