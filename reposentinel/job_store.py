@@ -230,8 +230,10 @@ class ScanJobStore:
         profile: str = "balanced",
         baseline_id: str | None = None,
         idempotency_key: str | None = None,
+        actor_id: str = "system",
     ) -> dict:
         tenant_id = _validate_identifier(tenant_id, "tenant ID")
+        actor_id = _validate_identifier(actor_id, "actor ID")
         repository_id = _validate_identifier(repository_id, "repository ID")
         if profile not in _PROFILES:
             raise ValueError("Unsupported scan profile.")
@@ -278,6 +280,11 @@ class ScanJobStore:
                 (scan_id, tenant_id, repository_id, profile, baseline_id, idempotency_key, _now()),
             )
             row = connection.execute("SELECT * FROM scans WHERE scan_id = ?", (scan_id,)).fetchone()
+            self._write_audit(
+                connection, tenant_id, actor_id, "scan.queued",
+                "scan", scan_id,
+                {"repository_id": repository_id, "profile": profile, "baseline_id": baseline_id},
+            )
             connection.commit()
             return self._scan_dict(row)
 
