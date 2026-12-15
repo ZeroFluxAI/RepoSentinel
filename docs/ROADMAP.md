@@ -59,6 +59,6 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [ ] Add monitoring, release automation, and operational runbooks.
 - [ ] Complete a security review, threat-model refresh, and release readiness checklist.
 
-## Verification rule
+## SBOM scope\n\nThe current generator inventories supported Python requirements and npm lockfile entries; it does not resolve every Python transitive dependency or inspect deployed artifacts. Formal schema validation remains open.\n\n## Verification rule
 
 A checkbox is complete only after the implementation is committed and the relevant automated checks pass. A skipped external scanner is never treated as a pass. A clean scan is not proof that a repository is secure.
