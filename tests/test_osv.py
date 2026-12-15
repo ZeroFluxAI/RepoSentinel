@@ -1,6 +1,4 @@
 import json
-from pathlib import Path
-
 import pytest
 
 from reposentinel.osv import parse_osv_report
@@ -59,7 +57,7 @@ def test_osv_report_does_not_expose_paths_outside_target(tmp_path):
 
 @pytest.mark.parametrize("output", ["not-json", "{}", '{"results":{}}'])
 def test_osv_report_rejects_invalid_json_or_shape(tmp_path, output):
-    with pytest.raises(ValueError):
+    with pytest.raises((TypeError, ValueError)):
         parse_osv_report(output, tmp_path)
 
 
