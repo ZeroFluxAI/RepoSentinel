@@ -504,5 +504,9 @@ def test_security_workflow_schedules_scans_and_isolates_sarif_write_permission()
     jobs = workflow["jobs"]
     assert jobs["scan"]["permissions"] == {"contents": "read"}
     assert jobs["upload-sarif"]["permissions"] == {"security-events": "write"}
-    assert "reposentinel.sarif" in jobs["scan"]["steps"][-1]["run"]
+    assert any(
+        step.get("name") == "Generate RepoSentinel SARIF"
+        and "reposentinel.sarif" in step.get("run", "")
+        for step in jobs["scan"]["steps"]
+    )
     assert any(step.get("name") == "Upload RepoSentinel SARIF" for step in jobs["upload-sarif"]["steps"])
