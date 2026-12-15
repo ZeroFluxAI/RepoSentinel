@@ -30,3 +30,25 @@
 ## Out of scope
 
 The initial release does not perform dynamic application testing, exploit validation, cloud posture assessment, malware detonation, or compliance certification.
+
+
+## Additional controls introduced in later milestones
+
+| Threat | Mitigation | Remaining limitation |
+|---|---|---|
+| Mutable GitHub Actions tags | Workflow policy flags external actions/reusable workflows not pinned to a full 40-character commit SHA; this repository's own workflows are pinned | Pin updates still require a reviewed process; provenance verification is not implemented |
+| Malicious or unavailable container image registry | Image scans are explicit opt-in, validate image references, use fixed Trivy arguments without a shell, apply a timeout, and withhold raw diagnostics | Trivy may contact registries and update its vulnerability database; local CLI network egress is not sandboxed |
+| Vulnerability report data causing secret leakage | Trivy findings normalize identifiers, package versions, and remediation data rather than dumping raw reports | Treat generated reports as sensitive; third-party tool output remains untrusted |
+| Suppression abuse | Suppressions match exact fingerprints, require reasons and expiry, and expired/stale entries remain visible | A reviewed repository change can still add an inappropriate suppression; require code-owner/security review |
+| Baseline poisoning | Versioned schema, exact SHA-256 fingerprints, malformed-file rejection, and stale-entry reporting | Baselines are not signed; review baseline changes and protect the file with repository rules |
+| Unsafe automatic remediation | Fix previews are separate artifacts, currently limited to adding a deny-by-default workflow permissions mapping; source files are never modified | Maintainers must review workflow behavior and add the minimal required permissions |
+| Cross-tenant scan metadata access | SQLite job store queries are tenant-scoped and scan claims are transactional | The store is a local foundation only; API authentication, authorization middleware, production isolation, and audit logging are not implemented |
+| Unsafe repository checkout or code execution in a future service | Architecture contract prohibits arbitrary paths/URLs and execution of repository build scripts | HTTP service and isolated worker controls are not deployed; do not expose the API publicly |
+
+## Container image scanning boundary
+
+Trivy image scanning runs only when a caller explicitly supplies one or more image references. It does not automatically pull images referenced by Dockerfiles. The scan may access a registry and Trivy's vulnerability database; operators should use approved registries, pinned image digests, and controlled egress in CI.
+
+## Service boundary status
+
+The OpenAPI document and local SQLite job lifecycle are foundations, not a production service. Do not treat tenant IDs passed to the local store as authentication. Before deployment, implement identity verification, repository-level authorization, audit events, isolated workers, secret/credential handling, storage protection, quotas, and retention.
