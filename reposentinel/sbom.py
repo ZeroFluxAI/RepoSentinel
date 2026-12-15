@@ -6,10 +6,10 @@ import uuid
 from pathlib import Path
 from urllib.parse import quote
 
+import yaml
 from cyclonedx.exception import MissingOptionalDependencyException
 from cyclonedx.schema import SchemaVersion
 from cyclonedx.validation.json import JsonStrictValidator
-import yaml
 from packaging.requirements import InvalidRequirement, Requirement
 
 try:
