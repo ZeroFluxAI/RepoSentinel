@@ -320,6 +320,65 @@ def _parse_npm_audit(output: str) -> list[Finding]:
     return findings
 
 
+
+def _dockerfile_policy(root: Path) -> list[Finding]:
+    """Check high-signal Dockerfile hardening practices."""
+    candidates = sorted(set(root.glob("Dockerfile*")) | set(root.glob("*.Dockerfile")))
+    findings = []
+    for dockerfile in candidates:
+        if not dockerfile.is_file():
+            continue
+        try:
+            lines = dockerfile.read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeError):
+            findings.append(Finding(
+                "dockerfile-policy", "warning", "Dockerfile unreadable",
+                "Could not read Dockerfile as UTF-8.", str(dockerfile),
+            ))
+            continue
+        has_user = False
+        for line_number, raw_line in enumerate(lines, start=1):
+            line = raw_line.strip()
+            if not line or line.startswith("#"):
+                continue
+            upper = line.upper()
+            if upper.startswith("USER "):
+                has_user = True
+                identity = line.split(None, 1)[1].strip().lower()
+                if identity in {"root", "0", "root:root", "0:0"}:
+                    findings.append(Finding(
+                        "dockerfile-policy", "high", "Container explicitly runs as root",
+                        "Use a dedicated non-root user unless root is required and justified.",
+                        str(dockerfile), line_number, "dockerfile/user-root",
+                    ))
+            if upper.startswith("FROM "):
+                parts = line.split()[1:]
+                image = next((part for part in parts if not part.startswith("--")), "")
+                if image and image.lower() != "scratch" and "@sha256:" not in image:
+                    final_component = image.rsplit("/", 1)[-1]
+                    if ":" not in final_component or final_component.endswith(":latest"):
+                        findings.append(Finding(
+                            "dockerfile-policy", "warning", "Container base image is not pinned",
+                            "Use an explicit version tag or immutable digest instead of an implicit/latest tag.",
+                            str(dockerfile), line_number, "dockerfile/unpinned-base-image",
+                        ))
+            if upper.startswith("ADD ") and any(
+                token.lower().startswith(("http://", "https://")) for token in line.split()[1:]
+            ):
+                findings.append(Finding(
+                    "dockerfile-policy", "warning", "Dockerfile downloads remote content with ADD",
+                    "Prefer a verified download step with checksum validation and COPY.",
+                    str(dockerfile), line_number, "dockerfile/remote-add",
+                ))
+        if not has_user:
+            findings.append(Finding(
+                "dockerfile-policy", "info", "Dockerfile has no USER instruction",
+                "The runtime identity depends on the base image and runtime configuration; verify it is non-root.",
+                str(dockerfile), rule_id="dockerfile/missing-user",
+            ))
+    return findings
+
+
 def scan(root: Path, local_only: bool = False) -> ScanResult:
     root = root.resolve()
     if not root.is_dir():
@@ -331,6 +390,10 @@ def scan(root: Path, local_only: bool = False) -> ScanResult:
     if checks.get("local_policy", True):
         result.findings.extend(_local_policy(root, config))
         result.checks["local-policy"] = "completed"
+
+    if checks.get("dockerfile_policy", True):
+        result.findings.extend(_dockerfile_policy(root))
+        result.checks["dockerfile-policy"] = "completed"
 
     if local_only:
         result.deduplicate_findings()
