@@ -14,7 +14,7 @@ def test_openapi_contract_is_versioned_and_secured_by_default():
     assert contract["info"]["version"] == "1.0.0"
     assert contract["security"] == [{"BearerAuth": []}]
     assert contract["paths"]["/v1/health"]["get"]["security"] == []
-    assert contract["paths"]["/v1/repositories/{repository_id}/scans"]["post"]["security"] == contract["security"]
+    assert contract["paths"]["/v1/repositories/{repository_id}/scans"]["post"].get("security", contract["security"]) == contract["security"]
 
 
 def test_scan_request_uses_registered_repository_and_not_arbitrary_paths():
