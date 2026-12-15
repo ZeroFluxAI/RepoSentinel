@@ -8,7 +8,7 @@
 
 - CLI scanning and normalized finding/report models.
 - Built-in workflow, Dockerfile, Kubernetes, and Terraform policy checks.
-- Gitleaks, Semgrep, pip-audit, npm audit, OSV-Scanner v2, and opt-in Trivy execution boundaries.
+- Gitleaks, Semgrep, pinned pip-audit, npm audit, OSV-Scanner v2, and opt-in Trivy execution boundaries.
 - HTML, JSON, SARIF, SPDX, CycloneDX, evidence, and trend outputs.
 - Optional local Ollama explanations and optional Slack aggregate notifications.
 - GitHub Actions permissions, action pinning, OSV reusable workflow, signed SLSA provenance, and tag-triggered release workflow.
@@ -25,6 +25,8 @@
 - Slack scan notifications are opt-in, validate the Slack incoming-webhook endpoint, reject redirects, keep the webhook in an environment variable, and send aggregate metrics rather than finding text, file paths, or local repository paths. Separate main-branch CI/security failure jobs send only a repository/run link, use read-only permissions, and do not run on pull requests.
 - Trend inputs are parsed as bounded JSON, require timezone-aware timestamps, and are never executed.
 - OSV-Scanner v2 findings are parsed from structured JSON with bounded identifiers, severity normalization, and repository-contained paths; the CI reusable workflow is pinned to a full commit SHA and reports dependency advisories to code scanning.
+- Python CI security tools are exact-version pinned in `requirements-security.txt`; Dependabot is configured for weekly Python and GitHub Actions updates.
+- `SECURITY.md` documents private vulnerability reporting, responsible disclosure, and response targets; the active response owner and GitHub private-reporting setting still require maintainer confirmation.
 - Evidence exports distinguish assessed, not-assessed, and not-applicable internal controls. Their digest is unsigned and the export explicitly disclaims regulatory compliance.
 
 ## Residual risks and release blockers
@@ -38,7 +40,7 @@
 | Scanner coverage | OSV-Scanner and other external tools may be absent or skip unsupported manifests; SBOM extractors cover only documented lockfiles and versions. | Review check status and coverage on every scan; maintain pinned scanner versions and validate rules. |
 | Compliance | Internal RepoSentinel control IDs are not CIS, NIST, ISO, or other framework mappings. | Validate external mappings against authoritative requirements before producing framework-specific compliance reports. |
 | Remediation | Only reviewed, preview-only workflow permission changes are currently generated. | Keep automatic edits disabled; add previews only when the patch can be generated without guessing application-specific values. |
-| Notifications | Slack scan summaries and main-branch workflow-failure alerts are implemented; broader monitoring and failure telemetry are not. | Add further monitoring integrations only with explicit data-sharing controls. |
+| Notifications | Slack scan summaries and main-branch workflow-failure alerts are implemented; broader monitoring and failure telemetry are not. | Configure and test the optional webhook secret and add further integrations only with explicit data-sharing controls. |
 | Evidence integrity | SHA-256 evidence and baseline files are unsigned and can be replaced by an actor with write access. | Store artifacts in a protected system and add signatures/attestations where stronger assurance is required. |
 
 ## Review conclusion
