@@ -39,7 +39,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 
 ## Phase 3 — Developer and security workflows
 
-- [ ] Add expiring, reason-required finding suppressions.
+- [x] Add exact-fingerprint, reason-required finding suppressions with mandatory expiry and stale/expired reporting.
 - [ ] Add baseline management and regression-only scan mode.
 - [ ] Add remediation guidance and safe fix previews.
 - [ ] Add strict, balanced, and baseline policy profiles.
@@ -65,7 +65,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 
 ## SBOM scope
 
-The current generator inventories supported Python requirements and npm lockfile entries; it does not resolve every Python transitive dependency or inspect deployed artifacts. Formal schema validation remains open.
+The current generator inventories supported Python requirements and npm lockfile entries; it does not resolve every Python transitive dependency or inspect deployed artifacts. CycloneDX 1.5 JSON output is validated against the official strict schema; SPDX output and broader ecosystem coverage remain open.
 
 ## Verification rule
 
