@@ -32,7 +32,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Validate generated CycloneDX 1.5 JSON against the official strict schema.
 - [x] Add SPDX 2.3 JSON output from the supported Python and npm dependency inputs.
 - [x] Add OSV-Scanner v2 vulnerability intelligence for supported ecosystems with normalized findings, safe paths, and explicit network-data-sharing documentation.
-- [ ] Add additional native SBOM extractors (for example, pnpm/yarn and Go/Rust lockfiles).
+- [x] Add additional native SBOM extractors for pnpm/Yarn and Go/Rust lockfiles.
 - [x] Add initial structural Terraform checks for public AWS ingress, S3 ACLs/public-access blocks, wildcard IAM grants, public RDS, unencrypted RDS/EBS storage, and EC2 public IP assignment.
 - [x] Add initial Azure Storage/NSG and GCP firewall Terraform checks.
 - [ ] Expand cloud-provider resource coverage and validate policies against provider schemas.
