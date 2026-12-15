@@ -17,6 +17,7 @@ from lark.exceptions import UnexpectedInput
 from .config import load_config
 from .container_scan import parse_trivy_report, validate_image_reference
 from .models import Finding, ScanResult
+from .osv import parse_osv_report
 from .remediation import add_remediation_guidance
 from .suppressions import apply_suppressions
 
@@ -1026,6 +1027,47 @@ def scan(
             else:
                 result.findings.extend(_parse_npm_audit(run.stdout))
                 result.checks["npm-audit"] = "completed"
+
+
+    if checks.get("osv_scanner", True):
+        executable = shutil.which("osv-scanner")
+        if not executable:
+            result.checks["osv-scanner"] = "skipped: executable not installed"
+        else:
+            try:
+                run = _run([
+                    executable, "scan", "source", "--format", "json", "--recursive", str(root)
+                ], root)
+            except (OSError, subprocess.TimeoutExpired):
+                result.findings.append(Finding(
+                    "osv-scanner", "warning", "OSV-Scanner execution error",
+                    "OSV-Scanner could not complete within the execution boundary; diagnostic output was withheld.",
+                ))
+                result.checks["osv-scanner"] = "error"
+            else:
+                if run.returncode == 128:
+                    result.checks["osv-scanner"] = "skipped: no supported packages found"
+                elif run.returncode not in (0, 1):
+                    result.findings.append(Finding(
+                        "osv-scanner", "warning", "OSV-Scanner execution error",
+                        "OSV-Scanner did not complete successfully; diagnostic output was withheld.",
+                    ))
+                    result.checks["osv-scanner"] = "error"
+                else:
+                    try:
+                        osv_findings = parse_osv_report(run.stdout, root)
+                    except (TypeError, ValueError):
+                        result.findings.append(Finding(
+                            "osv-scanner", "warning", "Invalid OSV-Scanner report",
+                            "OSV-Scanner returned an invalid or incomplete JSON report; results cannot be trusted.",
+                        ))
+                        result.checks["osv-scanner"] = "error"
+                    else:
+                        result.findings.extend(osv_findings)
+                        inconsistent = (run.returncode == 1 and not osv_findings) or (
+                            run.returncode == 0 and bool(osv_findings)
+                        )
+                        result.checks["osv-scanner"] = "error" if inconsistent else "completed"
 
     if image_references and checks.get("trivy_image", True):
         executable = shutil.which("trivy")
