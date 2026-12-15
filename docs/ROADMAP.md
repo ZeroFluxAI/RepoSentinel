@@ -69,7 +69,8 @@ This roadmap separates shipped capabilities from work that still needs implement
 
 ## Phase 5 — Advanced capabilities and release
 
-- [ ] Add opt-in AI explanations with explicit data-sharing controls.
+- [x] Add opt-in local Ollama explanations with loopback-only endpoint validation and finding-metadata-only prompts.
+- [ ] Add provider-independent AI explanations only after explicit data-sharing and privacy controls are designed.
 - [ ] Expand preview-only remediation patches to more rules without guessing application-specific values.
 - [x] Add a scoped JSON security evidence bundle with explicit limitations and a tamper-evident SHA-256 digest (not a signature or compliance attestation).
 - [ ] Add validated framework-specific control mappings and compliance evidence exports.
