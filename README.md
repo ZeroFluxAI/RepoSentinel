@@ -38,7 +38,7 @@ RepoSentinel is an open-source security gate that combines lightweight Python ch
 
 - **Security trend analytics:** every scan JSON includes a timezone-aware timestamp. Supply prior JSON reports with repeated `--trend-input` flags and write a local trend summary with `--trend-output`; it compares actionable counts and observed-risk indices while warning that scanner coverage must remain comparable.
 
-- **Opt-in Slack notifications:** `--notify-slack` sends only aggregate counts, the observed-risk index, and scan timestamp to a validated Slack incoming webhook. It sends no finding text, paths, or repository target; the webhook is read from `REPOSENTINEL_SLACK_WEBHOOK` and is never printed.
+- **Opt-in Slack notifications:** `--notify-slack` sends only aggregate counts, the observed-risk index, and scan timestamp to a validated Slack incoming webhook. It sends no finding text, paths, or repository target; the webhook is read from `REPOSENTINEL_SLACK_WEBHOOK` and is never printed. Candidate counts and highest candidate priority are included as aggregate metrics only; no candidate paths, titles, or evidence are sent.
 
 > A clean scan is not proof that a repository is secure. Scanner coverage, rule quality, configuration, and false negatives all matter. Review findings in context.
 
