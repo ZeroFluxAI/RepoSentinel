@@ -4,7 +4,7 @@ RepoSentinel releases are built by GitHub Actions from version tags. The workflo
 
 ## Standard release procedure
 
-1. Confirm the default branch is green in the Python CI and RepoSentinel Security Gate workflows.
+1. Confirm the default branch is green in the Python CI and RepoSentinel Security Gate workflows. Python CI also builds a wheel/source archive and installs the wheel for a CLI smoke test.
 2. Update the project version in `pyproject.toml` and relevant release notes.
 3. Commit and merge the release preparation.
 4. Create and push an annotated semantic-version tag matching the project version, for example:
