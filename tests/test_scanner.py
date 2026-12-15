@@ -1379,3 +1379,36 @@ spec:
     assert findings[0].rule_id == (
         "kubernetes/shared-process-namespace/shared-processes"
     )
+
+
+def test_terraform_aws_kms_rotation_policy_only_flags_eligible_symmetric_keys(tmp_path: Path):
+    (tmp_path / "kms.tf").write_text(
+        """
+resource "aws_kms_key" "rotation_disabled" {
+  description         = "Encryption key"
+  enable_key_rotation = false
+}
+resource "aws_kms_key" "rotation_enabled" {
+  enable_key_rotation = true
+}
+resource "aws_kms_key" "asymmetric_key" {
+  key_spec            = "RSA_2048"
+  enable_key_rotation = false
+}
+""",
+        encoding="utf-8",
+    )
+
+    result = scan(tmp_path, local_only=True)
+    findings = [
+        item for item in result.findings
+        if item.rule_id and item.rule_id.startswith(
+            "terraform/aws-kms-key-rotation-disabled/"
+        )
+    ]
+
+    assert len(findings) == 1
+    assert findings[0].severity == "warning"
+    assert findings[0].rule_id == (
+        "terraform/aws-kms-key-rotation-disabled/rotation_disabled"
+    )
