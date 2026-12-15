@@ -18,6 +18,7 @@ def generate_evidence(result) -> dict:
         "generated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
         "scope": {
             "target": result.target,
+            "scanned_at": report["scanned_at"],
             "checks": report["checks"],
             "limitations": [
                 "Evidence covers only checks that ran and findings they reported.",
