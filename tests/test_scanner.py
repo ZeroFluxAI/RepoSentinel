@@ -446,6 +446,34 @@ resource "google_compute_firewall" "web_only" {
     assert "terraform/gcp-public-ingress/web_only/0" not in rule_ids
 
 
+def test_terraform_policy_detects_public_google_storage_iam_grants(tmp_path):
+    (tmp_path / "gcs.tf").write_text(
+        """
+resource "google_storage_bucket_iam_member" "public_reader" {
+  bucket = "assets"
+  role   = "roles/storage.objectViewer"
+  member = "allUsers"
+}
+resource "google_storage_bucket_iam_binding" "public_admin" {
+  bucket  = "uploads"
+  role    = "roles/storage.objectAdmin"
+  members = ["allAuthenticatedUsers"]
+}
+resource "google_storage_bucket_iam_member" "private_reader" {
+  bucket = "private"
+  role   = "roles/storage.objectViewer"
+  member = "user:security@example.test"
+}
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "terraform/gcp-storage-public-iam/public_reader" in rule_ids
+    assert "terraform/gcp-storage-public-iam/public_admin" in rule_ids
+    assert "terraform/gcp-storage-public-iam/private_reader" not in rule_ids
+
+
 def test_terraform_policy_detects_public_gcp_ssh_firewall(tmp_path):
     (tmp_path / "gcp.tf").write_text(
         '''
