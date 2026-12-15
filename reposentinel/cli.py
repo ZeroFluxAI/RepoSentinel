@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from .baseline import apply_baseline, write_baseline
+from .fix_preview import write_fix_previews
 from .sbom import write_sbom
 from .scanner import scan
 
@@ -67,6 +68,7 @@ def main() -> int:
     parser.add_argument("--format", choices=("text", "json", "sarif"), default="text", help="Output format")
     parser.add_argument("--output", help="Write report to a file instead of stdout")
     parser.add_argument("--sbom-output", help="Write a CycloneDX 1.5 SBOM from requirements.txt and package-lock.json")
+    parser.add_argument("--fix-preview", help="Write preview-only safe remediation diffs to a separate JSON artifact")
     parser.add_argument("--baseline", help="Compare findings with a RepoSentinel baseline JSON file")
     parser.add_argument("--update-baseline", help="Write a baseline JSON file from current actionable findings")
     parser.add_argument("--fail-on-new", action="store_true", help="Return exit code 1 only for findings not present in --baseline")
@@ -92,6 +94,9 @@ def main() -> int:
         if args.sbom_output:
             component_count = write_sbom(target, Path(args.sbom_output))
             print(f"SBOM written: {args.sbom_output} ({component_count} components)", file=sys.stderr)
+        if args.fix_preview:
+            preview_count = write_fix_previews(target, result, Path(args.fix_preview))
+            print(f"Fix previews written: {args.fix_preview} ({preview_count} previews)", file=sys.stderr)
     except (OSError, ValueError, TypeError, TimeoutError, subprocess.TimeoutExpired) as exc:
         print(f"RepoSentinel error: {exc}", file=sys.stderr)
         return 2
