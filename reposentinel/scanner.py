@@ -619,6 +619,20 @@ def _kubernetes_policy(root: Path) -> list[Finding]:
                                 str(manifest),
                                 rule_id=f"kubernetes/proc-mount-unmasked/{prefix}",
                             ))
+                        windows_options = security.get(
+                            "windowsOptions", pod_security.get("windowsOptions", {})
+                        )
+                        if (
+                            isinstance(windows_options, dict)
+                            and windows_options.get("hostProcess") is True
+                        ):
+                            findings.append(Finding(
+                                "kubernetes-policy", "high",
+                                f"{prefix} runs as a Windows HostProcess container",
+                                "Windows HostProcess containers share the host process namespace and require tightly controlled node-level privileges.",
+                                str(manifest),
+                                rule_id=f"kubernetes/windows-host-process/{prefix}",
+                            ))
                         capabilities = security.get("capabilities", {})
                         if isinstance(capabilities, dict):
                             added_capabilities = capabilities.get("add", []) or []
