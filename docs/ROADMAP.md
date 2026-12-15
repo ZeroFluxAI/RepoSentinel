@@ -9,6 +9,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Add Python 3.10, 3.11, and 3.12 CI coverage.
 - [x] Isolate read-only analysis from write-capable SARIF and Gitleaks jobs.
 - [x] Establish shared finding and scan-result models.
+- [x] Upgrade pinned GitHub Actions to current Node 24-compatible releases to avoid deprecated Node 20 runtimes.
 
 ## Phase 1 — Core scanning engine
 
