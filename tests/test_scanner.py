@@ -1,3 +1,4 @@
+import json
 import subprocess
 from pathlib import Path
 
@@ -87,7 +88,7 @@ def test_pip_audit_parser_emits_one_finding_per_vulnerability():
             ],
         }]
     }
-    findings = _parse_pip_audit(subprocess.CompletedProcess([], 1, __import__("json").dumps(payload), ""))
+    findings = _parse_pip_audit(subprocess.CompletedProcess([], 1, json.dumps(payload), ""))
     assert len(findings) == 2
     assert "demo-package" in findings[0].title
     assert "CVE-2025-1234" in findings[0].message
@@ -103,7 +104,7 @@ def test_pip_audit_parser_handles_invalid_json():
 def test_duplicate_top_level_permissions_keys_are_rejected(tmp_path: Path):
     _write_workflow(
         tmp_path,
-        "name: CI\\npermissions:\\n  contents: read\\npermissions: write-all\\n",
+        "name: CI\npermissions:\n  contents: read\npermissions: write-all\n",
     )
     result = scan(tmp_path, local_only=True)
     finding = next(item for item in result.findings if item.title == "Invalid workflow YAML")
