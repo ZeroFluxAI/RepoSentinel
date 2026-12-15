@@ -49,7 +49,7 @@ RepoSentinel uses .reposentinel.toml at the repository root. Missing configurati
 
 ## Project status
 
-Initial development release. This project is a defensive developer tool, not a complete security audit or compliance certification.
+Initial development release. See [the engineering roadmap](docs/ROADMAP.md) for shipped capabilities and remaining phases. This project is a defensive developer tool, not a complete security audit or compliance certification.
 
 ## Security
 
