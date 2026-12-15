@@ -1,6 +1,6 @@
 """Generate machine-readable scan evidence bundles with explicit scope limitations."""
 
-import hashlib
+import hashlib  # noqa: I001
 import json
 from datetime import datetime, timezone
 from pathlib import Path
