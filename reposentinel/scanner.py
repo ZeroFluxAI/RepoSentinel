@@ -959,10 +959,19 @@ def scan(
         else:
             image_errors = 0
             for image in image_references:
-                run = _run([
-                    executable, "image", "--scanners", "vuln",
-                    "--format", "json", "--quiet", image,
-                ], root)
+                try:
+                    run = _run([
+                        executable, "image", "--scanners", "vuln",
+                        "--format", "json", "--quiet", image,
+                    ], root)
+                except (OSError, subprocess.TimeoutExpired):
+                    image_errors += 1
+                    result.findings.append(Finding(
+                        "trivy-image", "warning", "Trivy image scan failed",
+                        "Trivy could not complete the requested image scan; diagnostic output was withheld.",
+                        rule_id=f"trivy/execution-error/{image}",
+                    ))
+                    continue
                 if run.returncode != 0:
                     image_errors += 1
                     result.findings.append(Finding(
