@@ -37,6 +37,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Add initial Azure Storage/NSG and GCP firewall Terraform checks.
 - [ ] Expand cloud-provider resource coverage and validate policies against provider schemas.
 - [x] Detect Azure NSG public network access and permissive network ACL defaults for supported Key Vault, SQL Server, and Cosmos DB resources.
+- [x] Detect Azure Storage accounts with permissive network-rule default actions.
 - [x] Detect Azure NSG public ingress through singular/plural source-prefix fields, including IPv6 any-source ranges.
 - [x] Detect SSH/RDP exposure inside Azure NSG and GCP firewall port ranges while avoiding unrelated web-only ranges.
 - [x] Detect public Google Cloud Storage IAM member/binding grants for object-read and administrative roles.
