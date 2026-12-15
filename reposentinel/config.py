@@ -17,6 +17,7 @@ DEFAULTS = {
         "npm_audit": True,
         "dockerfile_policy": True,
         "kubernetes_policy": True,
+        "terraform_policy": True,
     },
     "policy": {
         "reject_write_all_workflow_permissions": True,
