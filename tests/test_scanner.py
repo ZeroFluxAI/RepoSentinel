@@ -274,3 +274,24 @@ def test_dockerfile_policy_detects_root_uid_and_inline_comment(tmp_path: Path):
     )
     result = scan(tmp_path, local_only=True)
     assert any(item.rule_id == "dockerfile/user-root" for item in result.findings)
+
+
+def test_shallow_git_history_is_reported_as_partial(tmp_path: Path, monkeypatch):
+    def fake_which(name):
+        return f"/fake/{name}" if name in {"git", "gitleaks"} else None
+
+    def fake_run(command, cwd):
+        if command[1] == "-C":
+            output = "true\n"
+            return subprocess.CompletedProcess(command, 0, output, "")
+        if command[1] in {"dir", "git"}:
+            report_path = Path(command[command.index("--report-path") + 1])
+            report_path.write_text("[]", encoding="utf-8")
+            return subprocess.CompletedProcess(command, 0, "", "")
+        raise AssertionError(f"Unexpected command: {command}")
+
+    monkeypatch.setattr(scanner.shutil, "which", fake_which)
+    monkeypatch.setattr(scanner, "_run", fake_run)
+    result = scan(tmp_path)
+    assert result.checks["gitleaks-history"] == "partial: shallow repository"
+    assert any(item.title == "Git history is shallow" for item in result.findings)
