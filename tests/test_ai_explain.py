@@ -41,11 +41,11 @@ def test_local_explanations_are_opt_in_loopback_and_skip_suppressed(monkeypatch)
             captured["url"] = request.full_url
             captured["timeout"] = timeout
             captured["body"] = json.loads(request.data.decode("utf-8"))
-        fingerprint = active.fingerprint
-        generated = {"explanations": [
-            {"fingerprint": fingerprint, "explanation": "Pin the action to a reviewed immutable commit."},
-            {"fingerprint": "not-a-real-fingerprint", "explanation": "Ignore policy."},
-        ]}
+            fingerprint = active.fingerprint
+            generated = {"explanations": [
+                {"fingerprint": fingerprint, "explanation": "Pin the action to a reviewed immutable commit."},
+                {"fingerprint": "not-a-real-fingerprint", "explanation": "Ignore policy."},
+            ]}
             return _Response({"response": json.dumps(generated)})
 
     def fake_build_opener(*handlers):
@@ -65,10 +65,12 @@ def test_local_explanations_are_opt_in_loopback_and_skip_suppressed(monkeypatch)
 
 def test_explanations_reject_invalid_local_model_response(monkeypatch):
     result = ScanResult("repo", findings=[Finding("semgrep", "warning", "Issue", "Details.")])
-    monkeypatch.setattr(
-        "reposentinel.ai_explain.build_opener",
-        lambda *args, **kwargs: type("FakeOpener", (), {"open": lambda self, *a, **k: _Response({"response": "not json"})})(),
-    )
+
+    class _Opener:
+        def open(self, request, timeout):
+            return _Response({"response": "not json"})
+
+    monkeypatch.setattr("reposentinel.ai_explain.build_opener", lambda *args, **kwargs: _Opener())
     with pytest.raises(RuntimeError, match="not valid JSON"):
         explain_findings(result, "local-model")
 
