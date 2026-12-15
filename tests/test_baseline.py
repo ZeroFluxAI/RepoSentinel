@@ -60,7 +60,7 @@ def test_cli_fail_on_new_returns_zero_for_known_finding(tmp_path, monkeypatch):
     result = _result()
     baseline = tmp_path / "baseline.json"
     write_baseline(result, baseline)
-    monkeypatch.setattr(cli, "scan", lambda target, local_only=False: _result())
+    monkeypatch.setattr(cli, "scan", lambda target, local_only=False, profile="balanced": _result())
     monkeypatch.setattr(sys, "argv", [
         "reposentinel", "scan", ".", "--baseline", str(baseline), "--fail-on-new", "--format", "json"
     ])
@@ -79,7 +79,7 @@ def test_cli_fail_on_new_returns_one_for_new_finding(tmp_path, monkeypatch):
     changed.findings.append(Finding(
         "terraform", "high", "New issue", "Fix it.", "other.tf", 9, "terraform/new"
     ))
-    monkeypatch.setattr(cli, "scan", lambda target, local_only=False: changed)
+    monkeypatch.setattr(cli, "scan", lambda target, local_only=False, profile="balanced": changed)
     monkeypatch.setattr(sys, "argv", [
         "reposentinel", "scan", ".", "--baseline", str(baseline), "--fail-on-new", "--format", "json"
     ])
@@ -110,3 +110,18 @@ def test_sarif_marks_existing_and_new_findings_against_baseline(tmp_path):
     states = {item["ruleId"]: item.get("baselineState") for item in sarif["runs"][0]["results"]}
     assert states["terraform/public"] == "unchanged"
     assert states["terraform/new"] == "new"
+
+
+def test_baseline_profile_enables_regression_only_mode(tmp_path, monkeypatch):
+    import sys
+
+    from reposentinel import cli
+
+    result = _result()
+    baseline = tmp_path / "baseline.json"
+    write_baseline(result, baseline)
+    monkeypatch.setattr(cli, "scan", lambda target, local_only=False, profile="balanced": _result())
+    monkeypatch.setattr(sys, "argv", [
+        "reposentinel", "scan", ".", "--profile", "baseline", "--baseline", str(baseline), "--format", "json"
+    ])
+    assert cli.main() == 0
