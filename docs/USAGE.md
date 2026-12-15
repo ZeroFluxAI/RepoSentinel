@@ -150,6 +150,19 @@ The URL must use HTTPS and the `hooks.slack.com/services/...` endpoint. Redirect
 
 For GitHub Actions failure alerts, configure the repository Actions secret `REPOSENTINEL_SLACK_WEBHOOK`. The Python CI and RepoSentinel Security Gate workflows then send a minimal run-link notification for main-branch failures. The notification jobs do not run on pull requests, use read-only repository permissions, and skip cleanly when the secret is absent. The secret is never written to logs.
 
+## OSV vulnerability intelligence
+
+Install Google's OSV-Scanner v2 and ensure the `osv-scanner` executable is on PATH. RepoSentinel automatically runs it when present unless disabled in `.reposentinel.toml`:
+
+```toml
+[checks]
+osv_scanner = false
+```
+
+The scanner is invoked with JSON output and recursive source scanning. Its results are normalized into RepoSentinel findings, including advisory identifiers, package/version/ecosystem, severity where supplied, lockfile path (only when inside the scanned target), and fixed-version guidance when present. OSV-Scanner supports multiple ecosystems and lockfile types beyond the built-in Python/npm audit checks. It queries the OSV vulnerability service; dependency metadata is sent to the configured OSV service as part of vulnerability matching. Do not enable it where that network/data-sharing behavior is prohibited. Missing binaries are reported as skipped, and malformed reports or scanner errors are not treated as a clean scan.
+
+Official OSV-Scanner documentation: https://google.github.io/osv-scanner/usage/ and https://google.github.io/osv-scanner/output/.
+
 ## Exit codes
 
 - `0`: no actionable findings were reported (informational notes may still be present).
