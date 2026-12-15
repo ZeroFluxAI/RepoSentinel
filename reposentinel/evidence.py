@@ -87,6 +87,13 @@ def _internal_control_evidence(result, checks: dict) -> list[dict]:
             finding for finding in result.findings
             if finding.check in control["finding_checks"]
         ]
+        if any(finding.check in control["finding_checks"] for finding in matching):
+            if assessment == "not_assessed":
+                assessment = "partially_assessed"
+        if control["id"] == "RS-WORKFLOW-POLICY-001" and any(
+            finding.title == "No GitHub Actions workflows" for finding in result.findings
+        ):
+            assessment = "not_applicable"
         active_count = sum(not finding.suppressed for finding in matching)
         suppressed_count = sum(finding.suppressed for finding in matching)
         if assessment == "assessed":
