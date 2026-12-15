@@ -117,3 +117,12 @@ The future service API contract is in `openapi.yaml` (OpenAPI 3.1). It accepts r
 - `2`: invalid target or execution/configuration error.
 
 Optional tools that are not installed are reported as skipped. A skipped check is not a pass. Gitleaks and pip-audit JSON results are normalized into individual findings. Gitleaks secret values and matched text are intentionally omitted from RepoSentinel reports. Optional scanner diagnostics are withheld when they could disclose sensitive output.
+
+
+Generate an SPDX 2.3 JSON inventory from the same supported dependency manifests:
+
+```bash
+reposentinel scan . --local-only --spdx-output reposentinel.spdx.json
+```
+
+SPDX output inventories supported manifests and lockfiles. It does not claim to resolve every transitive dependency or identify licenses that are not declared in source metadata.
