@@ -41,7 +41,7 @@ The command returns exit code 1 when actionable findings are reported, 0 when on
 
 ## GitHub Actions
 
-The workflow in .github/workflows/security.yml runs on pushes and pull requests. It grants contents: read and security-events: write at the security-job level so the job can upload SARIF; it does not grant repository content write access. Code scanning availability depends on repository plan and settings.
+The workflow in .github/workflows/security.yml runs on pushes and pull requests. Repository analysis runs with contents: read only. SARIF upload and Gitleaks run in separate jobs with security-events: write; those jobs do not install or execute the repository package. Code scanning availability depends on repository plan and settings.
 
 ## Configuration
 
