@@ -136,16 +136,28 @@ def _parse_semgrep(result: subprocess.CompletedProcess[str]) -> list[Finding]:
     except json.JSONDecodeError:
         return [Finding("semgrep", "warning", "Could not parse Semgrep output",
                         "Semgrep returned invalid JSON; detailed findings are unavailable.")]
+    if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+        return [Finding("semgrep", "warning", "Invalid Semgrep report", "Expected a results array in Semgrep JSON output.")]
     findings = []
-    for item in data.get("results", []):
+    for item in data["results"]:
+        if not isinstance(item, dict):
+            continue
         extra = item.get("extra", {})
+        if not isinstance(extra, dict):
+            extra = {}
+        start = item.get("start", {})
+        if not isinstance(start, dict):
+            start = {}
+        metadata = extra.get("metadata", {})
+        if not isinstance(metadata, dict):
+            metadata = {}
         findings.append(Finding(
             "semgrep",
             str(extra.get("severity", "warning")).lower(),
             str(extra.get("message", "Semgrep finding")),
-            str(extra.get("metadata", {}).get("technology", "")) or str(extra.get("message", "")),
+            str(metadata.get("technology", "")) or str(extra.get("message", "")),
             item.get("path"),
-            item.get("start", {}).get("line"),
+            start.get("line"),
             item.get("check_id"),
         ))
     return findings
