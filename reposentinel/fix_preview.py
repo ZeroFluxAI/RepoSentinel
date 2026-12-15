@@ -4,6 +4,8 @@ import difflib
 import json
 from pathlib import Path
 
+import yaml
+
 from .models import ScanResult
 
 
@@ -28,7 +30,11 @@ def generate_fix_previews(root: Path, result: ScanResult) -> list[dict]:
             original = source_path.read_text(encoding="utf-8")
         except (OSError, UnicodeError):
             continue
-        if "permissions" in original:
+        try:
+            document = yaml.safe_load(original)
+        except yaml.YAMLError:
+            continue
+        if isinstance(document, dict) and "permissions" in document:
             continue
 
         bom = "\ufeff" if original.startswith("\ufeff") else ""
