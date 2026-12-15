@@ -55,3 +55,32 @@ def test_preview_output_cannot_overwrite_source_file(tmp_path):
     workflow.write_text("name: CI\n", encoding="utf-8")
     with pytest.raises(ValueError, match="must not overwrite"):
         write_fix_previews(tmp_path, _result(workflow), workflow)
+
+
+def test_preview_deduplicates_multiple_findings_for_same_workflow(tmp_path):
+    workflow = tmp_path / "ci.yml"
+    workflow.write_text("name: CI\n", encoding="utf-8")
+    result = _result(workflow)
+    result.findings.append(result.findings[0].__class__(
+        "workflow-policy",
+        "warning",
+        "Another missing permissions finding",
+        "Declare least-privilege permissions.",
+        str(workflow),
+        2,
+        "workflow/missing-permissions",
+    ))
+
+    previews = generate_fix_previews(tmp_path, result)
+
+    assert len(previews) == 1
+    assert previews[0]["path"] == "ci.yml"
+
+
+@pytest.mark.parametrize("document", ["- item\n- another\n", "plain scalar\n", "42\n"])
+def test_preview_skips_non_mapping_yaml_documents(tmp_path, document):
+    workflow = tmp_path / "ci.yml"
+    workflow.write_text(document, encoding="utf-8")
+
+    assert generate_fix_previews(tmp_path, _result(workflow)) == []
+    assert workflow.read_text(encoding="utf-8") == document
