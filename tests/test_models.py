@@ -14,3 +14,17 @@ def test_scan_result_deduplicates_identical_finding_identity():
     result = ScanResult("repo", findings=[finding, finding])
     result.deduplicate_findings()
     assert len(result.findings) == 1
+
+    
+def test_informational_findings_do_not_fail_scan():
+    result = ScanResult("repo", findings=[
+        Finding("policy", "info", "Informational note", "No action required.")
+    ])
+    assert not result.has_findings
+
+
+def test_low_severity_findings_still_fail_scan():
+    result = ScanResult("repo", findings=[
+        Finding("npm-audit", "low", "Low severity advisory", "Review package.")
+    ])
+    assert result.has_findings
