@@ -2,6 +2,7 @@ import json
 import subprocess
 from pathlib import Path
 
+from reposentinel import scanner
 from reposentinel.scanner import _parse_gitleaks, _parse_pip_audit, _parse_semgrep, scan
 
 
@@ -126,3 +127,23 @@ def test_semgrep_severity_is_normalized_for_repo_sentinel():
     findings = _parse_semgrep(subprocess.CompletedProcess([], 1, json.dumps(payload), ""))
     assert findings[0].severity == "high"
     assert findings[0].line == 3
+
+
+def test_git_history_secret_scan_runs_for_git_repositories(tmp_path: Path, monkeypatch):
+    def fake_which(name):
+        return f"/fake/{name}" if name in {"git", "gitleaks"} else None
+
+    def fake_run(command, cwd):
+        if command[1] == "-C":
+            return subprocess.CompletedProcess(command, 0, "true\\n", "")
+        if command[1] in {"dir", "git"}:
+            report_path = Path(command[command.index("--report-path") + 1])
+            report_path.write_text("[]", encoding="utf-8")
+            return subprocess.CompletedProcess(command, 0, "", "")
+        raise AssertionError(f"Unexpected command: {command}")
+
+    monkeypatch.setattr(scanner.shutil, "which", fake_which)
+    monkeypatch.setattr(scanner, "_run", fake_run)
+    result = scan(tmp_path)
+    assert result.checks["gitleaks"] == "completed"
+    assert result.checks["gitleaks-history"] == "completed"
