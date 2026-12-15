@@ -27,11 +27,15 @@ DEFAULTS = {
 }
 
 
-def load_config(root: Path) -> dict:
+def load_config(root: Path, profile: str = "balanced") -> dict:
+    if profile not in {"strict", "balanced", "baseline"}:
+        raise ValueError(f"Unknown RepoSentinel policy profile: {profile}")
     config = {section: values.copy() for section, values in DEFAULTS.items()}
     path = root / ".reposentinel.toml"
     if not path.is_file():
-        return config
+        # Strict mode is profile-controlled and cannot be weakened by repository config.
+    config["policy"]["strict_mode"] = profile == "strict"
+    return config
     with path.open("rb") as handle:
         supplied = tomllib.load(handle)
     for section, values in supplied.items():
