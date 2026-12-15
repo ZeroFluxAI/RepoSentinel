@@ -606,6 +606,25 @@ def _kubernetes_policy(root: Path) -> list[Finding]:
                         if not isinstance(security, dict):
                             security = {}
                         prefix = f"{resource_name}/{container_name}"
+                        ports = container.get("ports", []) or []
+                        if isinstance(ports, dict):
+                            ports = [ports]
+                        for port in ports:
+                            if not isinstance(port, dict):
+                                continue
+                            host_port = port.get("hostPort")
+                            if (
+                                isinstance(host_port, int)
+                                and not isinstance(host_port, bool)
+                                and 1 <= host_port <= 65535
+                            ):
+                                findings.append(Finding(
+                                    "kubernetes-policy", "warning",
+                                    f"{prefix} publishes a host port",
+                                    f"hostPort {host_port} binds a workload port to the Kubernetes node. Review hostIP, node firewall rules, and whether direct node-port exposure is required.",
+                                    str(manifest),
+                                    rule_id=f"kubernetes/host-port/{prefix}/{host_port}",
+                                ))
                         seccomp = security.get(
                             "seccompProfile", pod_security.get("seccompProfile", {})
                         )
