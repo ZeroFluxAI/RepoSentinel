@@ -37,3 +37,21 @@ def test_html_report_contains_scan_summary_and_no_remote_assets():
     assert "workflow-policy" in rendered
     assert "https://" not in rendered
     assert "<script" not in rendered
+
+
+def test_cli_writes_html_report_to_requested_output(tmp_path, monkeypatch):
+    import sys
+
+    from reposentinel import cli
+
+    output = tmp_path / "report.html"
+    monkeypatch.setattr(
+        cli,
+        "scan",
+        lambda target, local_only=False, profile="balanced", images=None: ScanResult(target=str(target)),
+    )
+    monkeypatch.setattr(sys, "argv", [
+        "reposentinel", "scan", ".", "--local-only", "--format", "html", "--output", str(output)
+    ])
+    assert cli.main() == 0
+    assert "<title>RepoSentinel scan report</title>" in output.read_text(encoding="utf-8")
