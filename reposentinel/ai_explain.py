@@ -88,14 +88,14 @@ def explain_findings(result, model: str, base_url: str = "http://127.0.0.1:11434
     except (OSError, UnicodeError, json.JSONDecodeError, URLError, TimeoutError) as exc:
         raise RuntimeError("Local Ollama explanation request failed; no AI explanation was added.") from exc
     if not isinstance(data, dict) or not isinstance(data.get("response"), str):
-        raise ValueError("Local Ollama returned an invalid response envelope.")
+        raise TypeError("Local Ollama returned an invalid response envelope.")
     try:
         generated = json.loads(data["response"])
     except json.JSONDecodeError as exc:
         raise RuntimeError("Local Ollama returned explanations that were not valid JSON.") from exc
     explanations = generated.get("explanations") if isinstance(generated, dict) else None
     if not isinstance(explanations, list):
-        raise ValueError("Local Ollama response must contain an explanations array.")
+        raise TypeError("Local Ollama response must contain an explanations array.")
 
     allowed = {item.fingerprint: item for item in findings}
     applied = 0
