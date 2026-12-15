@@ -475,3 +475,19 @@ def test_strict_profile_elevates_unpinned_workflow_actions(tmp_path):
         if item.rule_id and item.rule_id.startswith("workflow/unpinned-action/")
     )
     assert finding.severity == "high"
+
+
+def test_project_github_workflows_pin_all_external_actions(tmp_path):
+    import re
+
+    import yaml
+
+    repository = Path(__file__).resolve().parents[1]
+    workflows = repository / ".github" / "workflows"
+    for workflow in workflows.glob("*.y*ml"):
+        document = yaml.safe_load(workflow.read_text(encoding="utf-8"))
+        for action in scanner._workflow_action_references(document):
+            if action.startswith(("./", "docker://")):
+                continue
+            reference = action.rsplit("@", 1)[1] if "@" in action else ""
+            assert re.fullmatch(r"[0-9a-fA-F]{40}", reference), action
