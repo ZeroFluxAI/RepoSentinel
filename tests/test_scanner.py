@@ -439,6 +439,58 @@ spec:
         for item in result.findings
     )
 
+
+def test_kubernetes_policy_detects_host_network_and_host_path_volumes(tmp_path: Path):
+    (tmp_path / "k8s_host_access.yaml").write_text(
+        """
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-access-pod
+spec:
+  hostNetwork: true
+  volumes:
+    - name: node-config
+      hostPath:
+        path: /etc
+  containers:
+    - name: app
+      image: example/app:1.0
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: isolated-deployment
+spec:
+  selector:
+    matchLabels:
+      app: isolated
+  template:
+    metadata:
+      labels:
+        app: isolated
+    spec:
+      hostNetwork: false
+      volumes:
+        - name: app-data
+          emptyDir: {}
+      containers:
+        - name: app
+          image: example/app:1.0
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "kubernetes/host-network/host-access-pod" in rule_ids
+    assert "kubernetes/host-path/host-access-pod/node-config" in rule_ids
+    assert "kubernetes/host-network/isolated-deployment" not in rule_ids
+    assert not any(
+        rule_id is not None
+        and rule_id.startswith("kubernetes/host-path/isolated-deployment/")
+        for rule_id in rule_ids
+    )
+
 def test_kubernetes_policy_reports_host_and_privileged_container_risks(tmp_path: Path):
     manifest_dir = tmp_path / "k8s"
     manifest_dir.mkdir()
