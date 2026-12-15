@@ -20,7 +20,7 @@ def test_cli_converts_scanner_timeout_to_exit_code_two(monkeypatch, capsys):
     import subprocess
     import sys
 
-    import reposentinel.cli as cli
+    from reposentinel import cli
 
     def timeout(*args, **kwargs):
         raise subprocess.TimeoutExpired(["semgrep"], 180)
