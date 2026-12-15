@@ -1,0 +1,306 @@
+openapi: 3.1.0
+info:
+  title: RepoSentinel API
+  version: 1.0.0
+  description: Versioned control-plane contract for scans of registered repositories.
+servers:
+  - url: /api
+security:
+  - BearerAuth: []
+paths:
+  /v1/health:
+    get:
+      operationId: getHealth
+      security: []
+      summary: Read service health
+      responses:
+        "200":
+          description: Service health
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /v1/repositories/{repository_id}/scans:
+    post:
+      operationId: createRepositoryScan
+      summary: Queue a scan for a registered repository
+      parameters:
+        - name: repository_id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScanRequest"
+      responses:
+        "202":
+          description: Scan accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanAccepted"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Idempotency conflict or incompatible baseline
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /v1/scans/{scan_id}:
+    get:
+      operationId: getScan
+      summary: Read scan lifecycle and summary
+      parameters:
+        - name: scan_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Scan status and summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Scan"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/scans/{scan_id}/findings:
+    get:
+      operationId: listScanFindings
+      summary: List normalized scan findings
+      parameters:
+        - name: scan_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: severity
+          in: query
+          schema:
+            type: array
+            items:
+              enum: [critical, high, warning, info]
+        - name: include_suppressed
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: Paginated findings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FindingPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: Caller lacks repository or tenant access
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Resource not found or not visible to caller
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    RateLimited:
+      description: Request rate limit exceeded
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    Error:
+      type: object
+      required: [code, message, request_id]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        request_id:
+          type: string
+    Health:
+      type: object
+      required: [status, api_version]
+      properties:
+        status:
+          enum: [ok, degraded]
+        api_version:
+          const: v1
+    ScanRequest:
+      type: object
+      additionalProperties: false
+      required: [profile]
+      properties:
+        profile:
+          enum: [strict, balanced, baseline]
+        baseline_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        include_sarif:
+          type: boolean
+          default: true
+      allOf:
+        - if:
+            properties:
+              profile:
+                const: baseline
+          then:
+            required: [baseline_id]
+    ScanAccepted:
+      type: object
+      required: [scan_id, status, status_url]
+      properties:
+        scan_id:
+          type: string
+          format: uuid
+        status:
+          const: queued
+        status_url:
+          type: string
+          format: uri-reference
+    Scan:
+      type: object
+      required: [scan_id, repository_id, status, profile, created_at]
+      properties:
+        scan_id:
+          type: string
+          format: uuid
+        repository_id:
+          type: string
+        status:
+          enum: [queued, running, succeeded, failed, cancelled]
+        profile:
+          enum: [strict, balanced, baseline]
+        created_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: [string, "null"]
+          format: date-time
+        summary:
+          $ref: "#/components/schemas/ScanSummary"
+    ScanSummary:
+      type: object
+      properties:
+        finding_count:
+          type: integer
+          minimum: 0
+        actionable_count:
+          type: integer
+          minimum: 0
+        suppressed_count:
+          type: integer
+          minimum: 0
+        baselined_count:
+          type: integer
+          minimum: 0
+    Finding:
+      type: object
+      required: [fingerprint, check, severity, title, message]
+      properties:
+        fingerprint:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+        check:
+          type: string
+        severity:
+          enum: [critical, high, warning, info]
+        title:
+          type: string
+        message:
+          type: string
+        path:
+          type: [string, "null"]
+        line:
+          type: [integer, "null"]
+          minimum: 1
+        rule_id:
+          type: [string, "null"]
+        remediation:
+          type: [string, "null"]
+        suppressed:
+          type: boolean
+        baselined:
+          type: boolean
+    FindingPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Finding"
+        next_cursor:
+          type: [string, "null"]
