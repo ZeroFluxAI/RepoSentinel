@@ -446,6 +446,33 @@ resource "google_compute_firewall" "web_only" {
     assert "terraform/gcp-public-ingress/web_only/0" not in rule_ids
 
 
+def test_terraform_policy_detects_permissive_azure_storage_network_defaults(tmp_path):
+    (tmp_path / "storage_network.tf").write_text(
+        """
+resource "azurerm_storage_account" "open_storage" {
+  name                     = "openstorage"
+  https_traffic_only_enabled = true
+  network_rules {
+    default_action = "Allow"
+  }
+}
+resource "azurerm_storage_account" "restricted_storage" {
+  name                     = "restrictedstorage"
+  https_traffic_only_enabled = true
+  network_rules {
+    default_action = "Deny"
+    ip_rules       = ["192.0.2.0"]
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "terraform/azure-storage-network-default-allow/open_storage" in rule_ids
+    assert "terraform/azure-storage-network-default-allow/restricted_storage" not in rule_ids
+
+
 def test_terraform_policy_detects_permissive_azure_resource_network_access(tmp_path):
     (tmp_path / "azure_network.tf").write_text(
         """
