@@ -68,3 +68,26 @@ def test_trivy_missing_is_reported_as_skipped(tmp_path, monkeypatch):
     monkeypatch.setattr(scanner.shutil, "which", lambda name: None)
     result = scan(tmp_path, images=["alpine:3.19"])
     assert result.checks["trivy-image"] == "skipped: Trivy executable not installed"
+
+
+def test_empty_trivy_results_are_a_clean_report():
+    assert parse_trivy_report('{"Results": null}', "alpine:3.19") == []
+
+
+def test_trivy_timeout_is_reported_as_error_without_leaking_diagnostics(tmp_path, monkeypatch):
+    from reposentinel import scanner
+
+    monkeypatch.setattr(
+        scanner.shutil,
+        "which",
+        lambda name: "/usr/bin/trivy" if name == "trivy" else None,
+    )
+
+    def timeout(command, cwd):
+        raise subprocess.TimeoutExpired(command, 180, output="sensitive diagnostic")
+
+    monkeypatch.setattr(scanner, "_run", timeout)
+    result = scan(tmp_path, images=["alpine:3.19"])
+    assert result.checks["trivy-image"] == "error"
+    failure = next(item for item in result.findings if item.rule_id == "trivy/execution-error/alpine:3.19")
+    assert "sensitive diagnostic" not in failure.message
