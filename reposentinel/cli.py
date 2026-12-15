@@ -14,14 +14,19 @@ def _sarif_report(result) -> dict:
     sarif_results = []
     for finding in result.findings:
         rule_id = finding.rule_id or f"reposentinel/{finding.check}/{finding.title.lower().replace(' ', '-')}"
+        level = (
+            "error" if finding.severity in {"critical", "high"}
+            else "note" if finding.severity == "info"
+            else "warning"
+        )
         rules.setdefault(rule_id, {
             "id": rule_id,
             "shortDescription": {"text": finding.title},
-            "defaultConfiguration": {"level": "error" if finding.severity in {"critical", "high"} else "warning"},
+            "defaultConfiguration": {"level": level},
         })
         item = {
             "ruleId": rule_id,
-            "level": "error" if finding.severity in {"critical", "high"} else "warning",
+            "level": level,
             "message": {"text": finding.message},
             "partialFingerprints": {"reposentinel/v1": finding.fingerprint},
         }
