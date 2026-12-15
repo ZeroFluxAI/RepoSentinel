@@ -35,7 +35,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Add additional native SBOM extractors for pnpm/Yarn and Go/Rust lockfiles.
 - [x] Add initial structural Terraform checks for public AWS ingress, S3 ACLs/public-access blocks, wildcard IAM grants, public RDS, unencrypted RDS/EBS storage, and EC2 public IP assignment.
 - [x] Add initial Azure Storage/NSG and GCP firewall Terraform checks.
-- [ ] Expand cloud-provider resource coverage and validate policies against provider schemas.
+- [ ] Expand cloud-provider resource coverage and validate policies against provider schemas.\n- [x] Detect Azure NSG public ingress through singular/plural source-prefix fields, including IPv6 any-source ranges.
 - [x] Expand Python SBOM inputs to requirements text files, PEP 621 dependencies, Poetry/uv/PDM lockfiles, and Pipfile.lock (npm package-lock remains supported).
 - [x] Add explicit opt-in Trivy container image vulnerability scanning with normalized findings.
 - [ ] Add image digest/signature provenance verification and policy enforcement.
