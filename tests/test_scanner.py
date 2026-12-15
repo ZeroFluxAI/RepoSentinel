@@ -4,7 +4,7 @@ from pathlib import Path
 
 from reposentinel import scanner
 from reposentinel.scanner import (
-    _parse_gitleaks,
+    _load_gitleaks_report,\n    _parse_gitleaks,
     _parse_npm_audit,
     _parse_pip_audit,
     _parse_semgrep,
@@ -249,3 +249,17 @@ def test_unhashable_yaml_mapping_key_is_reported_not_crashed(tmp_path: Path):
     _write_workflow(tmp_path, "? [unhashable]\n: value\n")
     result = scan(tmp_path, local_only=True)
     assert any(item.title == "Invalid workflow YAML" for item in result.findings)
+
+
+def test_gitleaks_missing_report_is_not_treated_as_clean(tmp_path: Path):
+    findings, report_ok = _load_gitleaks_report(tmp_path / "missing.json", "gitleaks")
+    assert not report_ok
+    assert findings[0].title == "Gitleaks report unavailable"
+
+
+def test_gitleaks_malformed_report_sets_error_status(tmp_path: Path):
+    report = tmp_path / "report.json"
+    report.write_text("{", encoding="utf-8")
+    findings, report_ok = _load_gitleaks_report(report, "gitleaks")
+    assert not report_ok
+    assert findings[0].title == "Could not parse Gitleaks report"
