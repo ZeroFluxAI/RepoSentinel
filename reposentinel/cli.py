@@ -7,8 +7,8 @@ import sys
 from pathlib import Path
 
 from .baseline import apply_baseline, write_baseline
-from .fix_preview import write_fix_previews
 from .evidence import write_evidence
+from .fix_preview import write_fix_previews
 from .github_annotations import github_annotations
 from .report_html import render_html
 from .sbom import write_sbom
