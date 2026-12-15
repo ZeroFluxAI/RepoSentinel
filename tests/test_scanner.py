@@ -387,6 +387,25 @@ resource "azurerm_network_security_rule" "ssh" {
     assert "terraform/azure-public-ingress/ssh" in rule_ids
 
 
+def test_terraform_policy_detects_azure_plural_ipv6_public_sources_and_port_ranges(tmp_path):
+    (tmp_path / "azure.tf").write_text(
+        """
+resource "azurerm_network_security_rule" "rdp_ipv6" {
+  direction               = "Inbound"
+  access                  = "Allow"
+  source_address_prefixes = ["::/0", "10.0.0.0/8"]
+  destination_port_ranges = ["443", "3389"]
+}
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    assert any(
+        item.rule_id == "terraform/azure-public-ingress/rdp_ipv6"
+        for item in result.findings
+    )
+
+
 def test_terraform_policy_detects_public_gcp_ssh_firewall(tmp_path):
     (tmp_path / "gcp.tf").write_text(
         '''
