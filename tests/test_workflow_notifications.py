@@ -55,3 +55,13 @@ def test_security_workflow_uses_pinned_official_osv_scanner_reusable_workflow():
     assert job["permissions"] == {
         "actions": "read", "contents": "read", "security-events": "write"
     }
+
+
+def test_ci_security_scanner_toolchain_uses_exact_reviewable_pins():
+    root = Path(__file__).resolve().parents[1]
+    pins = (root / "requirements-security.txt").read_text(encoding="utf-8")
+    assert "pip-audit==2.10.1" in pins.splitlines()
+    assert "semgrep==1.189.0" in pins.splitlines()
+    workflow = _workflow(root, "security.yml")
+    install = next(step for step in workflow["jobs"]["scan"]["steps"] if step.get("name") == "Install RepoSentinel and scanners")
+    assert "requirements-security.txt" in install["run"]
