@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -52,7 +53,7 @@ def main() -> int:
 
     try:
         result = scan(Path(args.target), local_only=args.local_only)
-    except (OSError, ValueError, TimeoutError) as exc:
+    except (OSError, ValueError, TimeoutError, subprocess.TimeoutExpired) as exc:
         print(f"RepoSentinel error: {exc}", file=sys.stderr)
         return 2
 
