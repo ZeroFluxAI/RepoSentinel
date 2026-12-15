@@ -12,12 +12,15 @@ def test_html_report_escapes_all_finding_controlled_content():
         3,
         "python/xss",
         remediation="<svg onload=alert(1)>",
+        ai_explanation="<script>alert(2)</script>",
     )
     result = ScanResult(target="<repo>", findings=[finding])
     rendered = render_html(result)
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in rendered
     assert "&lt;img src=x onerror=alert(1)&gt;" in rendered
     assert "&lt;svg onload=alert(1)&gt;" in rendered
+    assert "&lt;script&gt;alert(2)&lt;/script&gt;" in rendered
+    assert "Local AI explanation" in rendered
     assert "<script>" not in rendered
     assert "<img src=x" not in rendered
     assert "default-src 'none'" in rendered
