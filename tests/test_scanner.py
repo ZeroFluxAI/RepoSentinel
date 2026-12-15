@@ -1,6 +1,7 @@
 from pathlib import Path
+import subprocess
 
-from reposentinel.scanner import scan
+from reposentinel.scanner import _parse_gitleaks, _parse_pip_audit, scan
 
 
 def _write_workflow(tmp_path: Path, content: str) -> None:
@@ -55,3 +56,45 @@ def test_invalid_permissions_scalar_is_reported(tmp_path: Path):
     _write_workflow(tmp_path, "permissions: dangerous\n")
     result = scan(tmp_path, local_only=True)
     assert any(item.title == "Invalid workflow permissions value" for item in result.findings)
+
+
+def test_gitleaks_parser_never_exposes_secret_material():
+    secret = "example-secret-value-DO-NOT-LEAK"
+    report = '[{"RuleID":"generic-api-key","Description":"API key","File":"app.py",' \
+             '"StartLine":12,"Secret":"' + secret + '","Match":"token="}]'
+    findings = _parse_gitleaks(report)
+    assert len(findings) == 1
+    assert findings[0].path == "app.py"
+    assert findings[0].line == 12
+    assert secret not in findings[0].message
+    assert "token=" not in findings[0].message
+
+
+def test_gitleaks_parser_handles_invalid_json():
+    findings = _parse_gitleaks("{")
+    assert len(findings) == 1
+    assert findings[0].severity == "warning"
+
+
+def test_pip_audit_parser_emits_one_finding_per_vulnerability():
+    payload = {
+        "dependencies": [{
+            "name": "demo-package",
+            "version": "1.0",
+            "vulns": [
+                {"id": "PYSEC-2025-1", "aliases": ["CVE-2025-1234"], "fix_versions": ["1.2"]},
+                {"id": "GHSA-abcd-1234-efgh", "aliases": [], "fix_versions": []},
+            ],
+        }]
+    }
+    findings = _parse_pip_audit(subprocess.CompletedProcess([], 1, __import__("json").dumps(payload), ""))
+    assert len(findings) == 2
+    assert "demo-package" in findings[0].title
+    assert "CVE-2025-1234" in findings[0].message
+    assert "1.2" in findings[0].message
+
+
+def test_pip_audit_parser_handles_invalid_json():
+    findings = _parse_pip_audit(subprocess.CompletedProcess([], 0, "{", ""))
+    assert len(findings) == 1
+    assert findings[0].severity == "warning"
