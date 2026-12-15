@@ -119,11 +119,13 @@ def test_scan_lifecycle_writes_tenant_scoped_append_only_audit_events(tmp_path):
     assert events[3]["details"]["finding_count"] == 3
     assert store.get_audit_events("tenant-b") == []
 
-    with sqlite3.connect(store.database_path) as connection:
-        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
-            connection.execute(
-                "UPDATE audit_events SET action = 'tampered' WHERE event_id = 1"
-            )
+    with (
+        sqlite3.connect(store.database_path) as connection,
+        pytest.raises(sqlite3.IntegrityError, match="append-only"),
+    ):
+        connection.execute(
+            "UPDATE audit_events SET action = 'tampered' WHERE event_id = 1"
+        )
 
 
 def test_audit_event_limit_is_bounded(tmp_path):
