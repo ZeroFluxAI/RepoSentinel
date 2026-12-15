@@ -9,7 +9,7 @@ RepoSentinel is an open-source security gate that combines lightweight Python ch
 - **Secrets:** Gitleaks scans the working tree and, when the target is a Git repository, commit history for accidentally committed credentials. Gitleaks JSON is normalized into individual findings with file and line locations. Secret values and matched text are never copied into RepoSentinel findings.
 - **Static analysis:** Semgrep runs configurable community rules against source code and normalizes its JSON findings.
 - **Dependencies:** pip-audit checks Python dependencies from `requirements.txt`; npm audit checks JavaScript dependencies when `package-lock.json` is present.
-- **Workflow policy:** RepoSentinel safely parses GitHub Actions workflow YAML, rejects duplicate mapping keys, and checks explicit top-level permissions, broad write-all permissions, and malformed workflow YAML.
+- **Workflow policy:** RepoSentinel safely parses GitHub Actions workflow YAML, rejects duplicate mapping keys, and checks explicit top-level permissions, invalid permission levels, workflow- and job-level write-all permissions, duplicate YAML keys, and malformed workflow YAML.
 - **Reports:** Findings can be written as JSON or SARIF, with stable SHA-256 fingerprints and duplicate-finding suppression.
 
 > A clean scan is not proof that a repository is secure. Scanner coverage, rule quality, configuration, and false negatives all matter. Review findings in context.
