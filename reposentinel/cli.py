@@ -140,6 +140,7 @@ def main() -> int:
             "",
             f"Findings: {len(result.findings)}",
             f"Actionable: {summary['actionable_count']}; suppressed: {summary['suppressed_count']}; baseline matches: {summary['baselined_count']}",
+            f"Observed risk index: {summary['observed_risk_index']}/100 ({summary['observed_risk_rating']})",
         ])
         for item in result.findings:
             location = f" ({item.path}:{item.line})" if item.path and item.line else (f" ({item.path})" if item.path else "")
