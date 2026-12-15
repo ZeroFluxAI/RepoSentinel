@@ -37,3 +37,19 @@ The score is not a probability, CVSS score, exploitability estimate, or security
 - Text output includes the candidate count and concise priority lines.
 
 Candidate IDs are deterministic for the same normalized file path and evidence fingerprints. The legacy stages field is retained for compatibility; consumers should prefer categories, because the categories do not represent a verified chronological attack sequence.
+
+## Example commands
+
+Generate a JSON report with candidate analysis:
+
+    reposentinel scan . --format json --output reposentinel-report.json
+
+Generate a SARIF 2.1.0 report for code-scanning ingestion:
+
+    reposentinel scan . --format sarif --output reposentinel.sarif
+
+Generate a self-contained HTML report:
+
+    reposentinel scan . --format html --output reposentinel-report.html
+
+The normal scan exit-code behavior is unchanged: findings can still cause exit code 1. Review the report and candidate evidence before taking remediation action.
