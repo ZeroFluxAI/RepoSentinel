@@ -523,3 +523,60 @@ def test_dependabot_updates_python_and_github_actions_weekly():
     assert ecosystems == {"pip", "github-actions"}
     assert all(item["schedule"]["interval"] == "weekly" for item in config["updates"])
     assert all(item["open-pull-requests-limit"] <= 5 for item in config["updates"])
+
+
+def test_npm_lockfile_policy_detects_manifest_mismatch(tmp_path):
+    (tmp_path / "package.json").write_text(
+        json.dumps({"dependencies": {"left-pad": "^1.3.0"}}), encoding="utf-8"
+    )
+    (tmp_path / "package-lock.json").write_text(
+        json.dumps({
+            "lockfileVersion": 3,
+            "packages": {"": {"dependencies": {"left-pad": "^1.2.0"}}},
+        }),
+        encoding="utf-8",
+    )
+    findings = scanner._npm_lockfile_policy(tmp_path)
+    assert len(findings) == 1
+    assert findings[0].rule_id == "npm/lockfile-out-of-sync/dependencies/left-pad"
+
+
+def test_npm_lockfile_policy_rejects_http_resolved_dependency(tmp_path):
+    (tmp_path / "package-lock.json").write_text(
+        json.dumps({
+            "lockfileVersion": 3,
+            "packages": {
+                "": {},
+                "node_modules/example": {
+                    "version": "1.0.0",
+                    "resolved": "http://registry.example.test/example/-/example-1.0.0.tgz",
+                },
+            },
+        }),
+        encoding="utf-8",
+    )
+    findings = scanner._npm_lockfile_policy(tmp_path)
+    assert len(findings) == 1
+    assert findings[0].severity == "high"
+    assert findings[0].rule_id.startswith("npm/insecure-resolved-url/")
+
+
+def test_npm_lockfile_policy_accepts_matching_manifest_and_https_sources(tmp_path):
+    (tmp_path / "package.json").write_text(
+        json.dumps({"dependencies": {"example": "^1.0.0"}}), encoding="utf-8"
+    )
+    (tmp_path / "package-lock.json").write_text(
+        json.dumps({
+            "lockfileVersion": 3,
+            "packages": {
+                "": {"dependencies": {"example": "^1.0.0"}},
+                "node_modules/example": {
+                    "version": "1.0.2",
+                    "resolved": "https://registry.npmjs.org/example/-/example-1.0.2.tgz",
+                    "integrity": "sha512-example",
+                },
+            },
+        }),
+        encoding="utf-8",
+    )
+    assert scanner._npm_lockfile_policy(tmp_path) == []
