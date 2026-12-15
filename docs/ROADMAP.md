@@ -50,7 +50,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 
 ## Phase 4 — Platform architecture
 
-- [ ] Define a versioned API and service boundary.
+- [x] Define a versioned OpenAPI 3.1 API contract and document the control-plane/worker boundary and security invariants.
 - [ ] Add repository registration and scan-job lifecycle.
 - [ ] Add authenticated dashboard and scan history.
 - [ ] Add role-based authorization and audit logs.
