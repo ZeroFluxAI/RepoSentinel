@@ -22,7 +22,7 @@
 - Gitleaks findings are normalized without copying secret values or matched text into RepoSentinel findings. Gitleaks execution diagnostics are withheld from report output.
 - HTML finding-controlled values are escaped and the static report uses a restrictive Content Security Policy.
 - Local AI explanations are opt-in, restricted to loopback Ollama endpoints, disable environment proxy handling, send normalized finding metadata only, cap the response size, and treat generated text as untrusted.
-- Slack notifications are opt-in, validate the Slack incoming-webhook endpoint, reject redirects, keep the webhook in an environment variable, and send aggregate metrics rather than finding text, file paths, or local repository paths.
+- Slack scan notifications are opt-in, validate the Slack incoming-webhook endpoint, reject redirects, keep the webhook in an environment variable, and send aggregate metrics rather than finding text, file paths, or local repository paths. Separate main-branch CI/security failure jobs send only a repository/run link, use read-only permissions, and do not run on pull requests.
 - Trend inputs are parsed as bounded JSON, require timezone-aware timestamps, and are never executed.
 - Evidence exports distinguish assessed, not-assessed, and not-applicable internal controls. Their digest is unsigned and the export explicitly disclaims regulatory compliance.
 
@@ -37,7 +37,7 @@
 | Scanner coverage | Optional scanners may be skipped, supported manifests/rules are incomplete, and clean results do not prove safety. | Review check status and coverage on every scan; expand ecosystems and validate rules. |
 | Compliance | Internal RepoSentinel control IDs are not CIS, NIST, ISO, or other framework mappings. | Validate external mappings against authoritative requirements before producing framework-specific compliance reports. |
 | Remediation | Only reviewed, preview-only workflow permission changes are currently generated. | Keep automatic edits disabled; add previews only when the patch can be generated without guessing application-specific values. |
-| Notifications | Slack reports successful scan summaries only; automated workflow-failure monitoring is not implemented. | Add failure monitoring and notification integrations with explicit data-sharing controls. |
+| Notifications | Slack scan summaries and main-branch workflow-failure alerts are implemented; broader monitoring and failure telemetry are not. | Add further monitoring integrations only with explicit data-sharing controls. |
 | Evidence integrity | SHA-256 evidence and baseline files are unsigned and can be replaced by an actor with write access. | Store artifacts in a protected system and add signatures/attestations where stronger assurance is required. |
 
 ## Review conclusion
