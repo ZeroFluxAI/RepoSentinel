@@ -1,6 +1,6 @@
 """Normalize Google OSV-Scanner v2 JSON into RepoSentinel findings."""
 
-import hashlib
+import hashlib  # noqa: I001
 import json
 import re
 from pathlib import Path
@@ -87,24 +87,24 @@ def parse_osv_report(output: str, root: Path) -> list[Finding]:
     except (TypeError, json.JSONDecodeError) as exc:
         raise ValueError("OSV-Scanner returned invalid JSON.") from exc
     if not isinstance(report, dict) or not isinstance(report.get("results"), list):
-        raise ValueError("OSV-Scanner JSON must contain a results array.")
+        raise TypeError("OSV-Scanner JSON must contain a results array.")
 
     findings = []
     for result in report["results"]:
         if not isinstance(result, dict):
-            raise ValueError("OSV-Scanner result entry is malformed.")
+            raise TypeError("OSV-Scanner result entry is malformed.")
         source = result.get("source")
         source_path = _source_path(source.get("path") if isinstance(source, dict) else None, root)
         packages = result.get("packages", [])
         if not isinstance(packages, list):
-            raise ValueError("OSV-Scanner package list is malformed.")
+            raise TypeError("OSV-Scanner package list is malformed.")
         for entry in packages:
             if not isinstance(entry, dict):
-                raise ValueError("OSV-Scanner package entry is malformed.")
+                raise TypeError("OSV-Scanner package entry is malformed.")
             package = entry.get("package")
             vulnerabilities = entry.get("vulnerabilities", [])
             if not isinstance(package, dict) or not isinstance(vulnerabilities, list):
-                raise ValueError("OSV-Scanner package metadata is malformed.")
+                raise TypeError("OSV-Scanner package metadata is malformed.")
             name = package.get("name")
             version = package.get("version")
             ecosystem = package.get("ecosystem")
@@ -112,7 +112,7 @@ def parse_osv_report(output: str, root: Path) -> list[Finding]:
                 raise ValueError("OSV-Scanner package identity is incomplete.")
             for vulnerability in vulnerabilities:
                 if not isinstance(vulnerability, dict):
-                    raise ValueError("OSV-Scanner vulnerability entry is malformed.")
+                    raise TypeError("OSV-Scanner vulnerability entry is malformed.")
                 identifier = vulnerability.get("id")
                 if not isinstance(identifier, str) or not _SAFE_ID.fullmatch(identifier):
                     raise ValueError("OSV-Scanner vulnerability ID is missing or invalid.")
@@ -136,7 +136,7 @@ def parse_osv_report(output: str, root: Path) -> list[Finding]:
                     "Review the upstream advisory and vendor guidance; no fixed version was identified in this report."
                 )
                 identity = hashlib.sha256(
-                    f"{ecosystem}\0{name}\0{version}\0{identifier}".encode("utf-8")
+                    f"{ecosystem}\0{name}\0{version}\0{identifier}".encode()
                 ).hexdigest()[:20]
                 message = (
                     f"{ecosystem} package {name}@{version} is affected by {identifier}. "
