@@ -24,6 +24,20 @@ from .suppressions import apply_suppressions
 WORKFLOW_DIR = Path(".github/workflows")
 
 
+def _ports_include_sensitive_access(ports) -> bool:
+    """Return whether port values include SSH, RDP, or an all-port range."""
+    for raw_port in ports:
+        value = str(raw_port).strip()
+        if value in {"*", "0-65535", "22", "3389"}:
+            return True
+        match = re.fullmatch(r"(\\d+)\\s*-\\s*(\\d+)", value)
+        if match:
+            start, end = (int(part) for part in match.groups())
+            if start <= end and any(start <= port <= end for port in (22, 3389)):
+                return True
+    return False
+
+
 class _UniqueKeyLoader(yaml.SafeLoader):
     """Safe YAML loader that rejects duplicate mapping keys."""
 
@@ -690,9 +704,8 @@ def _terraform_policy(root: Path) -> list[Finding]:
                         )
                         if isinstance(destination_ports, str):
                             destination_ports = [destination_ports]
-                        sensitive_ports = {"*", "22", "3389"}
-                        if public_source and allowed_inbound and any(
-                            str(port) in sensitive_ports for port in destination_ports
+                        if public_source and allowed_inbound and _ports_include_sensitive_access(
+                            destination_ports
                         ):
                             findings.append(Finding(
                                 "terraform-policy", "high",
@@ -721,9 +734,7 @@ def _terraform_policy(root: Path) -> list[Finding]:
                                 ports = [ports]
                             exposed = protocol in {"all", "icmp"} or (
                                 protocol in {"tcp", "udp"}
-                                and (not ports or any(
-                                    str(port) in {"22", "3389"} for port in ports
-                                ))
+                                and (not ports or _ports_include_sensitive_access(ports))
                             )
                             if exposed:
                                 findings.append(Finding(
