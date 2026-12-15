@@ -12,6 +12,7 @@ def _escape_property(value: str) -> str:
         .replace("\n", "%0A")
         .replace(":", "%3A")
         .replace(",", "%2C")
+        .replace('"', "%22")
     )
 
 
@@ -41,10 +42,10 @@ def github_annotations(result: ScanResult) -> list[str]:
                     file_path = candidate.as_posix()
             else:
                 file_path = candidate.as_posix()
-            properties.append(f"file={_escape_property(file_path)}")
+            properties.append(f'file="{_escape_property(file_path)}"')
         if finding.line and finding.line > 0:
             properties.append(f"line={finding.line}")
-        properties.append(f"title={_escape_property(finding.title)}")
+        properties.append(f'title="{_escape_property(finding.title)}"')
         metadata = " " + ",".join(properties) if properties else ""
         message = finding.message
         if finding.remediation:
