@@ -15,6 +15,7 @@ DEFAULTS = {
         "semgrep": True,
         "pip_audit": True,
         "npm_audit": True,
+        "osv_scanner": True,
         "dockerfile_policy": True,
         "kubernetes_policy": True,
         "terraform_policy": True,
