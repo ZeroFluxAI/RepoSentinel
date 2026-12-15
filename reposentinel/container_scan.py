@@ -65,7 +65,7 @@ def parse_trivy_report(output: str, image: str) -> list[Finding]:
                 "trivy-image",
                 severity,
                 f"{title} ({package})",
-                f"Image: {image}. Vulnerability: {vuln_id}. Installed: {installed}. "
+                f"Image: {image}. Package: {package}. Vulnerability: {vuln_id}. Installed: {installed}. "
                 f"Fixed version: {fixed}.",
                 rule_id=f"trivy/{image_fingerprint}/{vuln_id}/{package}",
             ))
