@@ -60,6 +60,10 @@ def render_html(result) -> str:
             f"<p><strong>Remediation guidance</strong><br>{escape(finding.remediation)}</p>"
             if finding.remediation else ""
         )
+        ai_explanation = (
+            f"<p><strong>Local AI explanation (review before acting)</strong><br>{escape(finding.ai_explanation)}</p>"
+            if finding.ai_explanation else ""
+        )
         finding_cards.append(
             '<article class="finding">'
             f'<div class="severity {severity_class}">{escape(severity)} · {escape(state)}</div>'
@@ -67,6 +71,7 @@ def render_html(result) -> str:
             f'<p class="muted">{escape(location)} · {escape(finding.check)}</p>'
             f"<p>{escape(finding.message)}</p>"
             f"{remediation}"
+            f"{ai_explanation}"
             f'<p class="muted"><code>{escape(finding.rule_id or "no-rule-id")}</code></p>'
             "</article>"
         )
