@@ -129,7 +129,7 @@ def test_slack_summary_includes_candidate_counts_without_sensitive_details(monke
     )
     send_slack_summary(result)
     message = captured["body"]["text"]
-    assert "1 risk candidates" in message
+    assert "1 risk candidate" in message
     assert "highest candidate high (88/100)" in message
     assert "infra/main.tf" not in message
     assert "Public ingress" not in message
