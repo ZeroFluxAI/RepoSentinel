@@ -8,7 +8,8 @@ This runbook describes the currently implemented GitHub Actions workflows and lo
 2. Confirm that the run corresponds to the current default-branch commit. A green run for an older commit is not evidence that the current revision passed.
 3. The security workflow is configured for pushes, pull requests, manual dispatch, and a weekly run at 03:17 UTC on Mondays.
 4. Inspect job-level results. A skipped scanner is not a pass; check the job log to determine whether a tool was unavailable or a target manifest was absent.
-5. Download scan artifacts when investigating a result. The security workflow currently retains its scan artifacts for 14 days.
+5. The Python CI security scanner versions are pinned in `requirements-security.txt`; Dependabot checks Python and GitHub Actions dependencies weekly. Review scanner-version changes and run regression fixtures before merging updates.
+6. Download scan artifacts when investigating a result. The security workflow currently retains its scan artifacts for 14 days.
 
 ## Failed scan or CI run
 
