@@ -84,11 +84,22 @@ def test_cli_slack_notification_is_explicitly_opt_in(monkeypatch, tmp_path, caps
 
     called = []
     output = tmp_path / "scan.txt"
-    monkeypatch.setattr(cli, "scan", lambda *args, **kwargs: ScanResult("repo"))
+    scan_result = ScanResult("repo", findings=[
+        Finding(
+            "terraform-policy", "high", "Public ingress", "Restrict ingress.",
+            "infra/main.tf", 4, "terraform/aws-public-ingress/web/0",
+        ),
+        Finding(
+            "terraform-policy", "high", "Wildcard IAM", "Restrict IAM.",
+            "infra/main.tf", 8, "terraform/aws-iam-wildcard/admin/0",
+        ),
+    ])
+    monkeypatch.setattr(cli, "scan", lambda *args, **kwargs: scan_result)
 
     def notify(result, attack_paths=None):
         assert output.exists()
-        assert attack_paths["candidate_count"] == 0
+        assert attack_paths["candidate_count"] == 1
+        assert attack_paths["candidates"][0]["triage"]["score"] == 88
         called.append(result)
 
     monkeypatch.setattr(cli, "send_slack_summary", notify)
