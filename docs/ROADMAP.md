@@ -27,7 +27,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Audit Python requirements and npm lockfiles.
 - [x] Add initial Dockerfile hardening checks.
 - [x] Add initial Kubernetes workload security checks.
-- [x] Generate a manifest-derived CycloneDX 1.5 SBOM for Python requirements and npm lockfiles.
+- [x] Generate a manifest-derived CycloneDX 1.5 SBOM for supported Python and npm manifests/lockfiles.
 - [x] Validate generated CycloneDX 1.5 JSON against the official strict schema.
 - [ ] Add SPDX output and additional ecosystems (for example, pnpm/yarn and Go/Rust lockfiles).
 - [x] Add initial structural Terraform checks for public AWS ingress, S3 ACLs/public-access blocks, wildcard IAM grants, public RDS, unencrypted RDS/EBS storage, and EC2 public IP assignment.
@@ -66,11 +66,11 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [ ] Add remediation previews without automatic repository writes.
 - [ ] Add compliance evidence exports with clear scope limitations.
 - [ ] Add monitoring, release automation, and operational runbooks.
-- [ ] Complete a security review, threat-model refresh, and release readiness checklist.
+- [x] Refresh the threat model for image scanning, supply-chain pinning, suppressions, baselines, fix previews, and service foundations.\n- [ ] Complete an independent security review and release readiness checklist.
 
 ## SBOM scope
 
-The current generator inventories supported Python requirements and npm lockfile entries; it does not resolve every Python transitive dependency or inspect deployed artifacts. CycloneDX 1.5 JSON output is validated against the official strict schema; SPDX output and broader ecosystem coverage remain open.
+The current generator inventories requirements text files, PEP 621 project dependencies, Poetry/uv/PDM lockfiles, Pipfile.lock, and npm package-lock entries. It does not resolve every Python transitive dependency or inspect deployed artifacts. CycloneDX 1.5 JSON output is validated against the official strict schema; SPDX output and broader ecosystem coverage remain open.
 
 ## Verification rule
 
