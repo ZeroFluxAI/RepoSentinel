@@ -48,3 +48,23 @@ def test_cli_spdx_option_writes_file_without_external_scanners(tmp_path, monkeyp
     ])
     assert cli.main() == 0
     assert json.loads(output.read_text(encoding="utf-8"))["spdxVersion"] == "SPDX-2.3"
+
+
+def test_spdx_includes_pnpm_cargo_and_go_components(tmp_path):
+    (tmp_path / "pnpm-lock.yaml").write_text(
+        "lockfileVersion: '9.0'\npackages:\n  lodash@4.17.21:\n    version: 4.17.21\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "Cargo.lock").write_text(
+        'version = 3\n\n[[package]]\nname = "serde"\nversion = "1.0.193"\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "go.sum").write_text(
+        "github.com/golang/protobuf v1.5.3 h1:abc\n", encoding="utf-8"
+    )
+    packages = {item["name"]: item for item in generate_spdx(tmp_path)["packages"]}
+    assert packages["lodash"]["externalRefs"][0]["referenceLocator"] == "pkg:npm/lodash@4.17.21"
+    assert packages["serde"]["externalRefs"][0]["referenceLocator"] == "pkg:cargo/serde@1.0.193"
+    assert packages["github.com/golang/protobuf"]["externalRefs"][0]["referenceLocator"] == (
+        "pkg:golang/github.com/golang/protobuf@v1.5.3"
+    )
