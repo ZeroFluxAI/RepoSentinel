@@ -1,9 +1,9 @@
 """Repository scanning orchestration and local policy checks."""
 
-from pathlib import Path
 import re
 import shutil
 import subprocess
+from pathlib import Path
 
 from .config import load_config
 from .models import Finding, ScanResult
@@ -32,20 +32,24 @@ def _local_policy(root: Path, config: dict) -> list[Finding]:
                                     "Could not read workflow as UTF-8.", str(workflow)))
             continue
 
-        if config["policy"].get("require_explicit_workflow_permissions", True):
-            if not re.search(r"(?m)^permissions\s*:", content):
-                findings.append(Finding(
-                    "local-policy", "warning", "Missing explicit workflow permissions",
-                    "Declare least-privilege top-level permissions for this workflow.",
-                    str(workflow),
-                ))
-        if config["policy"].get("reject_write_all_workflow_permissions", True):
-            if re.search(r"(?m)^\s*permissions\s*:\s*write-all\s*$", content):
-                findings.append(Finding(
-                    "local-policy", "high", "Workflow grants write-all permissions",
-                    "Replace write-all with the minimum required permissions.",
-                    str(workflow),
-                ))
+        if (
+            config["policy"].get("require_explicit_workflow_permissions", True)
+            and not re.search(r"(?m)^permissions\s*:", content)
+        ):
+            findings.append(Finding(
+                "local-policy", "warning", "Missing explicit workflow permissions",
+                "Declare least-privilege top-level permissions for this workflow.",
+                str(workflow),
+            ))
+        if (
+            config["policy"].get("reject_write_all_workflow_permissions", True)
+            and re.search(r"(?m)^\s*permissions\s*:\s*write-all\s*$", content)
+        ):
+            findings.append(Finding(
+                "local-policy", "high", "Workflow grants write-all permissions",
+                "Replace write-all with the minimum required permissions.",
+                str(workflow),
+            ))
     return findings
 
 
