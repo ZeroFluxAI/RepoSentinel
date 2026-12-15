@@ -68,7 +68,8 @@ def test_release_workflow_attests_built_artifacts_and_verifies_before_publishing
 def test_release_workflow_has_non_publishing_dispatch_dry_run():
     root = Path(__file__).resolve().parents[1]
     workflow = yaml.safe_load((root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8"))
-    inputs = workflow["on"]["workflow_dispatch"]["inputs"]
+    triggers = workflow.get("on", workflow.get(True))
+    inputs = triggers["workflow_dispatch"]["inputs"]
     assert inputs["tag"]["required"] is True
     assert inputs["ref"]["required"] is False
     assert inputs["dry_run"]["default"] is True
