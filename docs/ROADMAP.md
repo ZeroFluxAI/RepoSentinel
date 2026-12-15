@@ -29,7 +29,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Add initial Kubernetes workload security checks.
 - [x] Generate a manifest-derived CycloneDX 1.5 SBOM for supported Python and npm manifests/lockfiles.
 - [x] Validate generated CycloneDX 1.5 JSON against the official strict schema.
-- [ ] Add SPDX output and additional ecosystems (for example, pnpm/yarn and Go/Rust lockfiles).
+- [x] Add SPDX 2.3 JSON output from the supported Python and npm dependency inputs.\n- [ ] Add additional ecosystems (for example, pnpm/yarn and Go/Rust lockfiles).
 - [x] Add initial structural Terraform checks for public AWS ingress, S3 ACLs/public-access blocks, wildcard IAM grants, public RDS, unencrypted RDS/EBS storage, and EC2 public IP assignment.
 - [x] Add initial Azure Storage/NSG and GCP firewall Terraform checks.
 - [ ] Expand cloud-provider resource coverage and validate policies against provider schemas.
