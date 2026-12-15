@@ -3,7 +3,7 @@ import subprocess
 from pathlib import Path
 
 from reposentinel import scanner
-from reposentinel.scanner import _parse_gitleaks, _parse_pip_audit, _parse_semgrep, scan
+from reposentinel.scanner import _parse_gitleaks, _parse_npm_audit, _parse_pip_audit, _parse_semgrep, scan
 
 
 def _write_workflow(tmp_path: Path, content: str) -> None:
@@ -147,3 +147,28 @@ def test_git_history_secret_scan_runs_for_git_repositories(tmp_path: Path, monke
     result = scan(tmp_path)
     assert result.checks["gitleaks"] == "completed"
     assert result.checks["gitleaks-history"] == "completed"
+
+def test_npm_audit_parser_normalizes_package_advisories():
+    import json
+
+    payload = {
+        "vulnerabilities": {
+            "demo-package": {
+                "severity": "high",
+                "range": "<2.0.0",
+                "via": [{"source": 1234, "title": "Prototype pollution"}],
+                "fixAvailable": True,
+            }
+        }
+    }
+    findings = _parse_npm_audit(json.dumps(payload))
+    assert len(findings) == 1
+    assert findings[0].severity == "high"
+    assert "Prototype pollution" in findings[0].message
+    assert "Fix available: available" in findings[0].message
+
+
+def test_npm_audit_parser_handles_invalid_json():
+    findings = _parse_npm_audit("{")
+    assert len(findings) == 1
+    assert findings[0].severity == "warning"
