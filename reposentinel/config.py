@@ -9,7 +9,7 @@ except ModuleNotFoundError:  # Python 3.10 compatibility
 
 DEFAULTS = {
     "scan": {"exclude": [".git", ".venv", "venv", "__pycache__", "node_modules", "dist", "build"]},
-    "checks": {"local_policy": True, "gitleaks": True, "gitleaks_history": True, "semgrep": True, "pip_audit": True, "npm_audit": True},
+    "checks": {"local_policy": True, "gitleaks": True, "gitleaks_history": True, "semgrep": True, "pip_audit": True, "npm_audit": True, "dockerfile_policy": True},
     "policy": {
         "reject_write_all_workflow_permissions": True,
         "require_explicit_workflow_permissions": True,
