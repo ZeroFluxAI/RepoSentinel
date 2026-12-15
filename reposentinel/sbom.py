@@ -6,6 +6,9 @@ import uuid
 from pathlib import Path
 from urllib.parse import quote
 
+from cyclonedx.exception import MissingOptionalDependencyException
+from cyclonedx.schema import SchemaVersion
+from cyclonedx.validation.json import JsonStrictValidator
 from packaging.requirements import InvalidRequirement, Requirement
 
 
@@ -82,9 +85,26 @@ def generate_sbom(root: Path) -> dict:
     }
 
 
+def validate_sbom(bom: dict) -> None:
+    """Validate a generated CycloneDX 1.5 document against the official strict schema."""
+    serialized = json.dumps(bom)
+    try:
+        validation_error = JsonStrictValidator(SchemaVersion.V1_5).validate_str(serialized)
+    except MissingOptionalDependencyException as exc:
+        raise RuntimeError(
+            "CycloneDX JSON validation dependencies are unavailable; reinstall RepoSentinel."
+        ) from exc
+    if validation_error:
+        raise ValueError(
+            "Generated CycloneDX 1.5 SBOM failed schema validation: "
+            f"{validation_error.data.message}"
+        )
+
+
 def write_sbom(root: Path, output: Path) -> int:
-    """Write an SBOM JSON file and return its component count."""
+    """Validate and write a CycloneDX JSON file; return its component count."""
     bom = generate_sbom(root)
+    validate_sbom(bom)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(bom, indent=2) + "\n", encoding="utf-8")
     return len(bom["components"])
