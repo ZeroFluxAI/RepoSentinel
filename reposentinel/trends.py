@@ -9,10 +9,10 @@ from .models import _RISK_WEIGHTS
 
 def snapshot_from_report(report: dict, source: str = "current") -> dict:
     if not isinstance(report, dict):
-        raise ValueError(f"Trend input {source} must contain a JSON object.")
+        raise TypeError(f"Trend input {source} must contain a JSON object.")
     scanned_at = report.get("scanned_at")
     if not isinstance(scanned_at, str):
-        raise ValueError(f"Trend input {source} has no scanned_at timestamp; export a current JSON report.")
+        raise TypeError(f"Trend input {source} has no scanned_at timestamp; export a current JSON report.")
     try:
         timestamp = datetime.fromisoformat(scanned_at.replace("Z", "+00:00"))
     except ValueError as exc:
@@ -22,11 +22,11 @@ def snapshot_from_report(report: dict, source: str = "current") -> dict:
 
     findings = report.get("findings")
     if not isinstance(findings, list):
-        raise ValueError(f"Trend input {source} must contain a findings array.")
+        raise TypeError(f"Trend input {source} must contain a findings array.")
     active = []
     for finding in findings:
         if not isinstance(finding, dict) or not isinstance(finding.get("severity"), str):
-            raise ValueError(f"Trend input {source} contains a malformed finding.")
+            raise TypeError(f"Trend input {source} contains a malformed finding.")
         if finding.get("suppressed") is not True and finding["severity"].lower() != "info":
             active.append(finding)
 
