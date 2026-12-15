@@ -13,8 +13,12 @@ exclude = [
 [checks]
 local_policy = true
 gitleaks = true
+gitleaks_history = true
 semgrep = true
 pip_audit = true
+npm_audit = true
+dockerfile_policy = true
+kubernetes_policy = true
 
 [policy]
 # Fail the scan when a GitHub Actions workflow grants write-all permissions.
