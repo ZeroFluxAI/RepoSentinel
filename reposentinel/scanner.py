@@ -84,7 +84,8 @@ def _workflow_policy(workflow: Path, content: str, config: dict) -> list[Finding
 
     if config["policy"].get("require_explicit_workflow_permissions", True) and not has_permissions:
         findings.append(Finding(
-            "workflow-policy", "warning", "Missing explicit workflow permissions",
+            "workflow-policy", "high" if config["policy"].get("strict_mode") else "warning",
+            "Missing explicit workflow permissions",
             "Declare top-level least-privilege permissions for this workflow.",
             str(workflow), rule_id="workflow/missing-permissions",
         ))
@@ -334,7 +335,7 @@ def _parse_npm_audit(output: str) -> list[Finding]:
 
 
 
-def _dockerfile_policy(root: Path) -> list[Finding]:
+def _dockerfile_policy(root: Path, strict: bool = False) -> list[Finding]:
     """Check high-signal Dockerfile hardening practices."""
     candidates = sorted(set(root.glob("Dockerfile*")) | set(root.glob("*.Dockerfile")))
     findings = []
@@ -385,7 +386,8 @@ def _dockerfile_policy(root: Path) -> list[Finding]:
                 ))
         if not has_user:
             findings.append(Finding(
-                "dockerfile-policy", "info", "Dockerfile has no USER instruction",
+                "dockerfile-policy", "warning" if strict else "info",
+                "Dockerfile has no USER instruction",
                 "The runtime identity depends on the base image and runtime configuration; verify it is non-root.",
                 str(dockerfile), rule_id="dockerfile/missing-user",
             ))
@@ -756,11 +758,11 @@ def _load_gitleaks_report(report_path: Path, check: str) -> tuple[list[Finding],
     return findings, not parse_failed
 
 
-def scan(root: Path, local_only: bool = False) -> ScanResult:
+def scan(root: Path, local_only: bool = False, profile: str = "balanced") -> ScanResult:
     root = root.resolve()
     if not root.is_dir():
         raise ValueError(f"Target is not a directory: {root}")
-    config = load_config(root)
+    config = load_config(root, profile=profile)
     result = ScanResult(target=str(root))
     checks = config["checks"]
 
@@ -769,7 +771,7 @@ def scan(root: Path, local_only: bool = False) -> ScanResult:
         result.checks["local-policy"] = "completed"
 
     if checks.get("dockerfile_policy", True):
-        result.findings.extend(_dockerfile_policy(root))
+        result.findings.extend(_dockerfile_policy(root, strict=config["policy"].get("strict_mode", False)))
         result.checks["dockerfile-policy"] = "completed"
 
     if checks.get("kubernetes_policy", True):
