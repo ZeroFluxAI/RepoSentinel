@@ -9,6 +9,7 @@ from pathlib import Path
 from .baseline import apply_baseline, write_baseline
 from .fix_preview import write_fix_previews
 from .github_annotations import github_annotations
+from .report_html import render_html
 from .sbom import write_sbom
 from .scanner import scan
 
@@ -66,7 +67,7 @@ def main() -> int:
     parser.add_argument("target", nargs="?", default=".", help="Repository directory (default: current directory)")
     parser.add_argument("--local-only", action="store_true", help="Run only RepoSentinel's built-in policy checks")
     parser.add_argument("--profile", choices=("strict", "balanced", "baseline"), default="balanced", help="Select security policy profile")
-    parser.add_argument("--format", choices=("text", "json", "sarif"), default="text", help="Output format")
+    parser.add_argument("--format", choices=("text", "json", "sarif", "html"), default="text", help="Output format")
     parser.add_argument("--output", help="Write report to a file instead of stdout")
     parser.add_argument("--sbom-output", help="Write a CycloneDX 1.5 SBOM from requirements.txt and package-lock.json")
     parser.add_argument("--fix-preview", help="Write preview-only safe remediation diffs to a separate JSON artifact")
@@ -110,6 +111,8 @@ def main() -> int:
         rendered = json.dumps(result.to_dict(), indent=2)
     elif args.format == "sarif":
         rendered = json.dumps(_sarif_report(result), indent=2)
+    elif args.format == "html":
+        rendered = render_html(result)
     else:
         lines = [f"RepoSentinel scan: {result.target}", "", "Checks:"]
         lines.extend(f"  - {name}: {status}" for name, status in result.checks.items())
