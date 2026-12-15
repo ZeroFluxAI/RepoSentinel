@@ -15,6 +15,7 @@ This checklist records engineering evidence and release blockers. It is not an i
 
 ## Security and governance
 
+- [x] Document an internal security self-assessment and residual risks in SECURITY_REVIEW.md.
 - [ ] Obtain an independent review by a qualified reviewer who did not implement these changes.
 - [ ] Enable repository rules requiring the Python CI and security gate checks before merging to the default branch.
 - [ ] Confirm tag protection/release permissions restrict who can create version tags.
