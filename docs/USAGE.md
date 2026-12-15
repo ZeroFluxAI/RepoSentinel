@@ -163,6 +163,8 @@ The scanner is invoked with JSON output and recursive source scanning. Its resul
 
 Official OSV-Scanner documentation: https://google.github.io/osv-scanner/usage/ and https://google.github.io/osv-scanner/output/.
 
+In GitHub Actions, the blocking OSV job scans the application runtime dependency manifest (`requirements.txt`). A separate advisory-only OSV job scans the pinned CI scanner toolchain in `requirements-security.txt`; findings remain visible in GitHub Code Scanning but do not silently block application builds while upstream scanner dependency pins are being remediated. Review the open [scanner-toolchain advisory issue](https://github.com/ZeroFluxAI/RepoSentinel/issues/12). This distinction does not mean the toolchain advisories are harmless.
+
 ## Exit codes
 
 - `0`: no actionable findings were reported (informational notes may still be present).
