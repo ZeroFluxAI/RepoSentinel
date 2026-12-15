@@ -1,8 +1,6 @@
 """Self-contained, escaped HTML report rendering."""
 
-from html import escape
-
-from .models import ScanResult
+import html
 
 
 _STYLES = """
@@ -27,7 +25,7 @@ footer { margin-top: 2rem; color: #a8bac6; font-size: .9rem; }
 """
 
 
-def render_html(result: ScanResult) -> str:
+def render_html(result) -> str:
     """Render a static HTML report; all finding-controlled text is HTML-escaped."""
     summary = result.to_dict()
     metric_cards = [
@@ -37,7 +35,7 @@ def render_html(result: ScanResult) -> str:
         ("Baseline matches", summary["baselined_count"]),
     ]
     metrics = "".join(
-        f'<div class="metric"><strong>{value}</strong>{escape(label)}</div>'
+        f'<div class="metric"><strong>{value}</strong>{html.escape(label)}</div>'
         for label, value in metric_cards
     )
 
