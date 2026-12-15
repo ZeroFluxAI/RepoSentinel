@@ -138,6 +138,16 @@ reposentinel scan . --trend-input scan-2026-01.json --trend-input scan-2026-02.j
 
 Trend inputs must be current RepoSentinel JSON reports with timezone-aware `scanned_at` timestamps. The trend report sorts snapshots chronologically and calculates changes in actionable finding count and observed-risk index. Use comparable scanner coverage, configuration, and policy profiles; a lower trend value is not proof of security. Input reports are limited to 10 MB each and are treated as untrusted JSON.
 
+## Slack notifications
+
+Slack notifications are disabled by default. Store a Slack incoming-webhook URL in the environment variable `REPOSENTINEL_SLACK_WEBHOOK` (prefer a CI secret), then opt in explicitly:
+
+```bash
+reposentinel scan . --notify-slack
+```
+
+The URL must use HTTPS and the `hooks.slack.com/services/...` endpoint. Redirects are rejected. The message contains only aggregate finding counts, the observed-risk index, and the scan timestamp; it does not include finding messages, paths, or the local repository target. This sends scan metadata to Slack only when explicitly enabled. Never commit or paste the webhook URL into reports or issues.
+
 ## Exit codes
 
 - `0`: no actionable findings were reported (informational notes may still be present).
