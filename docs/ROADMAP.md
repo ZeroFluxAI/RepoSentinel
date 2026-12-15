@@ -44,7 +44,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [ ] Add remediation guidance and safe fix previews.
 - [ ] Add strict, balanced, and baseline policy profiles.
 - [ ] Add structured scan summaries and pull-request annotations.
-- [ ] Add policy tests for suppression expiry and baseline integrity.
+- [x] Add regression tests for suppression expiry, baseline integrity, stale entries, and SARIF baseline states.
 
 ## Phase 4 — Platform architecture
 
