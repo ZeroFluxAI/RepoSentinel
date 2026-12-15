@@ -423,3 +423,23 @@ def test_scan_applies_exact_expiring_suppression_from_toml(tmp_path):
     assert match.suppressed is True
     assert match.suppression_reason == "Temporary approved exception."
     assert suppressed.has_findings is False
+
+
+def test_strict_profile_elevates_missing_workflow_permissions(tmp_path):
+    _write_workflow(tmp_path, "name: CI\\n")
+    balanced = scan(tmp_path, local_only=True, profile="balanced")
+    strict = scan(tmp_path, local_only=True, profile="strict")
+    balanced_finding = next(item for item in balanced.findings if item.rule_id == "workflow/missing-permissions")
+    strict_finding = next(item for item in strict.findings if item.rule_id == "workflow/missing-permissions")
+    assert balanced_finding.severity == "warning"
+    assert strict_finding.severity == "high"
+
+
+def test_strict_profile_elevates_missing_docker_user(tmp_path):
+    (tmp_path / "Dockerfile").write_text("FROM python:3.12\\n", encoding="utf-8")
+    balanced = scan(tmp_path, local_only=True, profile="balanced")
+    strict = scan(tmp_path, local_only=True, profile="strict")
+    balanced_finding = next(item for item in balanced.findings if item.rule_id == "dockerfile/missing-user")
+    strict_finding = next(item for item in strict.findings if item.rule_id == "dockerfile/missing-user")
+    assert balanced_finding.severity == "info"
+    assert strict_finding.severity == "warning"
