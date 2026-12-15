@@ -38,4 +38,4 @@ reposentinel scan . --format json --output report.json
 - `1`: one or more findings were reported.
 - `2`: invalid target or execution/configuration error.
 
-Optional tools that are not installed are reported as skipped. A skipped check is not a pass. The first release reports a summary finding for Gitleaks and pip-audit; consult the corresponding CI scanner output for detailed findings.
+Optional tools that are not installed are reported as skipped. A skipped check is not a pass. Gitleaks and pip-audit JSON results are normalized into individual findings. Gitleaks secret values and matched text are intentionally omitted from RepoSentinel reports. Optional scanner diagnostics are withheld when they could disclose sensitive output.
