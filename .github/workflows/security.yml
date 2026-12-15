@@ -31,7 +31,7 @@ jobs:
           python -m pip install semgrep
 
       - name: Run RepoSentinel local policy checks
-        run: reposentinel scan . --local-only --format json --output reposentinel-report.json
+        run: reposentinel scan . --local-only --format json --output reposentinel-report.json --github-annotations
 
       - name: Run Semgrep SARIF scan
         if: always()
