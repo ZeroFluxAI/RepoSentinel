@@ -83,4 +83,8 @@ def test_github_annotations_do_not_emit_paths_outside_repository(tmp_path):
             str(outside), 8, "terraform/aws-iam-wildcard/admin/0",
         ),
     ])
-    assert github_annotations(result) == []
+    annotations = github_annotations(result)
+    assert len(annotations) == 2
+    assert not any("Risk candidate" in item for item in annotations)
+    assert all(str(outside) not in item for item in annotations)
+    assert all('file="' not in item for item in annotations)
