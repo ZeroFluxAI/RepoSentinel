@@ -37,7 +37,8 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Add explicit opt-in Trivy container image vulnerability scanning with normalized findings.
 - [ ] Add image digest/signature provenance verification and policy enforcement.
 - [x] Flag mutable GitHub Actions and reusable-workflow references; require full 40-character commit SHA pins by default.
-- [x] Configure weekly Dependabot updates for Python dependencies and pinned GitHub Actions.\n- [ ] Add cryptographic provenance verification and a reviewed pin-update workflow.
+- [x] Configure weekly Dependabot updates for Python dependencies and pinned GitHub Actions.
+- [ ] Add cryptographic provenance verification and a reviewed pin-update workflow.
 
 ## Phase 3 — Developer and security workflows
 
@@ -56,9 +57,11 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Add tenant-scoped repository registration metadata and a transactional SQLite scan-job lifecycle with idempotency and worker claims.
 - [x] Add local tenant-scoped append-only audit events for repository and scan lifecycle transitions.
 - [ ] Add authenticated API integration and production storage controls; local actor IDs are not authentication.
-- [x] Add a self-contained, XSS-escaped static HTML scan report.\n- [ ] Add an authenticated dashboard and persistent scan history.
+- [x] Add a self-contained, XSS-escaped static HTML scan report.
+- [ ] Add an authenticated dashboard and persistent scan history.
 - [ ] Add role-based authorization and audit logs.
-- [x] Schedule weekly security scans for the primary repository with manual workflow dispatch.\n- [ ] Add multi-repository scheduling and notification integrations.
+- [x] Schedule weekly security scans for the primary repository with manual workflow dispatch.
+- [ ] Add multi-repository scheduling and notification integrations.
 - [ ] Define storage, retention, and tenant-isolation controls.
 
 ## Phase 5 — Advanced capabilities and release
