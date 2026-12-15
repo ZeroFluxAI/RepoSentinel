@@ -243,3 +243,9 @@ def test_kubernetes_policy_reports_host_and_privileged_container_risks(tmp_path:
     assert "kubernetes/privileged/risky-pod/app" in rule_ids
     assert "kubernetes/privilege-escalation/risky-pod/app" in rule_ids
     assert "kubernetes/read-only-root-filesystem/risky-pod/app" in rule_ids
+
+
+def test_unhashable_yaml_mapping_key_is_reported_not_crashed(tmp_path: Path):
+    _write_workflow(tmp_path, "? [unhashable]\n: value\n")
+    result = scan(tmp_path, local_only=True)
+    assert any(item.title == "Invalid workflow YAML" for item in result.findings)
