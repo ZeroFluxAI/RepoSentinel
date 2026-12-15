@@ -27,7 +27,8 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Audit Python requirements and npm lockfiles.
 - [x] Add initial Dockerfile hardening checks.
 - [x] Add initial Kubernetes workload security checks.
-- [x] Generate a manifest-derived CycloneDX 1.5 SBOM for Python requirements and npm lockfiles.\n- [ ] Add formal CycloneDX/SPDX schema validation and broader ecosystem coverage.
+- [x] Generate a manifest-derived CycloneDX 1.5 SBOM for Python requirements and npm lockfiles.
+- [ ] Add formal CycloneDX/SPDX schema validation and broader ecosystem coverage.
 - [ ] Add Terraform and cloud-configuration policy checks.
 - [ ] Expand dependency manifest/lockfile coverage beyond current Python and npm inputs.
 - [ ] Add container image scanning and provenance checks.
@@ -59,6 +60,10 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [ ] Add monitoring, release automation, and operational runbooks.
 - [ ] Complete a security review, threat-model refresh, and release readiness checklist.
 
-## SBOM scope\n\nThe current generator inventories supported Python requirements and npm lockfile entries; it does not resolve every Python transitive dependency or inspect deployed artifacts. Formal schema validation remains open.\n\n## Verification rule
+## SBOM scope
+
+The current generator inventories supported Python requirements and npm lockfile entries; it does not resolve every Python transitive dependency or inspect deployed artifacts. Formal schema validation remains open.
+
+## Verification rule
 
 A checkbox is complete only after the implementation is committed and the relevant automated checks pass. A skipped external scanner is never treated as a pass. A clean scan is not proof that a repository is secure.
