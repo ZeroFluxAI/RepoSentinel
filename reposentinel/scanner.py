@@ -683,6 +683,31 @@ def _terraform_policy(root: Path) -> list[Finding]:
                                 rule_id=f"terraform/azure-storage-hardening/{resource_name}",
                             ))
 
+                    if resource_type in {"azurerm_key_vault", "azurerm_mssql_server", "azurerm_cosmosdb_account"}:
+                        public_network = attributes.get("public_network_access_enabled") is True
+                        network_acls = attributes.get("network_acls", []) or []
+                        if isinstance(network_acls, dict):
+                            network_acls = [network_acls]
+                        allows_all_networks = any(
+                            isinstance(acl, dict)
+                            and str(acl.get("default_action", "")).strip().lower() == "allow"
+                            for acl in network_acls
+                        )
+                        if public_network or allows_all_networks:
+                            exposed_settings = []
+                            if public_network:
+                                exposed_settings.append("public network access is enabled")
+                            if allows_all_networks:
+                                exposed_settings.append("network ACL default action is Allow")
+                            findings.append(Finding(
+                                "terraform-policy", "warning",
+                                f"{identity} permits public network access",
+                                "; ".join(exposed_settings)
+                                + ". Restrict access with private endpoints or explicit network ACLs; confirm the intended exposure before changing deployment settings.",
+                                str(manifest),
+                                rule_id=f"terraform/azure-public-network-access/{resource_name}",
+                            ))
+
                     if resource_type == "azurerm_network_security_rule":
                         source_prefixes = attributes.get("source_address_prefixes") or []
                         if isinstance(source_prefixes, str):
