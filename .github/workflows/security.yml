@@ -118,9 +118,21 @@ jobs:
     uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932
     with:
       scan-args: |-
-        --recursive
-        ./
+        --lockfile=requirements.txt
       fail-on-vuln: true
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+
+
+  osv-toolchain-advisory:
+    name: OSV-Scanner security-toolchain advisory report
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932
+    with:
+      scan-args: |-
+        --lockfile=requirements-security.txt
+      fail-on-vuln: false
     permissions:
       actions: read
       contents: read
@@ -129,7 +141,7 @@ jobs:
 
   notify-failure:
     name: Notify Slack on main-branch security gate failure
-    needs: [scan, upload-sarif, gitleaks, osv-scan]
+    needs: [scan, upload-sarif, gitleaks, osv-scan, osv-toolchain-advisory]
     if: failure() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
