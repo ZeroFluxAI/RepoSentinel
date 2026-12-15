@@ -862,6 +862,9 @@ def _terraform_policy(root: Path) -> list[Finding]:
                             ))
 
                     if resource_type == "google_compute_firewall":
+                        direction = str(attributes.get("direction", "INGRESS")).strip().upper()
+                        if direction != "INGRESS" or attributes.get("disabled") is True:
+                            continue
                         source_ranges = attributes.get("source_ranges", []) or []
                         if isinstance(source_ranges, str):
                             source_ranges = [source_ranges]
