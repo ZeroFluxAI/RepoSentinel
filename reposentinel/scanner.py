@@ -405,9 +405,13 @@ def _kubernetes_policy(root: Path) -> list[Finding]:
                 if kind == "Pod":
                     pod_spec = spec
                 elif kind == "CronJob":
-                    pod_spec = spec.get("jobTemplate", {}).get("spec", {}).get("template", {}).get("spec", {})
+                    job_template = spec.get("jobTemplate")
+                    job_spec = job_template.get("spec") if isinstance(job_template, dict) else None
+                    template = job_spec.get("template") if isinstance(job_spec, dict) else None
+                    pod_spec = template.get("spec") if isinstance(template, dict) else {}
                 else:
-                    pod_spec = spec.get("template", {}).get("spec", {})
+                    template = spec.get("template")
+                    pod_spec = template.get("spec") if isinstance(template, dict) else {}
                 if not isinstance(pod_spec, dict):
                     continue
                 if pod_spec.get("hostNetwork") is True:
