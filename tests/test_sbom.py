@@ -70,7 +70,7 @@ def test_cli_sbom_option_writes_file_without_external_scanners(tmp_path, monkeyp
 
 
 def test_generated_sbom_passes_official_cyclonedx_15_schema(tmp_path):
-    (tmp_path / "requirements.txt").write_text("requests==2.32.3\\n", encoding="utf-8")
+    (tmp_path / "requirements.txt").write_text("requests==2.32.3\n", encoding="utf-8")
     validate_sbom(generate_sbom(tmp_path))
 
 
@@ -92,7 +92,7 @@ dev = ["ruff>=0.6"]
 ''',
         encoding="utf-8",
     )
-    (tmp_path / "requirements-dev.txt").write_text("pytest==8.3.4\\n", encoding="utf-8")
+    (tmp_path / "requirements-dev.txt").write_text("pytest==8.3.4\n", encoding="utf-8")
     (tmp_path / "poetry.lock").write_text(
         '''
 [[package]]
@@ -132,6 +132,6 @@ version = "0.27.2"
 
 
 def test_invalid_python_lockfile_shape_fails_clearly(tmp_path):
-    (tmp_path / "poetry.lock").write_text('package = "not-an-array"\\n', encoding="utf-8")
+    (tmp_path / "poetry.lock").write_text('package = "not-an-array"\n', encoding="utf-8")
     with pytest.raises(TypeError, match="package array"):
         generate_sbom(tmp_path)
