@@ -1,13 +1,12 @@
 """Tenant-scoped SQLite registry and scan-job lifecycle foundation."""
 
-from contextlib import contextmanager
-from datetime import datetime, timezone
-from pathlib import Path
+import contextlib
+import datetime
 import json
+import pathlib
 import re
 import sqlite3
 import uuid
-
 
 _IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 _IDEMPOTENCY_KEY = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -27,7 +26,7 @@ class InvalidTransition(ValueError):
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
 def _validate_identifier(value: str, label: str) -> str:
@@ -39,8 +38,8 @@ def _validate_identifier(value: str, label: str) -> str:
 class ScanJobStore:
     """Small local metadata store; it does not execute scans or store source code."""
 
-    def __init__(self, database_path: Path):
-        self.database_path = Path(database_path)
+    def __init__(self, database_path: pathlib.Path):
+        self.database_path = pathlib.Path(database_path)
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         with self._connection() as connection:
             connection.executescript("""
@@ -86,7 +85,7 @@ class ScanJobStore:
         connection.execute("PRAGMA busy_timeout = 10000")
         return connection
 
-    @contextmanager
+    @contextlib.contextmanager
     def _connection(self):
         connection = self._connect()
         try:
