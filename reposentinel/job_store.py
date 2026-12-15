@@ -76,6 +76,32 @@ class ScanJobStore:
 
                 CREATE INDEX IF NOT EXISTS scans_queue
                     ON scans (status, created_at, scan_id);
+
+                CREATE TABLE IF NOT EXISTS audit_events (
+                    event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    tenant_id TEXT NOT NULL,
+                    actor_id TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    resource_type TEXT NOT NULL,
+                    resource_id TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    details_json TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS audit_events_tenant
+                    ON audit_events (tenant_id, event_id);
+
+                CREATE TRIGGER IF NOT EXISTS audit_events_no_update
+                    BEFORE UPDATE ON audit_events
+                    BEGIN
+                        SELECT RAISE(ABORT, 'audit events are append-only');
+                    END;
+
+                CREATE TRIGGER IF NOT EXISTS audit_events_no_delete
+                    BEFORE DELETE ON audit_events
+                    BEGIN
+                        SELECT RAISE(ABORT, 'audit events are append-only');
+                    END;
             """)
 
     def _connect(self):
@@ -112,7 +138,7 @@ class ScanJobStore:
             raise ValueError("Invalid default branch.")
         if provider != "github":
             raise ValueError("Only the GitHub provider is currently supported.")
-        with self._connect() as connection:
+        with self._connection() as connection:
             try:
                 connection.execute(
                     """INSERT INTO repositories
@@ -153,7 +179,7 @@ class ScanJobStore:
         ):
             raise ValueError("Invalid idempotency key.")
 
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             repository = connection.execute(
                 "SELECT repository_id FROM repositories WHERE repository_id = ? AND tenant_id = ?",
@@ -191,7 +217,7 @@ class ScanJobStore:
 
     def claim_next_scan(self, worker_id: str) -> dict | None:
         worker_id = _validate_identifier(worker_id, "worker ID")
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
                 "SELECT * FROM scans WHERE status = 'queued' ORDER BY created_at, scan_id LIMIT 1"
@@ -224,7 +250,7 @@ class ScanJobStore:
             if isinstance(value, bool) or not isinstance(value, int) or value < 0:
                 raise ValueError(f"Invalid scan summary count: {field}.")
             normalized[field] = value
-        with self._connect() as connection:
+        with self._connection() as connection:
             updated = connection.execute(
                 """UPDATE scans SET status = 'succeeded', completed_at = ?, summary_json = ?
                    WHERE scan_id = ? AND tenant_id = ? AND status = 'running'""",
@@ -239,7 +265,7 @@ class ScanJobStore:
         tenant_id = _validate_identifier(tenant_id, "tenant ID")
         if not isinstance(error_code, str) or not _ERROR_CODE.fullmatch(error_code):
             raise ValueError("Invalid scan error code.")
-        with self._connect() as connection:
+        with self._connection() as connection:
             updated = connection.execute(
                 """UPDATE scans SET status = 'failed', completed_at = ?, error_code = ?
                    WHERE scan_id = ? AND tenant_id = ? AND status = 'running'""",
@@ -252,7 +278,7 @@ class ScanJobStore:
 
     def cancel_scan(self, tenant_id: str, scan_id: str) -> dict:
         tenant_id = _validate_identifier(tenant_id, "tenant ID")
-        with self._connect() as connection:
+        with self._connection() as connection:
             updated = connection.execute(
                 """UPDATE scans SET status = 'cancelled', completed_at = ?
                    WHERE scan_id = ? AND tenant_id = ? AND status IN ('queued', 'running')""",
@@ -265,7 +291,7 @@ class ScanJobStore:
 
     def get_scan(self, tenant_id: str, scan_id: str) -> dict:
         tenant_id = _validate_identifier(tenant_id, "tenant ID")
-        with self._connect() as connection:
+        with self._connection() as connection:
             row = connection.execute(
                 "SELECT * FROM scans WHERE scan_id = ? AND tenant_id = ?",
                 (scan_id, tenant_id),
