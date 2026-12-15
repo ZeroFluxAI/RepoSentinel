@@ -12,7 +12,7 @@ RepoSentinel is an open-source security gate that combines lightweight Python ch
 - **Kubernetes policy:** Built-in checks flag privileged containers, enabled/default privilege escalation, writable root filesystems, host namespaces, hostPath mounts, and containers without an explicit non-root setting.
 - **Container build policy:** Built-in Dockerfile checks flag explicit root users, unpinned/latest base images, and remote `ADD` instructions.
 - **Workflow policy:** RepoSentinel safely parses GitHub Actions workflow YAML, rejects duplicate mapping keys, and checks explicit top-level permissions, invalid permission levels, workflow- and job-level write-all permissions, duplicate YAML keys, and malformed workflow YAML.
-- **Reports:** Findings can be written as JSON or SARIF, with stable SHA-256 fingerprints and duplicate-finding suppression.
+- **Reports and SBOM:** Findings can be written as JSON or SARIF, with stable SHA-256 fingerprints and duplicate-finding suppression. Generate a CycloneDX 1.5 inventory from `requirements.txt` and npm `package-lock.json` with `--sbom-output`; it reflects declared/locked manifests, not installed runtime packages or transitive Python resolution.
 
 > A clean scan is not proof that a repository is secure. Scanner coverage, rule quality, configuration, and false negatives all matter. Review findings in context.
 
@@ -37,7 +37,7 @@ Write a JSON report:
 reposentinel scan . --format json --output reposentinel-report.json
 ```
 
-The command returns exit code 1 when actionable findings are reported, 0 when only informational notes or no findings are reported, and 2 for execution/configuration errors.
+Generate a CycloneDX SBOM alongside a scan:\n\n```bash\nreposentinel scan . --sbom-output sbom.cdx.json\n```\n\nThe SBOM includes exact Python versions only when requirements are pinned with `==`, and package versions from npm lockfile entries. Unsupported or invalid requirement lines are skipped; inspect the source manifests when completeness matters.\n\nThe command returns exit code 1 when actionable findings are reported, 0 when only informational notes or no findings are reported, and 2 for execution/configuration errors.
 
 ## GitHub Actions
 
