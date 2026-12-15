@@ -1,0 +1,33 @@
+from pathlib import Path
+
+import yaml
+
+
+def _workflow(root, name):
+    path = root / ".github" / "workflows" / name
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def test_ci_failure_notification_is_main_only_read_only_and_secret_gated():
+    root = Path(__file__).resolve().parents[1]
+    job = _workflow(root, "ci.yml")["jobs"]["notify-failure"]
+    assert job["needs"] == ["test"]
+    assert "failure()" in job["if"]
+    assert "github.event_name != 'pull_request'" in job["if"]
+    assert "github.ref == 'refs/heads/main'" in job["if"]
+    assert job["permissions"] == {"contents": "read"}
+    assert all("uses" not in step for step in job["steps"])
+    step = job["steps"][0]
+    assert "REPOSENTINEL_SLACK_WEBHOOK" in step["env"]["SLACK_WEBHOOK"]
+    assert "hooks.slack.com" in step["run"]
+    assert "RejectRedirects" in step["run"]
+
+
+def test_security_failure_notification_waits_for_all_security_jobs():
+    root = Path(__file__).resolve().parents[1]
+    job = _workflow(root, "security.yml")["jobs"]["notify-failure"]
+    assert set(job["needs"]) == {"scan", "upload-sarif", "gitleaks"}
+    assert "failure()" in job["if"]
+    assert "github.event_name != 'pull_request'" in job["if"]
+    assert job["permissions"] == {"contents": "read"}
+    assert all("uses" not in step for step in job["steps"])
