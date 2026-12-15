@@ -11,7 +11,7 @@ Optional scanners must be installed separately and available on PATH:
 - Gitleaks
 - Semgrep
 - pip-audit (used when the target contains `requirements.txt`)
-- npm (used for `npm audit` when the target contains `package-lock.json`)
+- npm (used for `npm audit` when the target contains `package-lock.json`)\n- Terraform HCL parser (bundled; used for `*.tf` files)
 
 When the target is a Git repository, RepoSentinel also runs Gitleaks against commit history. Shallow clones are reported as partial coverage; fetch the full history for a complete scan. This history check can be disabled with `gitleaks_history = false` under `[checks]` in `.reposentinel.toml`.
 
@@ -23,7 +23,7 @@ Run all enabled checks:
 reposentinel scan .
 ```
 
-Run built-in policy checks for GitHub Actions workflows, Dockerfiles, and Kubernetes workload manifests only:
+Run built-in policy checks for GitHub Actions workflows, Dockerfiles, Kubernetes workload manifests, and Terraform files only:
 
 ```bash
 reposentinel scan . --local-only
