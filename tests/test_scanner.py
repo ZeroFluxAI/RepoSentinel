@@ -295,3 +295,42 @@ def test_shallow_git_history_is_reported_as_partial(tmp_path: Path, monkeypatch)
     result = scan(tmp_path)
     assert result.checks["gitleaks-history"] == "partial: shallow repository"
     assert any(item.title == "Git history is shallow" for item in result.findings)
+
+
+def test_terraform_policy_detects_public_ssh_s3_acl_and_wildcard_iam(tmp_path):
+    (tmp_path / "main.tf").write_text(
+        '''
+resource "aws_security_group" "public_ssh" {
+  ingress {
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+resource "aws_s3_bucket_acl" "public_bucket" {
+  acl = "public-read"
+}
+resource "aws_iam_policy" "admin" {
+  policy = {
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "*"
+      Resource = "*"
+    }]
+  }
+}
+''',
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "terraform/aws-public-ingress/public_ssh/0" in rule_ids
+    assert "terraform/s3-public-acl/public_bucket" in rule_ids
+    assert "terraform/aws-iam-wildcard/admin/0" in rule_ids
+
+
+def test_terraform_policy_reports_invalid_hcl(tmp_path):
+    (tmp_path / "broken.tf").write_text('resource "aws_s3_bucket" {', encoding="utf-8")
+    result = scan(tmp_path, local_only=True)
+    assert any(item.rule_id == "terraform/invalid-hcl" for item in result.findings)
