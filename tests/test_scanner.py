@@ -98,3 +98,14 @@ def test_pip_audit_parser_handles_invalid_json():
     findings = _parse_pip_audit(subprocess.CompletedProcess([], 0, "{", ""))
     assert len(findings) == 1
     assert findings[0].severity == "warning"
+
+
+def test_duplicate_top_level_permissions_keys_are_rejected(tmp_path: Path):
+    _write_workflow(
+        tmp_path,
+        "name: CI\\npermissions:\\n  contents: read\\npermissions: write-all\\n",
+    )
+    result = scan(tmp_path, local_only=True)
+    finding = next(item for item in result.findings if item.title == "Invalid workflow YAML")
+    assert finding.severity == "high"
+    assert finding.rule_id == "workflow/invalid-yaml"
