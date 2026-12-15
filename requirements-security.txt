@@ -1,0 +1,4 @@
+# Security scanner toolchain pins
+# Update through reviewed Dependabot pull requests; do not use floating latest installs in CI.
+pip-audit==2.10.1
+semgrep==1.189.0
