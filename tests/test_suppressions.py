@@ -60,3 +60,19 @@ def test_stale_suppression_is_reported_without_hiding_findings():
     assert finding.suppressed is False
     assert result.has_findings is True
     assert any(item.rule_id == "suppression/stale/" + "a" * 12 for item in result.findings)
+
+
+def test_sarif_preserves_suppression_reason_and_expiry():
+    from reposentinel.cli import _sarif_report
+
+    result, finding = _result()
+    apply_suppressions(result, [{
+        "fingerprint": finding.fingerprint,
+        "reason": "Accepted risk under tracked exception.",
+        "expires": "2027-01-31",
+    }], today=date(2026, 12, 15))
+    sarif = _sarif_report(result)
+    suppression = sarif["runs"][0]["results"][0]["suppressions"][0]
+    assert suppression["kind"] == "external"
+    assert suppression["justification"] == "Accepted risk under tracked exception."
+    assert suppression["properties"]["expires"] == "2027-01-31"
