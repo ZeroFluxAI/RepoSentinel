@@ -3,7 +3,12 @@ import json
 import pytest
 
 from reposentinel.models import Finding, ScanResult
-from reposentinel.trends import generate_trends, load_trend_input, snapshot_from_report, write_trends
+from reposentinel.trends import (
+    generate_trends,
+    load_trend_input,
+    snapshot_from_report,
+    write_trends,
+)
 
 
 def _report(scanned_at, findings, risk):
@@ -34,7 +39,7 @@ def test_trend_sorts_snapshots_and_calculates_deltas():
 
 
 def test_trend_input_rejects_missing_or_timezone_free_timestamps():
-    with pytest.raises(ValueError, match="no scanned_at"):
+    with pytest.raises(TypeError, match="no scanned_at"):
         snapshot_from_report({"findings": []})
     with pytest.raises(ValueError, match="include a timezone"):
         snapshot_from_report({"scanned_at": "2026-01-01T00:00:00", "findings": []})
@@ -53,7 +58,7 @@ def test_trend_writer_loads_saved_json_and_creates_parent(tmp_path):
 
 
 def test_trend_rejects_malformed_findings():
-    with pytest.raises(ValueError, match="malformed finding"):
+    with pytest.raises(TypeError, match="malformed finding"):
         snapshot_from_report({
             "scanned_at": "2026-01-01T00:00:00Z",
             "findings": ["not-an-object"],
