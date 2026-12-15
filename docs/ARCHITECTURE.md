@@ -1,30 +1,37 @@
-# Architecture
+# Service architecture and API boundary
 
-RepoSentinel is a local-first DevSecOps scanner with a small CLI and adapter-based scan engine.
+## Status
 
-## Runtime layers
+The API contract is defined in openapi.yaml. It is a design contract, not a claim that an HTTP service or authentication system is already deployed.
 
-1. **CLI** parses arguments, runs a scan, and renders text, JSON, or SARIF.
-2. **Configuration** merges conservative defaults with optional `.reposentinel.toml` settings.
-3. **Built-in policy checks** inspect GitHub Actions YAML, Dockerfiles, and Kubernetes workload manifests without executing repository code.
-4. **Scanner adapters** invoke Gitleaks, Semgrep, pip-audit, and npm audit with fixed argument arrays and normalize their JSON output.
-5. **Finding model** assigns stable SHA-256 fingerprints, removes duplicate finding identities, and preserves redaction boundaries.
-6. **Report layer** serializes normalized findings to JSON or SARIF, including SARIF partial fingerprints.
+## Boundary
 
-Optional tools are detected from PATH. Missing tools are marked as skipped, not passed. Gitleaks scans both the working tree and Git history when the target is a Git repository. npm audit is enabled when a package-lock.json is present; pip-audit uses requirements.txt.
+- **CLI/core:** deterministic scanning, finding normalization, policy evaluation, suppression, baselines, SARIF, SBOM, and preview artifacts.
+- **Control plane (future):** authenticated users, tenant and repository registration, scan requests, job lifecycle, policy selection, and audit events.
+- **Worker plane (future):** isolated checkout and scan execution, artifact production, and cleanup.
+- **Storage (future):** scan metadata, findings, baselines, and artifacts with tenant-scoped access and explicit retention.
 
-## Trust boundaries
+The API accepts a registered repository ID, not an arbitrary filesystem path or arbitrary clone URL. Repository registration and provider credentials belong to a separately authorized control-plane workflow.
 
-- The target repository and all scanner output are untrusted input.
-- RepoSentinel does not import or execute project source files.
-- External scanner commands use fixed argument arrays; no shell command strings are constructed.
-- Gitleaks secret values and matched text are never copied into normalized findings.
-- Informational notes do not fail the CLI security gate; low, warning, high, and critical findings do.
-- CI repository analysis runs with contents: read. Write-capable SARIF upload and Gitleaks jobs are isolated from package installation and project-code execution.
+## Security invariants
 
-## Known limitations
+1. Every non-health endpoint requires authentication. Authorization is checked for both tenant and repository on every request.
+2. Workers never execute repository build scripts, package install hooks, tests, or other untrusted project code as part of a scan.
+3. Checkout is read-only. Workers use ephemeral isolated environments, bounded CPU/memory/time, and restricted network egress.
+4. Provider credentials are short-lived and scoped to the registered repository. They are not exposed to scanner subprocesses unless strictly required.
+5. Secret findings are redacted before persistence, logs, API responses, or artifacts.
+6. Artifacts are private by default. Access is authorized per tenant/repository; retention and deletion policies are explicit.
+7. AI processing is out of scope for API v1. No source code or findings are sent to external AI services.
+8. Scan creation supports an idempotency key; list endpoints are cursor-paginated and rate-limited.
+9. 404 is used for resources that do not exist or are not visible to the caller, reducing resource enumeration.
+10. Health endpoints disclose no repository, tenant, credential, or infrastructure detail.
 
-- Dockerfile checks currently inspect root-level Dockerfile naming patterns.
-- Kubernetes policy checks target common workload kinds and selected pod security settings; they are not a full Kubernetes admission-policy engine.
-- Dependency coverage depends on the available lock/requirements files and external scanner versions.
-- A clean scan cannot prove that a repository is secure.
+## Scan lifecycle
+
+queued -> running -> succeeded | failed | cancelled
+
+A scan is immutable after completion. Re-scans create new scan IDs. Baselines are separately versioned artifacts, and a baseline profile requires an explicitly selected baseline ID.
+
+## Deferred implementation
+
+Authentication provider integration, RBAC, queueing, worker isolation, storage encryption, audit-log persistence, quotas, artifact retention, and deployment hardening remain implementation work. Do not expose the API publicly until those controls are implemented and reviewed.
