@@ -37,7 +37,7 @@ Write a JSON report:
 reposentinel scan . --format json --output reposentinel-report.json
 ```
 
-The command returns exit code 1 when configured checks report findings, 0 when no findings are reported, and 2 for execution/configuration errors.
+The command returns exit code 1 when actionable findings are reported, 0 when only informational notes or no findings are reported, and 2 for execution/configuration errors.
 
 ## GitHub Actions
 
