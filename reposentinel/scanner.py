@@ -233,6 +233,57 @@ def _parse_pip_audit(result: subprocess.CompletedProcess[str]) -> list[Finding]:
     return findings
 
 
+
+def _parse_npm_audit(output: str) -> list[Finding]:
+    """Normalize npm audit JSON into one finding per affected package."""
+    try:
+        data = json.loads(output or "")
+    except json.JSONDecodeError:
+        return [Finding("npm-audit", "warning", "Could not parse npm audit output",
+                        "npm audit returned invalid JSON; dependency details are unavailable.")]
+    vulnerabilities = data.get("vulnerabilities") if isinstance(data, dict) else None
+    if not isinstance(vulnerabilities, dict):
+        return [Finding("npm-audit", "warning", "Invalid npm audit report",
+                        "Expected a vulnerabilities mapping in npm audit JSON output.")]
+    severity_map = {
+        "critical": "critical",
+        "high": "high",
+        "moderate": "warning",
+        "low": "info",
+        "info": "info",
+    }
+    findings = []
+    for package, vulnerability in vulnerabilities.items():
+        if not isinstance(vulnerability, dict):
+            continue
+        severity_text = str(vulnerability.get("severity") or "unknown").lower()
+        severity = severity_map.get(severity_text, "warning")
+        via = vulnerability.get("via") or []
+        advisories = []
+        if isinstance(via, list):
+            for item in via:
+                if isinstance(item, dict):
+                    title = item.get("title")
+                    source = item.get("source")
+                    if title:
+                        advisories.append(str(title))
+                    elif source:
+                        advisories.append(str(source))
+        advisory_text = "; ".join(advisories[:3]) or "advisory details unavailable"
+        affected_range = str(vulnerability.get("range") or "not specified")
+        fix = vulnerability.get("fixAvailable")
+        fix_text = "available" if fix is True or isinstance(fix, dict) else (
+            "not reported" if fix is False or fix is None else "unknown"
+        )
+        findings.append(Finding(
+            "npm-audit", severity, f"Vulnerable npm dependency: {package}",
+            f"Severity: {severity_text}. Affected range: {affected_range}. "
+            f"Advisories: {advisory_text}. Fix available: {fix_text}.",
+            rule_id=f"npm/{package}",
+        ))
+    return findings
+
+
 def scan(root: Path, local_only: bool = False) -> ScanResult:
     root = root.resolve()
     if not root.is_dir():
@@ -338,6 +389,26 @@ def scan(root: Path, local_only: bool = False) -> ScanResult:
             else:
                 result.findings.extend(_parse_pip_audit(run))
                 result.checks["pip-audit"] = "completed"
+
+
+    if checks.get("npm_audit", True) and (root / "package-lock.json").is_file():
+        executable = shutil.which("npm")
+        if not executable:
+            result.checks["npm-audit"] = "skipped: npm executable not installed"
+        else:
+            run = _run([
+                executable, "audit", "--json", "--package-lock-only",
+                "--registry=https://registry.npmjs.org",
+            ], root)
+            if run.returncode not in (0, 1):
+                result.findings.append(Finding(
+                    "npm-audit", "warning", "npm audit execution error",
+                    "npm audit could not complete; diagnostic output was withheld.",
+                ))
+                result.checks["npm-audit"] = "error"
+            else:
+                result.findings.extend(_parse_npm_audit(run.stdout))
+                result.checks["npm-audit"] = "completed"
 
     result.deduplicate_findings()
     return result
