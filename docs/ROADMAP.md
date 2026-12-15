@@ -46,6 +46,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Detect Azure Storage accounts with permissive network-rule default actions.
 - [x] Detect Azure NSG public ingress through singular/plural source-prefix fields, including IPv6 any-source ranges.
 - [x] Detect SSH/RDP exposure inside Azure NSG and GCP firewall port ranges while avoiding unrelated web-only ranges.
+- [x] Exclude disabled and egress-only Google Cloud firewall rules from public-ingress findings.
 - [x] Detect public Google Cloud Storage IAM member/binding grants for object-read and administrative roles.
 - [x] Detect unrestricted IPv4/IPv6 authorized networks on public-IP-enabled Google Cloud SQL instances.
 - [x] Detect unconditional public principals in static AWS S3 bucket policies; conditional and non-public principals are not flagged by this check.
