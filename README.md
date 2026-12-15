@@ -24,6 +24,8 @@ RepoSentinel is an open-source security gate that combines lightweight Python ch
 - **Static HTML reports:** Generate a self-contained, escaped HTML report with a restrictive Content Security Policy; no external scripts or assets are loaded.
 - **Reports and SBOM:** Findings can be written as JSON or SARIF, with stable SHA-256 fingerprints and duplicate-finding suppression. Generate a CycloneDX 1.5 inventory from Python requirements/PEP 621/Poetry/uv/PDM/Pipfile manifests and npm `package-lock.json` with `--sbom-output`; it is validated against the official CycloneDX 1.5 JSON schema and reflects declared/locked manifests, not installed runtime packages or transitive Python resolution.
 
+- **Observed-risk index:** JSON and HTML reports include a deterministic 0–100 heuristic based on unsuppressed finding severities. Critical/high/warning/low findings contribute 40/25/10/3 points, capped at 100; informational and suppressed findings contribute zero. Baseline-matched findings remain included because they still exist. This is a triage aid, not a probability, compliance result, or proof of security.
+
 > A clean scan is not proof that a repository is secure. Scanner coverage, rule quality, configuration, and false negatives all matter. Review findings in context.
 
 ## Quick start
