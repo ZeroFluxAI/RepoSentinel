@@ -1227,3 +1227,66 @@ spec:
     assert token_findings[0].rule_id == (
         "kubernetes/service-account-token-automount/token-mounted-pod"
     )
+
+
+def test_kubernetes_policy_detects_host_port_but_not_container_port_alone(tmp_path: Path):
+    (tmp_path / "k8s_host_ports.yaml").write_text(
+        """
+apiVersion: v1
+kind: Pod
+metadata:
+  name: node-published
+spec:
+  containers:
+    - name: web
+      image: example/web:1.0
+      ports:
+        - containerPort: 8080
+          hostPort: 18080
+          protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cluster-only
+spec:
+  selector:
+    matchLabels:
+      app: cluster-only
+  template:
+    metadata:
+      labels:
+        app: cluster-only
+    spec:
+      containers:
+        - name: web
+          image: example/web:1.0
+          ports:
+            - containerPort: 8080
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: invalid-host-port
+spec:
+  containers:
+    - name: web
+      image: example/web:1.0
+      ports:
+        - containerPort: 8080
+          hostPort: 70000
+""",
+        encoding="utf-8",
+    )
+
+    result = scan(tmp_path, local_only=True)
+    host_port_findings = [
+        item for item in result.findings
+        if item.rule_id and item.rule_id.startswith("kubernetes/host-port/")
+    ]
+
+    assert len(host_port_findings) == 1
+    assert host_port_findings[0].rule_id == (
+        "kubernetes/host-port/node-published/web/18080"
+    )
+    assert host_port_findings[0].severity == "warning"
