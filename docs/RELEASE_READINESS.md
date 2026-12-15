@@ -5,12 +5,12 @@ This checklist records engineering evidence and release blockers. It is not an i
 ## Engineering verification
 
 - [x] Python CI matrix covers Python 3.10, 3.11, and 3.12.
-- [x] Automated tests and Ruff lint pass on commit `6a9241e3fa2b436103acaa971c9aed1d174a07d5` (161 tests passed in each Python 3.10, 3.11, and 3.12 matrix job; Ruff lint passed).
-- [x] RepoSentinel Security Gate passed on revision `6a9241e3fa2b436103acaa971c9aed1d174a07d5` (repository analysis, Git-history secret scan, and isolated SARIF upload succeeded).
+- [x] Automated tests and Ruff lint pass on commit `032267b87c250b50d937fb4addc60474952d81d9` (161 tests passed in each Python 3.10, 3.11, and 3.12 matrix job; Ruff lint passed).
+- [x] RepoSentinel Security Gate passed on revision `032267b87c250b50d937fb4addc60474952d81d9` (repository analysis, Git-history secret scan, and isolated SARIF upload succeeded).
 - [x] Workflow actions are pinned to full commit SHAs, use Node 24-compatible releases, and write permissions are isolated by job.
 - [x] Evidence, AI explanation, trend analytics, Slack notifications, and observed-risk features disclose their scope and limitations.
-- [ ] Exercise the tag-triggered release workflow and inspect the produced wheel/source archives plus signed attestations. No tag has been created; the workflow only accepts stable `vMAJOR.MINOR.PATCH` tags and would publish a public release. A safe prerelease test requires extending the workflow to support prerelease tags or a dedicated dry-run.
-- [x] Test installation and CLI operation from the built wheel in the read-only CI build job; wheel and source archive checks passed on revision `6a9241e3fa2b436103acaa971c9aed1d174a07d5`.
+- [ ] Exercise the tag-triggered release workflow and inspect the produced wheel/source archives plus signed attestations. No tag has been created; the workflow only accepts stable `vMAJOR.MINOR.PATCH` tags and would publish a public release. The release workflow has not yet been exercised by a tag-triggered run; owner follow-up is tracked in [issue #13](https://github.com/ZeroFluxAI/RepoSentinel/issues/13).
+- [x] Test installation and CLI operation from the built wheel in the read-only CI build job; wheel and source archive checks passed on revision `032267b87c250b50d937fb4addc60474952d81d9`.
 - [x] Add signed SLSA build provenance generation and verify wheel/source attestations before release publication. End-to-end tag-triggered verification remains pending.
 
 ## Security and governance
@@ -36,4 +36,4 @@ This checklist records engineering evidence and release blockers. It is not an i
 
 ## Release decision
 
-**Current status: engineering hardening implemented; release approval still pending.** Automated checks and workflow definitions provide evidence but do not replace independent review, repository protection configuration, an end-to-end tag-triggered release, confirmation of the vulnerability response owner, or production security controls. Do not describe RepoSentinel as a certified compliance product or expose the service foundation as a production API.
+**Current status: engineering hardening implemented; release approval still pending.** Owner-controlled governance and validation tasks are tracked in [issue #13](https://github.com/ZeroFluxAI/RepoSentinel/issues/13). Automated checks and workflow definitions provide evidence but do not replace independent review, repository protection configuration, an end-to-end tag-triggered release, confirmation of the vulnerability response owner, or production security controls. Do not describe RepoSentinel as a certified compliance product or expose the service foundation as a production API.
