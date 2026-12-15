@@ -280,6 +280,39 @@ def test_dockerfile_policy_reports_root_latest_and_remote_add(tmp_path: Path):
     assert "dockerfile/remote-add" in rule_ids
 
 
+def test_kubernetes_policy_detects_unconfined_seccomp_and_unmasked_proc(tmp_path: Path):
+    (tmp_path / "k8s_runtime_profiles.yaml").write_text(
+        """
+apiVersion: v1
+kind: Pod
+metadata:
+  name: weak-runtime-profile
+spec:
+  securityContext:
+    seccompProfile:
+      type: Unconfined
+  containers:
+    - name: app
+      image: example/app:1.0
+      securityContext:
+        procMount: Unmasked
+    - name: hardened
+      image: example/worker:1.0
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        procMount: Default
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "kubernetes/seccomp-unconfined/weak-runtime-profile/app" in rule_ids
+    assert "kubernetes/seccomp-unconfined/weak-runtime-profile/hardened" not in rule_ids
+    assert "kubernetes/proc-mount-unmasked/weak-runtime-profile/app" in rule_ids
+    assert "kubernetes/proc-mount-unmasked/weak-runtime-profile/hardened" not in rule_ids
+
+
 def test_kubernetes_policy_detects_all_linux_capabilities(tmp_path: Path):
     (tmp_path / "k8s_capabilities.yaml").write_text(
         """
