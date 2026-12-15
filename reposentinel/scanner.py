@@ -16,6 +16,7 @@ from lark.exceptions import UnexpectedInput
 
 from .config import load_config
 from .container_scan import parse_trivy_report, validate_image_reference
+from .license_policy import license_policy
 from .models import Finding, ScanResult
 from .osv import parse_osv_report
 from .remediation import add_remediation_guidance
@@ -888,6 +889,10 @@ def scan(
     if checks.get("local_policy", True):
         result.findings.extend(_local_policy(root, config))
         result.checks["local-policy"] = "completed"
+
+    if checks.get("license_policy", True):
+        result.findings.extend(license_policy(root, config["policy"]))
+        result.checks["license-policy"] = "completed"
 
     if checks.get("dockerfile_policy", True):
         result.findings.extend(_dockerfile_policy(root, strict=config["policy"].get("strict_mode", False)))
