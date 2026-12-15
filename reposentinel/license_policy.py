@@ -2,6 +2,7 @@
 
 import json
 import re
+
 try:
     import tomllib
 except ModuleNotFoundError:  # Python 3.10 compatibility
@@ -9,7 +10,6 @@ except ModuleNotFoundError:  # Python 3.10 compatibility
 from pathlib import Path
 
 from .models import Finding
-
 
 _MANIFESTS = ("pyproject.toml", "package.json")
 _LICENSE_TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9.+-]*")

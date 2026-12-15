@@ -16,8 +16,8 @@ from lark.exceptions import UnexpectedInput
 
 from .config import load_config
 from .container_scan import parse_trivy_report, validate_image_reference
-from .models import Finding, ScanResult
 from .license_policy import license_policy
+from .models import Finding, ScanResult
 from .osv import parse_osv_report
 from .remediation import add_remediation_guidance
 from .suppressions import apply_suppressions
