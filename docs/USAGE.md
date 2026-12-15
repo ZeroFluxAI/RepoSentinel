@@ -78,6 +78,14 @@ reposentinel scan . --baseline .reposentinel-baseline.json --fail-on-new
 
 Baselines contain sorted SHA-256 finding fingerprints and a format version. Informational and suppressed findings are excluded. Fingerprints no longer present in the scan are reported as stale. SARIF marks matched findings as unchanged and unmatched findings as new. Review baseline changes in pull requests; baseline files are not cryptographically signed and must not be treated as trusted attestations. The regression-only option requires an existing baseline.
 
+Scan an explicitly named container image with Trivy (repeat `--image` for multiple images):
+
+```bash
+reposentinel scan . --image ghcr.io/example/service:1.2.3
+```
+
+Image scanning is opt-in and may contact the configured image registry and Trivy vulnerability database. RepoSentinel does not automatically pull every image referenced by Dockerfiles. If Trivy is unavailable, the check is reported as skipped, not passed.
+
 Emit GitHub Actions annotations for new findings (suppressed and baseline-matched findings are skipped):
 
 ```bash
