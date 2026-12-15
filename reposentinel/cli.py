@@ -71,10 +71,13 @@ def main() -> int:
     parser.add_argument("--sbom-output", help="Write a CycloneDX 1.5 SBOM from requirements.txt and package-lock.json")
     parser.add_argument("--fix-preview", help="Write preview-only safe remediation diffs to a separate JSON artifact")
     parser.add_argument("--github-annotations", action="store_true", help="Emit escaped GitHub Actions annotations for new, unsuppressed findings")
+    parser.add_argument("--image", action="append", default=[], help="Explicit container image to scan with Trivy; may be repeated")
     parser.add_argument("--baseline", help="Compare findings with a RepoSentinel baseline JSON file")
     parser.add_argument("--update-baseline", help="Write a baseline JSON file from current actionable findings")
     parser.add_argument("--fail-on-new", action="store_true", help="Return exit code 1 only for findings not present in --baseline")
     args = parser.parse_args()
+    if args.local_only and args.image:
+        parser.error("--image cannot be used with --local-only")
     if args.profile == "baseline":
         if not args.baseline:
             parser.error("--profile baseline requires --baseline")
@@ -86,7 +89,7 @@ def main() -> int:
 
     try:
         target = Path(args.target)
-        result = scan(target, local_only=args.local_only, profile=args.profile)
+        result = scan(target, local_only=args.local_only, profile=args.profile, images=args.image)
         if args.baseline:
             baseline_count = apply_baseline(result, Path(args.baseline))
             print(f"Baseline matched: {baseline_count} findings", file=sys.stderr)
