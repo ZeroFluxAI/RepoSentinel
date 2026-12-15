@@ -8,11 +8,43 @@ import sys
 from .scanner import scan
 
 
+def _sarif_report(result) -> dict:
+    rules = {}
+    sarif_results = []
+    for finding in result.findings:
+        rule_id = finding.rule_id or f"reposentinel/{finding.check}/{finding.title.lower().replace(' ', '-')}"
+        rules.setdefault(rule_id, {
+            "id": rule_id,
+            "shortDescription": {"text": finding.title},
+            "defaultConfiguration": {"level": "error" if finding.severity in {"critical", "high"} else "warning"},
+        })
+        item = {
+            "ruleId": rule_id,
+            "level": "error" if finding.severity in {"critical", "high"} else "warning",
+            "message": {"text": finding.message},
+        }
+        if finding.path:
+            location = {"physicalLocation": {"artifactLocation": {"uri": finding.path}}}
+            if finding.line:
+                location["physicalLocation"]["region"] = {"startLine": finding.line}
+            item["locations"] = [location]
+        sarif_results.append(item)
+    return {
+        "version": "2.1.0",
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "runs": [{
+            "tool": {"driver": {"name": "RepoSentinel", "informationUri": "https://github.com/ZeroFluxAI/RepoSentinel",
+                                "rules": list(rules.values())}},
+            "results": sarif_results,
+        }],
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="reposentinel", description="Scan a repository for common security risks.")
     parser.add_argument("target", nargs="?", default=".", help="Repository directory (default: current directory)")
     parser.add_argument("--local-only", action="store_true", help="Run only RepoSentinel's built-in policy checks")
-    parser.add_argument("--format", choices=("text", "json"), default="text", help="Output format")
+    parser.add_argument("--format", choices=("text", "json", "sarif"), default="text", help="Output format")
     parser.add_argument("--output", help="Write report to a file instead of stdout")
     args = parser.parse_args()
 
@@ -24,6 +56,8 @@ def main() -> int:
 
     if args.format == "json":
         rendered = json.dumps(result.to_dict(), indent=2)
+    elif args.format == "sarif":
+        rendered = json.dumps(_sarif_report(result), indent=2)
     else:
         lines = [f"RepoSentinel scan: {result.target}", "", "Checks:"]
         lines.extend(f"  - {name}: {status}" for name, status in result.checks.items())
