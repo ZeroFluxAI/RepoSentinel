@@ -31,6 +31,14 @@ reposentinel scan . --local-only
 
 Findings include a stable fingerprint derived from the check, rule, path, and line. Duplicate findings with the same identity are collapsed within each scan. SARIF output carries the same identity as a partial fingerprint.
 
+Generate a CycloneDX 1.5 SBOM from `requirements.txt` and `package-lock.json`:
+
+```bash
+reposentinel scan . --sbom-output sbom.cdx.json
+```
+
+Python versions are included only for exact `==` pins; npm versions come from lockfile entries. This is a manifest-derived inventory, not a scan of installed packages. Unsupported requirement lines are skipped.
+
 Export normalized findings as JSON:
 
 ```bash
