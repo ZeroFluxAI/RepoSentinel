@@ -36,6 +36,12 @@ def _sarif_report(result) -> dict:
             if finding.line:
                 location["physicalLocation"]["region"] = {"startLine": finding.line}
             item["locations"] = [location]
+        if finding.suppressed:
+            item["suppressions"] = [{
+                "kind": "external",
+                "justification": finding.suppression_reason or "Suppressed by repository policy.",
+                "properties": {"expires": finding.suppression_expires},
+            }]
         sarif_results.append(item)
     return {
         "version": "2.1.0",
@@ -78,8 +84,11 @@ def main() -> int:
         lines.extend(["", f"Findings: {len(result.findings)}"])
         for item in result.findings:
             location = f" ({item.path}:{item.line})" if item.path and item.line else (f" ({item.path})" if item.path else "")
-            lines.append(f"  [{item.severity.upper()}] {item.title}{location}")
+            state = "SUPPRESSED" if item.suppressed else item.severity.upper()
+            lines.append(f"  [{state}] {item.title}{location}")
             lines.append(f"    {item.message}")
+            if item.suppressed:
+                lines.append(f"    Reason: {item.suppression_reason} (expires {item.suppression_expires})")
         rendered = "\n".join(lines)
 
     if args.output:
