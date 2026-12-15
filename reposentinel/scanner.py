@@ -208,9 +208,10 @@ def _parse_pip_audit(result: subprocess.CompletedProcess[str]) -> list[Finding]:
             alias_text = ", ".join(str(value) for value in aliases if value) or "none listed"
             fix_text = ", ".join(str(value) for value in fixes if value) or "no fix version listed"
             findings.append(Finding(
-                "pip-audit", "high", f"Vulnerable dependency: {name}",
+                "pip-audit", "warning", f"Vulnerable dependency: {name}",
                 f"Installed version: {version}. Advisory: {vuln_id}. Aliases: {alias_text}. "
-                f"Fix versions: {fix_text}. Review the advisory before upgrading.",
+                f"Fix versions: {fix_text}. Severity is not assigned from this pip-audit JSON record; "
+                "review the advisory before upgrading.",
                 rule_id=vuln_id,
             ))
     return findings
