@@ -1,6 +1,8 @@
 """Repository scanning orchestration and local policy checks."""
 
+import hashlib
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -55,6 +57,19 @@ _UniqueKeyLoader.add_constructor(
 def _run(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     # Commands are fixed by RepoSentinel; repository content is never interpolated into argv.
     return subprocess.run(command, cwd=cwd, text=True, capture_output=True, check=False, timeout=180)
+
+
+def _workflow_action_references(document):
+    """Yield static GitHub Actions uses references from nested workflow structures."""
+    if isinstance(document, dict):
+        for key, value in document.items():
+            if key == "uses" and isinstance(value, str):
+                yield value
+            else:
+                yield from _workflow_action_references(value)
+    elif isinstance(document, list):
+        for value in document:
+            yield from _workflow_action_references(value)
 
 
 def _workflow_policy(workflow: Path, content: str, config: dict) -> list[Finding]:
@@ -131,6 +146,24 @@ def _workflow_policy(workflow: Path, content: str, config: dict) -> list[Finding
                     "Each workflow permission must be set to read, write, or none.",
                     str(workflow), rule_id=f"workflow/invalid-permission-level/{scope}",
                 ))
+
+    if config["policy"].get("require_pinned_actions", True):
+        for action in _workflow_action_references(document):
+            if action.startswith(("./", "docker://")):
+                continue
+            reference = action.rsplit("@", 1)[1] if "@" in action else ""
+            if re.fullmatch(r"[0-9a-fA-F]{40}", reference):
+                continue
+            safe_action = re.sub(r"[\\x00-\\x1f\\x7f]", "?", action)[:180]
+            digest = hashlib.sha256(action.encode("utf-8")).hexdigest()[:12]
+            findings.append(Finding(
+                "workflow-policy",
+                "high" if config["policy"].get("strict_mode") else "warning",
+                f"GitHub Action is not pinned to a full commit SHA: {safe_action}",
+                "Pin external actions and reusable workflows to a full 40-character commit SHA. Keep the human-readable release tag in a comment and update pins through a reviewed process.",
+                str(workflow),
+                rule_id=f"workflow/unpinned-action/{digest}",
+            ))
 
     jobs = document.get("jobs", {})
     if isinstance(jobs, dict):
