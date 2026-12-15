@@ -41,7 +41,8 @@ This roadmap separates shipped capabilities from work that still needs implement
 
 - [x] Add exact-fingerprint, reason-required finding suppressions with mandatory expiry and stale/expired reporting.
 - [x] Add deterministic versioned fingerprint baselines and regression-only scans.
-- [x] Add rule-specific remediation guidance to text, JSON, and SARIF output.\n- [ ] Add safe, reviewable fix previews without automatic writes.
+- [x] Add rule-specific remediation guidance to text, JSON, and SARIF output.
+- [ ] Add safe, reviewable fix previews without automatic writes.
 - [x] Add strict, balanced, and baseline policy profiles with distinct severity and regression-gate behavior.
 - [ ] Add structured scan summaries and pull-request annotations.
 - [x] Add regression tests for suppression expiry, baseline integrity, stale entries, and SARIF baseline states.
