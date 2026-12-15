@@ -108,7 +108,7 @@ def _python_components(root: Path) -> list[dict]:
                 raw_version = package.get("version")
                 version = None
                 if isinstance(raw_version, str):
-                    candidate = raw_version[2:] if raw_version.startswith("==") else raw_version
+                    candidate = raw_version.removeprefix("==")
                     if candidate and not any(symbol in candidate for symbol in "<>!=*"):
                         version = candidate
                 components.append(_component(str(name), version, "pypi"))
