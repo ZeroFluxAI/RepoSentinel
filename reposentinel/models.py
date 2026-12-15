@@ -1,6 +1,6 @@
 """Shared finding and scan result models."""
 
-import hashlib
+import hashlib  # noqa: I001
 import json
 from dataclasses import asdict, dataclass, field
 from typing import Any
