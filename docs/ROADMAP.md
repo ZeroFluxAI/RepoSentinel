@@ -41,7 +41,8 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [ ] Add image digest/signature provenance verification and policy enforcement.
 - [x] Flag mutable GitHub Actions and reusable-workflow references; require full 40-character commit SHA pins by default.
 - [x] Configure weekly Dependabot updates for Python dependencies and pinned GitHub Actions.
-- [ ] Add cryptographic provenance verification and a reviewed pin-update workflow.
+- [x] Add signed SLSA build provenance and verify wheel/source attestations before GitHub release publication.
+- [ ] Add a reviewed pin-update workflow for scanner binaries and reusable workflows.
 
 ## Phase 3 — Developer and security workflows
 
@@ -79,6 +80,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Add offline security trend analytics across timestamped JSON scan reports.
 - [x] Add opt-in, summary-only Slack scan notifications with a validated webhook boundary.
 - [x] Add optional Slack failure alerts for main-branch Python CI and security workflow runs; PR runs do not receive the webhook secret.
+- [x] Add OSV-Scanner v2 as a pinned CI reusable workflow with vulnerability findings uploaded to code scanning.
 - [ ] Add broader monitoring integrations and failure telemetry.
 - [x] Add operational runbooks for CI monitoring, scan failures, finding triage, evidence handling, and release operations.
 - [x] Add tag-triggered GitHub release automation with isolated build/release permissions, test/lint gates, and wheel/source archive verification.
