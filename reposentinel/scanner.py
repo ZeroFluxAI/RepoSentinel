@@ -537,6 +537,81 @@ def _terraform_policy(root: Path) -> list[Finding]:
                         continue
                     identity = f"{resource_type}/{resource_name}"
 
+                    if resource_type == "azurerm_storage_account":
+                        weak_storage_settings = []
+                        if attributes.get("https_traffic_only_enabled") is False:
+                            weak_storage_settings.append("HTTPS-only traffic is disabled")
+                        if attributes.get("allow_nested_items_to_be_public") is True:
+                            weak_storage_settings.append("anonymous blob/container access is enabled")
+                        tls_version = str(attributes.get("min_tls_version", "")).upper()
+                        if tls_version and tls_version not in {"TLS1_2", "TLS1_3"}:
+                            weak_storage_settings.append(f"minimum TLS version is {tls_version}")
+                        if weak_storage_settings:
+                            findings.append(Finding(
+                                "terraform-policy", "high",
+                                f"{identity} has insecure Azure Storage settings",
+                                "; ".join(weak_storage_settings) + ". Enforce HTTPS, disable anonymous access, and require TLS 1.2 or newer.",
+                                str(manifest),
+                                rule_id=f"terraform/azure-storage-hardening/{resource_name}",
+                            ))
+
+                    if resource_type == "azurerm_network_security_rule":
+                        public_source = str(attributes.get("source_address_prefix", "")).lower() in {
+                            "*", "internet", "0.0.0.0/0"
+                        }
+                        allowed_inbound = (
+                            str(attributes.get("direction", "")).lower() == "inbound"
+                            and str(attributes.get("access", "")).lower() == "allow"
+                        )
+                        destination_ports = attributes.get("destination_port_ranges") or attributes.get(
+                            "destination_port_range", []
+                        )
+                        if isinstance(destination_ports, str):
+                            destination_ports = [destination_ports]
+                        sensitive_ports = {"*", "22", "3389"}
+                        if public_source and allowed_inbound and any(
+                            str(port) in sensitive_ports for port in destination_ports
+                        ):
+                            findings.append(Finding(
+                                "terraform-policy", "high",
+                                f"{identity} exposes sensitive Azure ingress publicly",
+                                "An allow rule exposes SSH, RDP, or all ports to a public source. Restrict source address prefixes.",
+                                str(manifest),
+                                rule_id=f"terraform/azure-public-ingress/{resource_name}",
+                            ))
+
+                    if resource_type == "google_compute_firewall":
+                        source_ranges = attributes.get("source_ranges", []) or []
+                        if isinstance(source_ranges, str):
+                            source_ranges = [source_ranges]
+                        public_source = any(
+                            source in {"0.0.0.0/0", "::/0"} for source in source_ranges
+                        )
+                        allowed_rules = attributes.get("allow", []) or []
+                        if isinstance(allowed_rules, dict):
+                            allowed_rules = [allowed_rules]
+                        for index, allowed in enumerate(allowed_rules):
+                            if not public_source or not isinstance(allowed, dict):
+                                continue
+                            protocol = str(allowed.get("protocol", "")).lower()
+                            ports = allowed.get("ports", []) or []
+                            if isinstance(ports, str):
+                                ports = [ports]
+                            exposed = protocol in {"all", "icmp"} or (
+                                protocol in {"tcp", "udp"}
+                                and (not ports or any(
+                                    str(port) in {"22", "3389"} for port in ports
+                                ))
+                            )
+                            if exposed:
+                                findings.append(Finding(
+                                    "terraform-policy", "high",
+                                    f"{identity} exposes sensitive GCP ingress publicly",
+                                    "A public firewall rule exposes SSH, RDP, or an unrestricted protocol. Restrict source ranges and allowed ports.",
+                                    str(manifest),
+                                    rule_id=f"terraform/gcp-public-ingress/{resource_name}/{index}",
+                                ))
+
                     if resource_type == "aws_s3_bucket_public_access_block":
                         disabled_controls = [
                             key for key in (
