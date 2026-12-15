@@ -215,6 +215,26 @@ def test_invalid_permission_scope_value_is_flagged(tmp_path: Path):
     assert any("Invalid permission level for contents" in item.title for item in result.findings)
 
 
+def test_dockerfile_policy_checks_user_in_final_build_stage(tmp_path: Path):
+    (tmp_path / "Dockerfile.multistage").write_text(
+        """
+FROM python:3.12 AS builder
+USER app
+RUN python -m compileall /src
+FROM python:3.12-slim AS runtime
+COPY --from=builder /app /app
+CMD ["python", "-m", "app"]
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    assert any(
+        item.rule_id == "dockerfile/missing-user"
+        and item.title == "Final Dockerfile stage has no USER instruction"
+        for item in result.findings
+    )
+
+
 def test_dockerfile_policy_warns_on_mutable_base_image_tags(tmp_path: Path):
     (tmp_path / "Dockerfile.mutable").write_text(
         """
