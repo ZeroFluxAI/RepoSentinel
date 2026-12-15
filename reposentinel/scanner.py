@@ -353,8 +353,8 @@ def _dockerfile_policy(root: Path) -> list[Finding]:
             upper = line.upper()
             if upper.startswith("USER "):
                 has_user = True
-                identity = line.split(None, 1)[1].strip().lower()
-                if identity in {"root", "0", "root:root", "0:0"}:
+                identity = line.split(None, 1)[1].split("#", 1)[0].strip().lower()
+                if identity.split(":", 1)[0] in {"root", "0"}:
                     findings.append(Finding(
                         "dockerfile-policy", "high", "Container explicitly runs as root",
                         "Use a dedicated non-root user unless root is required and justified.",
