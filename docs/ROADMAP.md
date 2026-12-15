@@ -72,7 +72,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Add opt-in local Ollama explanations with loopback-only endpoint validation and finding-metadata-only prompts.
 - [ ] Add provider-independent AI explanations only after explicit data-sharing and privacy controls are designed.
 - [ ] Expand preview-only remediation patches to more rules without guessing application-specific values.
-- [x] Add a scoped JSON security evidence bundle with explicit limitations and a tamper-evident SHA-256 digest (not a signature or compliance attestation).
+- [x] Add a scoped JSON security evidence bundle with explicit limitations and a SHA-256 integrity digest (not a signature or compliance attestation).
 - [ ] Add validated framework-specific control mappings and compliance evidence exports.
 - [ ] Add monitoring and operational runbooks.
 - [x] Add tag-triggered GitHub release automation with isolated build/release permissions, test/lint gates, and wheel/source archive verification.
