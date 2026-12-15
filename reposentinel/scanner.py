@@ -14,6 +14,7 @@ from hcl2 import SerializationOptions
 from lark.exceptions import UnexpectedInput
 
 from .config import load_config
+from .container_scan import parse_trivy_report, validate_image_reference
 from .models import Finding, ScanResult
 from .remediation import add_remediation_guidance
 from .suppressions import apply_suppressions
@@ -792,11 +793,19 @@ def _load_gitleaks_report(report_path: Path, check: str) -> tuple[list[Finding],
     return findings, not parse_failed
 
 
-def scan(root: Path, local_only: bool = False, profile: str = "balanced") -> ScanResult:
+def scan(
+    root: Path,
+    local_only: bool = False,
+    profile: str = "balanced",
+    images: list[str] | None = None,
+) -> ScanResult:
     root = root.resolve()
     if not root.is_dir():
         raise ValueError(f"Target is not a directory: {root}")
     config = load_config(root, profile=profile)
+    image_references = [validate_image_reference(item) for item in (images or [])]
+    if local_only and image_references:
+        raise ValueError("Container image scanning requires external scanners; remove --local-only.")
     result = ScanResult(target=str(root))
     checks = config["checks"]
 
@@ -942,6 +951,32 @@ def scan(root: Path, local_only: bool = False, profile: str = "balanced") -> Sca
             else:
                 result.findings.extend(_parse_npm_audit(run.stdout))
                 result.checks["npm-audit"] = "completed"
+
+    if image_references and checks.get("trivy_image", True):
+        executable = shutil.which("trivy")
+        if not executable:
+            result.checks["trivy-image"] = "skipped: Trivy executable not installed"
+        else:
+            image_errors = 0
+            for image in image_references:
+                run = _run([
+                    executable, "image", "--scanners", "vuln",
+                    "--format", "json", "--quiet", image,
+                ], root)
+                if run.returncode != 0:
+                    image_errors += 1
+                    result.findings.append(Finding(
+                        "trivy-image", "warning", "Trivy image scan failed",
+                        "Trivy could not complete the requested image scan; diagnostic output was withheld.",
+                        rule_id=f"trivy/execution-error/{image}",
+                    ))
+                    continue
+                result.findings.extend(parse_trivy_report(run.stdout, image))
+            result.checks["trivy-image"] = "error" if image_errors else "completed"
+    elif image_references:
+        result.checks["trivy-image"] = "skipped: disabled in configuration"
+    else:
+        result.checks["trivy-image"] = "not requested"
 
     add_remediation_guidance(result)
     apply_suppressions(result, config.get("suppressions", []))
