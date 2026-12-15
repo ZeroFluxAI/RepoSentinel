@@ -38,6 +38,10 @@ This runbook describes the currently implemented GitHub Actions workflows and lo
 
 The OpenAPI contract and local SQLite job-store foundation are not a deployed service. Do not expose them as a production API. Authentication, authorization, isolated workers, production storage protection, retention controls, quotas, and tenant isolation must be implemented and independently reviewed first.
 
+## Workflow failure alerts
+
+When the repository secret `REPOSENTINEL_SLACK_WEBHOOK` is configured, the Python CI and security gate workflows send a minimal Slack notification for failures on the main branch. Pull-request runs do not run the notification jobs. If no secret is configured, the alert step is skipped. The notification contains the repository name and workflow-run URL, not scanner findings or secret values.
+
 ## Release operations
 
 Follow [RELEASING.md](RELEASING.md). A tag-triggered release must pass tests, lint, package build, and archive checks before the write-scoped release job creates a GitHub Release. PyPI publishing and signed provenance are not configured.
