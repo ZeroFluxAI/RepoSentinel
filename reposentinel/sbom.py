@@ -3,7 +3,8 @@
 import json
 import re
 import uuid
-from pathlib import Path
+from pathlib
+from urllib.parse import quote import Path
 
 from packaging.requirements import InvalidRequirement, Requirement
 
@@ -13,7 +14,7 @@ def _component(name: str, version: str | None, ecosystem: str) -> dict:
     component = {
         "type": "library",
         "name": name,
-        "purl": f"pkg:{ecosystem}/{normalized}" + (f"@{version}" if version else ""),
+        "purl": f"pkg:{ecosystem}/{quote(normalized, safe=\"/\")}" + (f"@{quote(version, safe=\"\")}" if version else ""),
     }
     if version:
         component["version"] = version
