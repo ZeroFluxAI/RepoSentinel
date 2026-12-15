@@ -83,10 +83,16 @@ def test_cli_slack_notification_is_explicitly_opt_in(monkeypatch, tmp_path, caps
     from reposentinel import cli
 
     called = []
+    output = tmp_path / "scan.txt"
     monkeypatch.setattr(cli, "scan", lambda *args, **kwargs: ScanResult("repo"))
-    monkeypatch.setattr(cli, "send_slack_summary", lambda result: called.append(result))
+
+    def notify(result):
+        assert output.exists()
+        called.append(result)
+
+    monkeypatch.setattr(cli, "send_slack_summary", notify)
     monkeypatch.setattr(sys, "argv", [
-        "reposentinel", "scan", str(tmp_path), "--local-only", "--notify-slack"
+        "reposentinel", "scan", str(tmp_path), "--local-only", "--notify-slack", "--output", str(output)
     ])
     assert cli.main() == 0
     assert len(called) == 1
