@@ -367,17 +367,25 @@ class ScanJobStore:
             connection.commit()
             return self._scan_dict(row)
 
-    def cancel_scan(self, tenant_id: str, scan_id: str) -> dict:
+    def cancel_scan(self, tenant_id: str, scan_id: str, actor_id: str = "system") -> dict:
         tenant_id = _validate_identifier(tenant_id, "tenant ID")
+        actor_id = _validate_identifier(actor_id, "actor ID")
         with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
             updated = connection.execute(
                 """UPDATE scans SET status = 'cancelled', completed_at = ?
                    WHERE scan_id = ? AND tenant_id = ? AND status IN ('queued', 'running')""",
                 (_now(), scan_id, tenant_id),
             )
             if updated.rowcount != 1:
+                connection.rollback()
                 raise InvalidTransition("Only a queued or running scan owned by this tenant can be cancelled.")
             row = connection.execute("SELECT * FROM scans WHERE scan_id = ?", (scan_id,)).fetchone()
+            self._write_audit(
+                connection, tenant_id, actor_id, "scan.cancelled",
+                "scan", scan_id, {"previous_worker_id": row["worker_id"]},
+            )
+            connection.commit()
             return self._scan_dict(row)
 
     def get_scan(self, tenant_id: str, scan_id: str) -> dict:
