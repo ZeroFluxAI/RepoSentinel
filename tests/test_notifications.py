@@ -86,8 +86,9 @@ def test_cli_slack_notification_is_explicitly_opt_in(monkeypatch, tmp_path, caps
     output = tmp_path / "scan.txt"
     monkeypatch.setattr(cli, "scan", lambda *args, **kwargs: ScanResult("repo"))
 
-    def notify(result):
+    def notify(result, attack_paths=None):
         assert output.exists()
+        assert attack_paths["candidate_count"] == 0
         called.append(result)
 
     monkeypatch.setattr(cli, "send_slack_summary", notify)
