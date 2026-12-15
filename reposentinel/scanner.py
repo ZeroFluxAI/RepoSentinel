@@ -13,6 +13,7 @@ from lark.exceptions import UnexpectedInput
 
 from .config import load_config
 from .models import Finding, ScanResult
+from .remediation import add_remediation_guidance
 from .suppressions import apply_suppressions
 
 WORKFLOW_DIR = Path(".github/workflows")
@@ -783,6 +784,7 @@ def scan(root: Path, local_only: bool = False, profile: str = "balanced") -> Sca
         result.checks["terraform-policy"] = "completed"
 
     if local_only:
+        add_remediation_guidance(result)
         apply_suppressions(result, config.get("suppressions", []))
         result.deduplicate_findings()
         return result
@@ -908,6 +910,7 @@ def scan(root: Path, local_only: bool = False, profile: str = "balanced") -> Sca
                 result.findings.extend(_parse_npm_audit(run.stdout))
                 result.checks["npm-audit"] = "completed"
 
+    add_remediation_guidance(result)
     apply_suppressions(result, config.get("suppressions", []))
     result.deduplicate_findings()
     return result
