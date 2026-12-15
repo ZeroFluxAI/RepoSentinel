@@ -22,6 +22,7 @@ def _sarif_report(result) -> dict:
             "ruleId": rule_id,
             "level": "error" if finding.severity in {"critical", "high"} else "warning",
             "message": {"text": finding.message},
+            "partialFingerprints": {"reposentinel/v1": finding.fingerprint},
         }
         if finding.path:
             location = {"physicalLocation": {"artifactLocation": {"uri": finding.path}}}
