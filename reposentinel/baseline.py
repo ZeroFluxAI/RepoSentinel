@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from .models import ScanResult
+from .models import Finding, ScanResult
 
 _FINGERPRINT_RE = re.compile(r"^[0-9a-f]{64}$")
 _BASELINE_VERSION = 1
@@ -52,8 +52,18 @@ def apply_baseline(result: ScanResult, path: Path) -> int:
         raise ValueError("RepoSentinel baseline contains duplicate fingerprints.")
 
     known = set(fingerprints)
-    matched = 0
+    matched_fingerprints = set()
     for finding in result.findings:
+        finding.baseline_checked = True
         finding.baselined = not finding.suppressed and finding.fingerprint in known
-        matched += finding.baselined
-    return matched
+        if finding.baselined:
+            matched_fingerprints.add(finding.fingerprint)
+
+    stale = known - matched_fingerprints
+    for fingerprint in sorted(stale):
+        result.findings.append(Finding(
+            "baseline", "info", "Baseline entry is no longer present",
+            f"Fingerprint {fingerprint[:12]} was not found in the current scan; review and refresh the baseline.",
+            rule_id=f"baseline/stale/{fingerprint[:12]}",
+        ))
+    return len(matched_fingerprints)
