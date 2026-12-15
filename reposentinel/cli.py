@@ -15,6 +15,7 @@ from .report_html import render_html
 from .sbom import write_sbom
 from .scanner import scan
 from .spdx import write_spdx
+from .trends import load_trend_input, snapshot_from_report, write_trends
 
 
 def _sarif_report(result) -> dict:
@@ -80,6 +81,8 @@ def main() -> int:
     parser.add_argument("--explain-with-ollama", action="store_true", help="Opt in to local-only AI explanations using Ollama")
     parser.add_argument("--ollama-model", default="qwen2.5:3b", help="Installed local Ollama model for --explain-with-ollama")
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434", help="Loopback Ollama base URL; remote hosts are rejected")
+    parser.add_argument("--trend-input", action="append", default=[], help="Previous JSON scan report to include in trend analysis; may be repeated")
+    parser.add_argument("--trend-output", help="Write an offline trend summary including the current scan")
     parser.add_argument("--fix-preview", help="Write preview-only safe remediation diffs to a separate JSON artifact")
     parser.add_argument("--github-annotations", action="store_true", help="Emit escaped GitHub Actions annotations for new, unsuppressed findings")
     parser.add_argument("--image", action="append", default=[], help="Explicit container image to scan with Trivy; may be repeated")
@@ -95,6 +98,8 @@ def main() -> int:
         args.fail_on_new = True
     if args.fail_on_new and not args.baseline:
         parser.error("--fail-on-new requires --baseline")
+    if args.trend_input and not args.trend_output:
+        parser.error("--trend-input requires --trend-output")
     if args.baseline and args.update_baseline:
         parser.error("--baseline and --update-baseline cannot be used together")
 
@@ -116,6 +121,11 @@ def main() -> int:
         if args.explain_with_ollama:
             explained = explain_findings(result, args.ollama_model, args.ollama_url)
             print(f"Local AI explanations added: {explained}", file=sys.stderr)
+        if args.trend_output:
+            snapshots = [load_trend_input(Path(path)) for path in args.trend_input]
+            snapshots.append(snapshot_from_report(result.to_dict(), "current"))
+            snapshot_count = write_trends(snapshots, Path(args.trend_output))
+            print(f"Trend report written: {args.trend_output} ({snapshot_count} snapshots)", file=sys.stderr)
         if args.evidence_output:
             evidence_count = write_evidence(result, Path(args.evidence_output))
             print(f"Evidence bundle written: {args.evidence_output} ({evidence_count} findings)", file=sys.stderr)
