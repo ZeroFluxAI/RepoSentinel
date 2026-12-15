@@ -24,6 +24,7 @@ class Finding:
     suppression_reason: str | None = None
     suppression_expires: str | None = None
     remediation: str | None = None
+    ai_explanation: str | None = None
 
     @property
     def fingerprint(self) -> str:
