@@ -799,6 +799,44 @@ def _terraform_policy(root: Path) -> list[Finding]:
                                 rule_id=f"terraform/gcp-storage-public-iam/{resource_name}",
                             ))
 
+                    if resource_type == "aws_s3_bucket_policy":
+                        raw_policy = attributes.get("policy")
+                        try:
+                            policy_document = json.loads(raw_policy) if isinstance(raw_policy, str) else None
+                        except json.JSONDecodeError:
+                            policy_document = None
+                        statements = (
+                            policy_document.get("Statement", [])
+                            if isinstance(policy_document, dict) else []
+                        )
+                        if isinstance(statements, dict):
+                            statements = [statements]
+                        if isinstance(statements, list):
+                            for index, statement in enumerate(statements):
+                                if not isinstance(statement, dict):
+                                    continue
+                                if str(statement.get("Effect", "")).strip().lower() != "allow":
+                                    continue
+                                if statement.get("Condition"):
+                                    continue
+                                principal = statement.get("Principal")
+                                aws_principal = (
+                                    principal.get("AWS")
+                                    if isinstance(principal, dict) else principal
+                                )
+                                principals = (
+                                    aws_principal if isinstance(aws_principal, list)
+                                    else [aws_principal]
+                                )
+                                if any(str(value).strip() == "*" for value in principals):
+                                    findings.append(Finding(
+                                        "terraform-policy", "high",
+                                        f"{identity} grants access to a public S3 principal",
+                                        "A static bucket policy contains an Allow statement for Principal '*'. Restrict the principal and review any required access conditions.",
+                                        str(manifest),
+                                        rule_id=f"terraform/aws-s3-public-policy/{resource_name}/{index}",
+                                    ))
+
                     if resource_type == "aws_s3_bucket_public_access_block":
                         disabled_controls = [
                             key for key in (
