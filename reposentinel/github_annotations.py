@@ -27,7 +27,7 @@ def _file_property(path: str, root: Path) -> str | None:
         candidate = root / candidate
     try:
         return candidate.resolve().relative_to(root).as_posix()
-    except (OSError, ValueError):
+    except (OSError, RuntimeError, ValueError):
         return None
 
 
