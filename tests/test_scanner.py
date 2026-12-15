@@ -510,3 +510,16 @@ def test_security_workflow_schedules_scans_and_isolates_sarif_write_permission()
         for step in jobs["scan"]["steps"]
     )
     assert any(step.get("name") == "Upload RepoSentinel SARIF" for step in jobs["upload-sarif"]["steps"])
+
+
+def test_dependabot_updates_python_and_github_actions_weekly():
+    import yaml
+
+    repository = Path(__file__).resolve().parents[1]
+    config = yaml.safe_load(
+        (repository / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    )
+    ecosystems = {item["package-ecosystem"] for item in config["updates"]}
+    assert ecosystems == {"pip", "github-actions"}
+    assert all(item["schedule"]["interval"] == "weekly" for item in config["updates"])
+    assert all(item["open-pull-requests-limit"] <= 5 for item in config["updates"])
