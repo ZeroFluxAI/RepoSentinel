@@ -71,7 +71,8 @@ This roadmap separates shipped capabilities from work that still needs implement
 
 - [ ] Add opt-in AI explanations with explicit data-sharing controls.
 - [ ] Expand preview-only remediation patches to more rules without guessing application-specific values.
-- [ ] Add compliance evidence exports with clear scope limitations.
+- [x] Add a scoped JSON security evidence bundle with explicit limitations and a tamper-evident SHA-256 digest (not a signature or compliance attestation).
+- [ ] Add validated framework-specific control mappings and compliance evidence exports.
 - [ ] Add monitoring and operational runbooks.
 - [x] Add tag-triggered GitHub release automation with isolated build/release permissions, test/lint gates, and wheel/source archive verification.
 - [x] Refresh the threat model for image scanning, supply-chain pinning, suppressions, baselines, fix previews, and service foundations.
