@@ -19,6 +19,7 @@ DEFAULTS = {
         "kubernetes_policy": True,
         "terraform_policy": True,
     },
+    "suppressions": [],
     "policy": {
         "reject_write_all_workflow_permissions": True,
         "require_explicit_workflow_permissions": True,
@@ -34,6 +35,8 @@ def load_config(root: Path) -> dict:
     with path.open("rb") as handle:
         supplied = tomllib.load(handle)
     for section, values in supplied.items():
-        if isinstance(values, dict) and section in config:
+        if section == "suppressions" and isinstance(values, list):
+            config[section] = values
+        elif isinstance(values, dict) and section in config:
             config[section].update(values)
     return config
