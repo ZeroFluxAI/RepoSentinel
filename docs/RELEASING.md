@@ -1,0 +1,30 @@
+# Releasing RepoSentinel
+
+RepoSentinel releases are built by GitHub Actions from version tags. The workflow runs the full test suite and lint checks, builds both a wheel and source distribution, verifies their basic archive structure, and only then creates a GitHub release with those artifacts.
+
+## Standard release procedure
+
+1. Confirm the default branch is green in the Python CI and RepoSentinel Security Gate workflows.
+2. Update the project version in `pyproject.toml` and relevant release notes.
+3. Commit and merge the release preparation.
+4. Create and push an annotated semantic-version tag matching the project version, for example:
+
+   ```bash
+   git tag -a v0.1.0 -m "RepoSentinel 0.1.0"
+   git push origin v0.1.0
+   ```
+
+5. Monitor the **Build and publish GitHub release** workflow. A release is created only after tests, lint, distribution builds, and archive checks succeed.
+6. Verify the published wheel and source archive on the GitHub Releases page and retain the workflow run as build evidence.
+
+## Security boundaries
+
+- The build job has read-only repository permissions and does not receive a write-capable release token.
+- The release job does not check out the repository or execute project build code. It downloads only the artifacts produced by the successful build job.
+- The release job receives `contents: write` only to create the GitHub release.
+- The workflow does not publish to PyPI or any other package registry. Trusted publishing must be designed and configured separately.
+- A GitHub release is not a signed provenance attestation. Artifact signing, provenance verification, and independent review remain future work.
+
+## Manual dispatch
+
+The workflow can also be dispatched with an existing semantic-version tag. The tag must already exist in the repository; the release job validates the tag format and asks GitHub CLI to verify it before creating the release.
