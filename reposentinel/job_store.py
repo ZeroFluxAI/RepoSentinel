@@ -119,6 +119,57 @@ class ScanJobStore:
         finally:
             connection.close()
 
+    @staticmethod
+    def _write_audit(
+        connection,
+        tenant_id: str,
+        actor_id: str,
+        action: str,
+        resource_type: str,
+        resource_id: str,
+        details: dict,
+    ) -> None:
+        connection.execute(
+            """INSERT INTO audit_events
+               (tenant_id, actor_id, action, resource_type, resource_id, created_at, details_json)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (
+                tenant_id,
+                actor_id,
+                action,
+                resource_type,
+                resource_id,
+                _now(),
+                json.dumps(details, sort_keys=True),
+            ),
+        )
+
+    def get_audit_events(self, tenant_id: str, limit: int = 100) -> list[dict]:
+        tenant_id = _validate_identifier(tenant_id, "tenant ID")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+            raise ValueError("Audit event limit must be between 1 and 500.")
+        with self._connection() as connection:
+            rows = connection.execute(
+                """SELECT event_id, tenant_id, actor_id, action, resource_type,
+                          resource_id, created_at, details_json
+                   FROM audit_events WHERE tenant_id = ?
+                   ORDER BY event_id DESC LIMIT ?""",
+                (tenant_id, limit),
+            ).fetchall()
+        return [
+            {
+                "event_id": row["event_id"],
+                "tenant_id": row["tenant_id"],
+                "actor_id": row["actor_id"],
+                "action": row["action"],
+                "resource_type": row["resource_type"],
+                "resource_id": row["resource_id"],
+                "created_at": row["created_at"],
+                "details": json.loads(row["details_json"]),
+            }
+            for row in rows
+        ]
+
     def register_repository(
         self,
         tenant_id: str,
