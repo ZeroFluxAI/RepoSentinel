@@ -61,7 +61,7 @@ expires = "2027-01-31"
 
 Expired suppressions do not hide findings and are reported. Entries that no longer match a finding are reported as stale. Review suppression changes like code changes; the mechanism is not a substitute for security approval.
 
-Generate a CycloneDX 1.5 SBOM from supported Python and npm manifests/lockfiles:
+Generate a CycloneDX 1.5 SBOM from supported Python, npm, pnpm, Yarn, Cargo, and Go dependency files:
 
 ```bash
 reposentinel scan . --sbom-output sbom.cdx.json
@@ -178,4 +178,4 @@ Generate an SPDX 2.3 JSON inventory from the same supported dependency manifests
 reposentinel scan . --local-only --spdx-output reposentinel.spdx.json
 ```
 
-SPDX output inventories supported manifests and lockfiles. It does not claim to resolve every transitive dependency or identify licenses that are not declared in source metadata.
+SPDX output inventories the same supported Python, JavaScript, Go, and Rust manifests and lockfiles. It does not claim to resolve every transitive dependency or identify licenses that are not declared in source metadata.
