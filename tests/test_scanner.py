@@ -142,7 +142,8 @@ def test_git_history_secret_scan_runs_for_git_repositories(tmp_path: Path, monke
 
     def fake_run(command, cwd):
         if command[1] == "-C":
-            return subprocess.CompletedProcess(command, 0, "true\n", "")
+            output = "false\n" if command[-1] == "--is-shallow-repository" else "true\n"
+            return subprocess.CompletedProcess(command, 0, output, "")
         if command[1] in {"dir", "git"}:
             assert command[-1] == str(cwd)
             report_path = Path(command[command.index("--report-path") + 1])
