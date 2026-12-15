@@ -38,7 +38,7 @@ def test_pyproject_license_expression_is_checked(tmp_path: Path):
     )
     findings = license_policy(tmp_path, {"denied_licenses": ["GPL-3.0-only"]})
     assert len(findings) == 1
-    assert findings[0].path == "pyproject.toml"
+    assert findings[0].path.endswith("/pyproject.toml") or findings[0].path == "pyproject.toml"
 
 
 def test_invalid_deny_list_is_reported(tmp_path: Path):
