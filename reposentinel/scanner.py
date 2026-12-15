@@ -304,6 +304,8 @@ def scan(root: Path, local_only: bool = False) -> ScanResult:
         executable = shutil.which("gitleaks")
         if not executable:
             result.checks["gitleaks"] = "skipped: executable not installed"
+            if checks.get("gitleaks_history", True):
+                result.checks["gitleaks-history"] = "skipped: Gitleaks executable not installed"
         else:
             with tempfile.TemporaryDirectory(prefix="reposentinel-gitleaks-") as temp_dir:
                 report_path = Path(temp_dir) / "gitleaks-report.json"
