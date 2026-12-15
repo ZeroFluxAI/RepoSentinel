@@ -9,7 +9,7 @@ The API contract is defined in openapi.yaml. It is a design contract, not a clai
 - **CLI/core:** deterministic scanning, finding normalization, policy evaluation, suppression, baselines, SARIF, SBOM, and preview artifacts.
 - **Control plane (future):** authenticated users, tenant and repository registration, scan requests, job lifecycle, policy selection, and audit events.
 - **Worker plane (future):** isolated checkout and scan execution, artifact production, and cleanup.
-- **Local job-store foundation:** SQLite stores tenant-scoped registered repository metadata, idempotent scan requests, worker claims, lifecycle state, and aggregate summaries. It does not store source code or implement authentication.
+- **Local job-store foundation:** SQLite stores tenant-scoped registered repository metadata, idempotent scan requests, worker claims, lifecycle state, aggregate summaries, and append-only audit events. It does not store source code or implement authentication.
 - **Production storage (future):** scan findings, baselines, and artifacts with tenant-scoped access, encryption, audit logs, and explicit retention.
 
 The API accepts a registered repository ID, not an arbitrary filesystem path or arbitrary clone URL. Repository registration and provider credentials belong to a separately authorized control-plane workflow.
