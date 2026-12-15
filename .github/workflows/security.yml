@@ -1,0 +1,60 @@
+name: RepoSentinel Security Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    name: Repository security scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install RepoSentinel and tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]" pip-audit
+          python -m pip install semgrep
+
+      - name: Install Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run RepoSentinel local policy checks
+        run: reposentinel scan . --local-only --format json --output reposentinel-report.json
+
+      - name: Run Semgrep SARIF scan
+        run: semgrep scan --config auto --sarif --output semgrep.sarif .
+
+      - name: Upload Semgrep SARIF
+        if: always() && hashFiles('semgrep.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: semgrep.sarif
+
+      - name: Run Python dependency audit
+        run: pip-audit
+
+      - name: Upload RepoSentinel report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reposentinel-report
+          path: reposentinel-report.json
+          if-no-files-found: ignore
