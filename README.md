@@ -6,11 +6,11 @@ RepoSentinel is an open-source security gate that combines lightweight Python ch
 
 ## What it checks
 
-- **Secrets:** Gitleaks scans tracked repository content for accidentally committed credentials.
-- **Static analysis:** Semgrep runs configurable community rules against source code.
-- **Dependencies:** pip-audit checks Python dependencies for known published vulnerabilities.
-- **Local policy checks:** RepoSentinel checks for common repository hygiene issues such as missing security documentation and unsafe workflow permissions.
-- **Reports:** Findings are written as JSON; supported scanner SARIF output can be uploaded by GitHub Actions.
+- **Secrets:** Gitleaks scans repository files for accidentally committed credentials. The initial CLI integration currently reports a redacted summary; detailed native finding normalization is planned.
+- **Static analysis:** Semgrep runs configurable community rules against source code and normalizes its JSON findings.
+- **Dependencies:** pip-audit checks Python dependencies for known published vulnerabilities when a requirements.txt file is present.
+- **Workflow policy:** RepoSentinel parses GitHub Actions workflow YAML and checks for explicit top-level permissions, broad write-all permissions, and malformed workflow YAML.
+- **Reports:** Findings can be written as JSON or SARIF.
 
 > A clean scan is not proof that a repository is secure. Scanner coverage, rule quality, configuration, and false negatives all matter. Review findings in context.
 
@@ -23,7 +23,7 @@ python -m pip install -e ".[dev]"
 reposentinel scan .
 ```
 
-Run only the local policy checks:
+Run only the built-in policy checks:
 
 ```bash
 reposentinel scan . --local-only
@@ -35,15 +35,15 @@ Write a JSON report:
 reposentinel scan . --format json --output reposentinel-report.json
 ```
 
-The command returns exit code `1` when configured checks report findings, `0` when no findings are reported, and `2` for execution/configuration errors.
+The command returns exit code 1 when configured checks report findings, 0 when no findings are reported, and 2 for execution/configuration errors.
 
 ## GitHub Actions
 
-The workflow in `.github/workflows/security.yml` runs on pushes and pull requests. It uses read-only repository permissions for scanning and uploads SARIF when the repository's GitHub plan and settings support code scanning.
+The workflow in .github/workflows/security.yml runs on pushes and pull requests. It uses read-only repository permissions for scanning and grants security-events: write only to the SARIF upload job. Code scanning availability depends on repository plan and settings.
 
 ## Configuration
 
-RepoSentinel uses `.reposentinel.toml` at the repository root. Missing configuration is allowed; defaults are conservative.
+RepoSentinel uses .reposentinel.toml at the repository root. Missing configuration is allowed; defaults are conservative.
 
 ## Project status
 
@@ -51,8 +51,8 @@ Initial development release. This project is a defensive developer tool, not a c
 
 ## Security
 
-Please do not commit real credentials, private keys, or production data into this repository. See [SECURITY.md](SECURITY.md) for responsible disclosure guidance.
+Please do not commit real credentials, private keys, or production data into this repository. See SECURITY.md for responsible disclosure guidance.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See LICENSE.
