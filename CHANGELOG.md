@@ -8,6 +8,7 @@
 - Add Dockerfile and Kubernetes workload hardening checks.
 - Add stable finding fingerprints, deduplication, and SARIF partial fingerprints.
 - Add Python 3.10, 3.11, and 3.12 CI coverage and runtime dependency auditing.
+- Isolate read-only repository analysis from write-capable SARIF upload and Gitleaks jobs.
 
 ## 0.1.0 - Initial development release
 
