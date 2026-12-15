@@ -586,6 +586,14 @@ def _kubernetes_policy(root: Path) -> list[Finding]:
                         "Avoid hostPID/hostIPC unless explicitly required and risk-reviewed.",
                         str(manifest), rule_id=f"kubernetes/host-namespace/{resource_name}",
                     ))
+                if pod_spec.get("shareProcessNamespace") is True:
+                    findings.append(Finding(
+                        "kubernetes-policy", "warning",
+                        f"{resource_name} shares its process namespace between containers",
+                        "Containers in this Pod can inspect processes in the shared Pod process namespace. Enable this only when inter-container process visibility is required.",
+                        str(manifest),
+                        rule_id=f"kubernetes/shared-process-namespace/{resource_name}",
+                    ))
                 for volume in pod_spec.get("volumes", []) or []:
                     if isinstance(volume, dict) and isinstance(volume.get("hostPath"), dict):
                         volume_name = str(volume.get("name") or "unnamed")
