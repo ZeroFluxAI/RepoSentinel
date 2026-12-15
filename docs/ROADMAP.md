@@ -27,6 +27,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Scan the working tree and Git history for secrets.
 - [x] Audit Python requirements and npm lockfiles.
 - [x] Add initial Dockerfile hardening checks.
+- [x] Evaluate the final Docker build stage's runtime user independently from builder-stage USER instructions.
 - [x] Warn when Docker base images use mutable tags instead of immutable digests.
 - [x] Add initial Kubernetes workload security checks.
 - [x] Detect Kubernetes containers explicitly granted all Linux capabilities.
