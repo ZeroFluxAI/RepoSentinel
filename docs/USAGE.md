@@ -12,6 +12,8 @@ Optional scanners must be installed separately and available on PATH:
 - Semgrep
 - pip-audit (used when the target contains `requirements.txt`)
 
+When the target is a Git repository, RepoSentinel also runs Gitleaks against commit history. This history check can be disabled with `gitleaks_history = false` under `[checks]` in `.reposentinel.toml`.
+
 ## Commands
 
 Run all enabled checks:
