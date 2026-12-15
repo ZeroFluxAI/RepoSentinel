@@ -23,7 +23,7 @@ Run all enabled checks:
 reposentinel scan .
 ```
 
-Run built-in policy checks for GitHub Actions workflows and Dockerfiles only:
+Run built-in policy checks for GitHub Actions workflows, Dockerfiles, and Kubernetes workload manifests only:
 
 ```bash
 reposentinel scan . --local-only
