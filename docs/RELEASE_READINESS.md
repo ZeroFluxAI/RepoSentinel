@@ -22,6 +22,7 @@ This checklist records engineering evidence and release blockers. It is not an i
 - [x] Document a vulnerability disclosure process and response targets in `SECURITY.md`.
 - [ ] Confirm GitHub private vulnerability reporting is enabled and designate an active response owner.
 - [x] Pin CI Python scanner versions in `requirements-security.txt`; weekly Dependabot updates and a scanner-version review procedure are documented.
+- [ ] Resolve the 26 OSV advisories currently reported in six scanner-toolchain transitive packages; see [issue #12](https://github.com/ZeroFluxAI/RepoSentinel/issues/12). The findings remain visible in the advisory-only OSV job.
 - [ ] Confirm the next scheduled Dependabot cycle and review scanner updates before each release.
 
 ## Deferred product boundaries
