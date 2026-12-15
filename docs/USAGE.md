@@ -61,13 +61,13 @@ expires = "2027-01-31"
 
 Expired suppressions do not hide findings and are reported. Entries that no longer match a finding are reported as stale. Review suppression changes like code changes; the mechanism is not a substitute for security approval.
 
-Generate a CycloneDX 1.5 SBOM from `requirements.txt` and `package-lock.json`:
+Generate a CycloneDX 1.5 SBOM from supported Python and npm manifests/lockfiles:
 
 ```bash
 reposentinel scan . --sbom-output sbom.cdx.json
 ```
 
-Python versions are included only for exact `==` pins; npm versions come from lockfile entries. The generated document is validated against the official CycloneDX 1.5 JSON schema before it is written. This is a manifest-derived inventory, not a scan of installed packages. Unsupported requirement lines are skipped.
+Supported Python inputs include requirements text files, PEP 621 dependencies in `pyproject.toml`, Poetry/uv/PDM lockfiles, and `Pipfile.lock`; npm versions come from `package-lock.json` entries. Exact versions are used when available. The generated document is validated against the official CycloneDX 1.5 JSON schema before it is written. This is a manifest-derived inventory, not a scan of installed packages. Unsupported requirement lines are skipped.
 
 Create a baseline from current actionable findings, then fail only when new findings appear:
 
