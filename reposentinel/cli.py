@@ -123,9 +123,6 @@ def main() -> int:
         if args.explain_with_ollama:
             explained = explain_findings(result, args.ollama_model, args.ollama_url)
             print(f"Local AI explanations added: {explained}", file=sys.stderr)
-        if args.notify_slack:
-            send_slack_summary(result)
-            print("Slack summary notification sent.", file=sys.stderr)
         if args.trend_output:
             snapshots = [load_trend_input(Path(path)) for path in args.trend_input]
             snapshots.append(snapshot_from_report(result.to_dict(), "current"))
@@ -178,6 +175,14 @@ def main() -> int:
     if args.github_annotations:
         for annotation in github_annotations(result):
             print(annotation)
+
+    if args.notify_slack:
+        try:
+            send_slack_summary(result)
+            print("Slack summary notification sent.", file=sys.stderr)
+        except (OSError, ValueError, TypeError, RuntimeError, TimeoutError) as exc:
+            print(f"RepoSentinel notification error: {exc}", file=sys.stderr)
+            return 2
 
     if args.fail_on_new:
         return 1 if any(
