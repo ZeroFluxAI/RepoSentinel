@@ -310,6 +310,10 @@ class ScanJobStore:
             claimed = connection.execute(
                 "SELECT * FROM scans WHERE scan_id = ?", (row["scan_id"],)
             ).fetchone()
+            self._write_audit(
+                connection, claimed["tenant_id"], worker_id, "scan.claimed",
+                "scan", claimed["scan_id"], {"worker_id": worker_id},
+            )
             connection.commit()
             return self._scan_dict(claimed)
 
