@@ -443,3 +443,35 @@ def test_strict_profile_elevates_missing_docker_user(tmp_path):
     strict_finding = next(item for item in strict.findings if item.rule_id == "dockerfile/missing-user")
     assert balanced_finding.severity == "info"
     assert strict_finding.severity == "warning"
+
+def test_workflow_policy_flags_mutable_action_refs_but_allows_sha_pins_and_local_actions(tmp_path):
+    sha = "a" * 40
+    _write_workflow(
+        tmp_path,
+        "name: CI\\npermissions:\\n  contents: read\\njobs:\\n"
+        "  build:\\n    steps:\\n"
+        "      - uses: actions/checkout@v4\\n"
+        f"      - uses: actions/setup-python@{sha}\\n"
+        "      - uses: ./.github/actions/local\\n"
+        "      - uses: org/deploy@${{ github.sha }}\\n",
+    )
+    result = scan(tmp_path, local_only=True)
+    findings = [
+        item for item in result.findings
+        if item.rule_id and item.rule_id.startswith("workflow/unpinned-action/")
+    ]
+    assert len(findings) == 2
+    assert all(item.severity == "warning" for item in findings)
+
+
+def test_strict_profile_elevates_unpinned_workflow_actions(tmp_path):
+    _write_workflow(
+        tmp_path,
+        "name: CI\\njobs:\\n  build:\\n    steps:\\n      - uses: actions/checkout@v4\\n",
+    )
+    result = scan(tmp_path, local_only=True, profile="strict")
+    finding = next(
+        item for item in result.findings
+        if item.rule_id and item.rule_id.startswith("workflow/unpinned-action/")
+    )
+    assert finding.severity == "high"
