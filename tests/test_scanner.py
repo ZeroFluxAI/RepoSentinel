@@ -4,7 +4,8 @@ from pathlib import Path
 
 from reposentinel import scanner
 from reposentinel.scanner import (
-    _load_gitleaks_report,\n    _parse_gitleaks,
+    _load_gitleaks_report,
+    _parse_gitleaks,
     _parse_npm_audit,
     _parse_pip_audit,
     _parse_semgrep,
