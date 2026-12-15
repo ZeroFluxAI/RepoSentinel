@@ -1,0 +1,3 @@
+# Runtime dependencies mirrored from pyproject.toml for pip-audit and deployments.
+PyYAML>=6.0.2
+tomli>=2.0; python_version < '3.11'
