@@ -78,6 +78,14 @@ reposentinel scan . --baseline .reposentinel-baseline.json --fail-on-new
 
 Baselines contain sorted SHA-256 finding fingerprints and a format version. Informational and suppressed findings are excluded. Fingerprints no longer present in the scan are reported as stale. SARIF marks matched findings as unchanged and unmatched findings as new. Review baseline changes in pull requests; baseline files are not cryptographically signed and must not be treated as trusted attestations. The regression-only option requires an existing baseline.
 
+Emit GitHub Actions annotations for new findings (suppressed and baseline-matched findings are skipped):
+
+```bash
+reposentinel scan . --github-annotations
+```
+
+The repository security workflow enables this option so built-in policy findings appear as workflow annotations. Annotation fields and messages are escaped before emission.
+
 Export normalized findings as JSON:
 
 ```bash
