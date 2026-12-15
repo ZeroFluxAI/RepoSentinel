@@ -62,6 +62,7 @@ def main() -> int:
     parser.add_argument("command", nargs="?", choices=("scan",), default="scan", help="Command to run")
     parser.add_argument("target", nargs="?", default=".", help="Repository directory (default: current directory)")
     parser.add_argument("--local-only", action="store_true", help="Run only RepoSentinel's built-in policy checks")
+    parser.add_argument("--profile", choices=("strict", "balanced", "baseline"), default="balanced", help="Select security policy profile")
     parser.add_argument("--format", choices=("text", "json", "sarif"), default="text", help="Output format")
     parser.add_argument("--output", help="Write report to a file instead of stdout")
     parser.add_argument("--sbom-output", help="Write a CycloneDX 1.5 SBOM from requirements.txt and package-lock.json")
@@ -69,6 +70,10 @@ def main() -> int:
     parser.add_argument("--update-baseline", help="Write a baseline JSON file from current actionable findings")
     parser.add_argument("--fail-on-new", action="store_true", help="Return exit code 1 only for findings not present in --baseline")
     args = parser.parse_args()
+    if args.profile == "baseline":
+        if not args.baseline:
+            parser.error("--profile baseline requires --baseline")
+        args.fail_on_new = True
     if args.fail_on_new and not args.baseline:
         parser.error("--fail-on-new requires --baseline")
     if args.baseline and args.update_baseline:
@@ -76,7 +81,7 @@ def main() -> int:
 
     try:
         target = Path(args.target)
-        result = scan(target, local_only=args.local_only)
+        result = scan(target, local_only=args.local_only, profile=args.profile)
         if args.baseline:
             baseline_count = apply_baseline(result, Path(args.baseline))
             print(f"Baseline matched: {baseline_count} findings", file=sys.stderr)
