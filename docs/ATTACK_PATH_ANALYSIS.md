@@ -36,6 +36,7 @@ The score is not a probability, CVSS score, exploitability estimate, or security
 - HTML reports display candidate priority, score, categories, evidence, and existing remediation guidance.
 - Text output includes the candidate count and concise priority lines.
 - GitHub Actions annotations include a separate, escaped priority annotation for candidates with at least one non-baselined evidence finding. Candidates supported only by baseline findings are omitted, and file paths are emitted only when they resolve inside the scanned repository.
+- Opt-in Slack summaries include only the candidate count and highest candidate priority/score. Candidate paths, titles, fingerprints, and evidence are never included.
 
 Candidate IDs are deterministic for the same normalized file path and evidence fingerprints. The legacy stages field is retained for compatibility; consumers should prefer categories, because the categories do not represent a verified chronological attack sequence.
 
