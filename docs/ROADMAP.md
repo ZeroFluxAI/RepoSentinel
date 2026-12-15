@@ -28,6 +28,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Audit Python requirements and npm lockfiles.
 - [x] Add initial Dockerfile hardening checks.
 - [x] Add initial Kubernetes workload security checks.
+- [x] Detect Kubernetes containers explicitly granted all Linux capabilities.
 - [x] Generate a manifest-derived CycloneDX 1.5 SBOM for supported Python and npm manifests/lockfiles.
 - [x] Validate generated CycloneDX 1.5 JSON against the official strict schema.
 - [x] Add SPDX 2.3 JSON output from the supported Python and npm dependency inputs.
