@@ -52,6 +52,8 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Add actionable/suppressed/baseline scan summary counts and escaped GitHub Actions annotations for new findings.
 - [x] Add regression tests for suppression expiry, baseline integrity, stale entries, and SARIF baseline states.
 
+- [x] Add a versioned, transparent observed-risk index to JSON and HTML reports; suppressed findings are excluded and baseline findings remain counted.
+
 ## Phase 4 — Platform architecture
 
 - [x] Define a versioned OpenAPI 3.1 API contract and document the control-plane/worker boundary and security invariants.
