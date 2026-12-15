@@ -770,6 +770,40 @@ def _terraform_policy(root: Path) -> list[Finding]:
                                     rule_id=f"terraform/gcp-public-ingress/{resource_name}/{index}",
                                 ))
 
+                    if resource_type == "google_sql_database_instance":
+                        settings_blocks = attributes.get("settings", []) or []
+                        if isinstance(settings_blocks, dict):
+                            settings_blocks = [settings_blocks]
+                        for settings in settings_blocks:
+                            if not isinstance(settings, dict):
+                                continue
+                            ip_blocks = settings.get("ip_configuration", []) or []
+                            if isinstance(ip_blocks, dict):
+                                ip_blocks = [ip_blocks]
+                            for ip_config in ip_blocks:
+                                if not isinstance(ip_config, dict) or ip_config.get("ipv4_enabled") is not True:
+                                    continue
+                                networks = ip_config.get("authorized_networks", []) or []
+                                if isinstance(networks, dict):
+                                    networks = [networks]
+                                public_networks = [
+                                    item for item in networks
+                                    if isinstance(item, dict)
+                                    and str(item.get("value", "")).strip() in {"0.0.0.0/0", "::/0"}
+                                ]
+                                if public_networks:
+                                    findings.append(Finding(
+                                        "terraform-policy", "high",
+                                        f"{identity} allows unrestricted public SQL network access",
+                                        "A Cloud SQL authorized network allows all IPv4 or IPv6 addresses. Replace the unrestricted CIDR with narrowly scoped trusted ranges or use private IP connectivity.",
+                                        str(manifest),
+                                        rule_id=f"terraform/gcp-sql-public-network/{resource_name}",
+                                    ))
+                                    break
+                            else:
+                                continue
+                            break
+
                     if resource_type in {
                         "google_storage_bucket_iam_member",
                         "google_storage_bucket_iam_binding",
