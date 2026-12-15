@@ -31,7 +31,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Warn when Docker base images use mutable tags instead of immutable digests.
 - [x] Add initial Kubernetes workload security checks.
 - [x] Detect Kubernetes containers explicitly granted all Linux capabilities.
-- [x] Detect Kubernetes Unconfined seccomp profiles, Unmasked proc mounts, and Windows HostProcess containers; honor container-level seccomp overrides.
+- [x] Detect Kubernetes hostNetwork, hostPID/hostIPC, hostPath volumes, Unconfined seccomp profiles, Unmasked proc mounts, and Windows HostProcess containers; honor container-level security-context overrides.
 - [x] Generate a manifest-derived CycloneDX 1.5 SBOM for supported Python and npm manifests/lockfiles.
 - [x] Validate generated CycloneDX 1.5 JSON against the official strict schema.
 - [x] Add SPDX 2.3 JSON output from the supported Python and npm dependency inputs.
