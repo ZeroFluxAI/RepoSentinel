@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from reposentinel.sbom import generate_sbom, write_sbom
+from reposentinel.sbom import generate_sbom, validate_sbom, write_sbom
 
 
 def test_generates_cyclonedx_from_python_and_npm_manifests(tmp_path):
@@ -67,3 +67,15 @@ def test_cli_sbom_option_writes_file_without_external_scanners(tmp_path, monkeyp
     ])
     assert cli.main() == 0
     assert json.loads(output.read_text(encoding="utf-8"))["bomFormat"] == "CycloneDX"
+
+
+def test_generated_sbom_passes_official_cyclonedx_15_schema(tmp_path):
+    (tmp_path / "requirements.txt").write_text("requests==2.32.3\\n", encoding="utf-8")
+    validate_sbom(generate_sbom(tmp_path))
+
+
+def test_sbom_schema_validation_rejects_invalid_component(tmp_path):
+    bom = generate_sbom(tmp_path)
+    bom["components"] = [{"type": "not-a-valid-component-type", "name": "bad"}]
+    with pytest.raises(ValueError, match="failed schema validation"):
+        validate_sbom(bom)
