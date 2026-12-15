@@ -70,6 +70,7 @@ jobs:
       security-events: write
     steps:
       - name: Download scan artifacts
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: reposentinel-scan-artifacts
