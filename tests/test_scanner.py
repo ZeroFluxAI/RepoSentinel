@@ -1329,3 +1329,53 @@ resource "google_compute_firewall" "disabled_ingress" {
     assert "terraform/gcp-public-ingress/public_ingress/0" in rule_ids
     assert "terraform/gcp-public-ingress/public_egress/0" not in rule_ids
     assert "terraform/gcp-public-ingress/disabled_ingress/0" not in rule_ids
+
+
+def test_kubernetes_policy_detects_explicit_shared_process_namespace(tmp_path: Path):
+    (tmp_path / "k8s_shared_process_namespace.yaml").write_text(
+        """
+apiVersion: v1
+kind: Pod
+metadata:
+  name: shared-processes
+spec:
+  shareProcessNamespace: true
+  containers:
+    - name: app
+      image: example/app:1.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: isolated-processes
+spec:
+  shareProcessNamespace: false
+  containers:
+    - name: app
+      image: example/app:1.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: default-processes
+spec:
+  containers:
+    - name: app
+      image: example/app:1.0
+""",
+        encoding="utf-8",
+    )
+
+    result = scan(tmp_path, local_only=True)
+    findings = [
+        item for item in result.findings
+        if item.rule_id and item.rule_id.startswith(
+            "kubernetes/shared-process-namespace/"
+        )
+    ]
+
+    assert len(findings) == 1
+    assert findings[0].severity == "warning"
+    assert findings[0].rule_id == (
+        "kubernetes/shared-process-namespace/shared-processes"
+    )
