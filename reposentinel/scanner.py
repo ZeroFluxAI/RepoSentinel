@@ -586,6 +586,22 @@ def _kubernetes_policy(root: Path) -> list[Finding]:
                         if not isinstance(security, dict):
                             security = {}
                         prefix = f"{resource_name}/{container_name}"
+                        capabilities = security.get("capabilities", {})
+                        if isinstance(capabilities, dict):
+                            added_capabilities = capabilities.get("add", []) or []
+                            if isinstance(added_capabilities, str):
+                                added_capabilities = [added_capabilities]
+                            if any(
+                                str(capability).strip().upper() == "ALL"
+                                for capability in added_capabilities
+                            ):
+                                findings.append(Finding(
+                                    "kubernetes-policy", "high",
+                                    f"{prefix} adds all Linux capabilities",
+                                    "Avoid adding ALL Linux capabilities. Grant only the specific capabilities required by the workload.",
+                                    str(manifest),
+                                    rule_id=f"kubernetes/all-capabilities/{prefix}",
+                                ))
                         if security.get("privileged") is True:
                             findings.append(Finding(
                                 "kubernetes-policy", "high", f"{prefix} runs privileged",
