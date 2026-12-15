@@ -34,7 +34,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Add initial Azure Storage/NSG and GCP firewall Terraform checks.
 - [ ] Expand cloud-provider resource coverage and validate policies against provider schemas.
 - [x] Expand Python SBOM inputs to requirements text files, PEP 621 dependencies, Poetry/uv/PDM lockfiles, and Pipfile.lock (npm package-lock remains supported).
-- [ ] Add container image scanning and provenance checks.
+- [x] Add explicit opt-in Trivy container image vulnerability scanning with normalized findings.\n- [ ] Add image digest/signature provenance verification and policy enforcement.
 - [x] Flag mutable GitHub Actions and reusable-workflow references; require full 40-character commit SHA pins by default.
 - [ ] Add broader supply-chain provenance and verified pin-update automation.
 
