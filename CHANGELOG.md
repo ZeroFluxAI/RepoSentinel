@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Parse GitHub Actions YAML safely, reject duplicate keys, and validate top-level/job permissions.
+- Normalize redacted Gitleaks, Semgrep, pip-audit, and npm audit findings.
+- Scan Git history for secrets when the target is a Git repository.
+- Add Dockerfile and Kubernetes workload hardening checks.
+- Add stable finding fingerprints, deduplication, and SARIF partial fingerprints.
+- Add Python 3.10, 3.11, and 3.12 CI coverage and runtime dependency auditing.
+
 ## 0.1.0 - Initial development release
 
 - Add Python CLI and normalized finding model.
