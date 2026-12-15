@@ -148,6 +148,8 @@ reposentinel scan . --notify-slack
 
 The URL must use HTTPS and the `hooks.slack.com/services/...` endpoint. Redirects are rejected. The message contains only aggregate finding counts, the observed-risk index, and the scan timestamp; it does not include finding messages, paths, or the local repository target. This sends scan metadata to Slack only when explicitly enabled. Never commit or paste the webhook URL into reports or issues.
 
+For GitHub Actions failure alerts, configure the repository Actions secret `REPOSENTINEL_SLACK_WEBHOOK`. The Python CI and RepoSentinel Security Gate workflows then send a minimal run-link notification for main-branch failures. The notification jobs do not run on pull requests, use read-only repository permissions, and skip cleanly when the secret is absent. The secret is never written to logs.
+
 ## Exit codes
 
 - `0`: no actionable findings were reported (informational notes may still be present).
