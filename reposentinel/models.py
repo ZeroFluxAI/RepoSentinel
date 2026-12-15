@@ -16,6 +16,7 @@ class Finding:
     line: int | None = None
     rule_id: str | None = None
     suppressed: bool = False
+    baselined: bool = False
     suppression_reason: str | None = None
     suppression_expires: str | None = None
 
@@ -57,5 +58,11 @@ class ScanResult:
             "target": self.target,
             "checks": self.checks,
             "finding_count": len(self.findings),
+            "actionable_count": sum(
+                item.severity.lower() != "info" and not item.suppressed
+                for item in self.findings
+            ),
+            "suppressed_count": sum(item.suppressed for item in self.findings),
+            "baselined_count": sum(item.baselined for item in self.findings),
             "findings": [item.to_dict() for item in self.findings],
         }
