@@ -11,8 +11,8 @@ from .fix_preview import write_fix_previews
 from .github_annotations import github_annotations
 from .report_html import render_html
 from .sbom import write_sbom
-from .spdx import write_spdx
 from .scanner import scan
+from .spdx import write_spdx
 
 
 def _sarif_report(result) -> dict:
