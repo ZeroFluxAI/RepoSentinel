@@ -12,4 +12,5 @@ def test_sarif_report_contains_rule_and_location(tmp_path: Path):
     assert report["version"] == "2.1.0"
     finding = report["runs"][0]["results"][0]
     assert finding["ruleId"] == "reposentinel/local-policy/risky-workflow"
+    assert len(finding["partialFingerprints"]["reposentinel/v1"]) == 64
     assert finding["locations"][0]["physicalLocation"]["region"]["startLine"] == 4
