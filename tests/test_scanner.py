@@ -555,6 +555,52 @@ resource "google_storage_bucket_iam_member" "private_reader" {
     assert "terraform/gcp-storage-public-iam/private_reader" not in rule_ids
 
 
+def test_terraform_policy_detects_unrestricted_gcp_cloud_sql_networks(tmp_path):
+    (tmp_path / "cloud_sql.tf").write_text(
+        '''
+resource "google_sql_database_instance" "public_ipv4" {
+  settings {
+    ip_configuration {
+      ipv4_enabled = true
+      authorized_networks {
+        name  = "all-ipv4"
+        value = "0.0.0.0/0"
+      }
+    }
+  }
+}
+resource "google_sql_database_instance" "public_ipv6" {
+  settings {
+    ip_configuration {
+      ipv4_enabled = true
+      authorized_networks {
+        name  = "all-ipv6"
+        value = "::/0"
+      }
+    }
+  }
+}
+resource "google_sql_database_instance" "restricted" {
+  settings {
+    ip_configuration {
+      ipv4_enabled = true
+      authorized_networks {
+        name  = "office"
+        value = "192.0.2.0/24"
+      }
+    }
+  }
+}
+''',
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "terraform/gcp-sql-public-network/public_ipv4" in rule_ids
+    assert "terraform/gcp-sql-public-network/public_ipv6" in rule_ids
+    assert "terraform/gcp-sql-public-network/restricted" not in rule_ids
+
+
 def test_terraform_policy_detects_public_gcp_ssh_firewall(tmp_path):
     (tmp_path / "gcp.tf").write_text(
         '''
