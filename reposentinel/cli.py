@@ -6,7 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .sbom import write_sbom\nfrom .scanner import scan
+from .sbom import write_sbom
+from .scanner import scan
 
 
 def _sarif_report(result) -> dict:
