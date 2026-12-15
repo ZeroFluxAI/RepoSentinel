@@ -8,7 +8,7 @@ RepoSentinel is an open-source security gate that combines lightweight Python ch
 
 - **Secrets:** Gitleaks scans the working tree and, when the target is a Git repository, commit history for accidentally committed credentials. Gitleaks JSON is normalized into individual findings with file and line locations. Secret values and matched text are never copied into RepoSentinel findings.
 - **Static analysis:** Semgrep runs configurable community rules against source code and normalizes its JSON findings.
-- **Dependencies:** pip-audit checks Python dependencies from `requirements.txt`; npm audit checks JavaScript dependencies when `package-lock.json` is present. Built-in npm lockfile checks compare direct dependency declarations with `package.json` and flag package tarballs resolved over unencrypted HTTP.
+- **Dependencies:** pip-audit checks Python dependencies from `requirements.txt`; npm audit checks JavaScript dependencies when `package-lock.json` is present; optional OSV-Scanner v2 adds cross-ecosystem vulnerability intelligence from supported manifests and lockfiles. Built-in npm lockfile checks compare direct dependency declarations with `package.json` and flag package tarballs resolved over unencrypted HTTP.
 - **Kubernetes policy:** Built-in checks flag privileged containers, enabled/default privilege escalation, writable root filesystems, host namespaces, hostPath mounts, and containers without an explicit non-root setting.
 - **Terraform policy:** Structural HCL checks flag public S3 ACLs or disabled S3 Block Public Access controls, internet-exposed SSH/RDP or all-protocol security-group ingress, wildcard AWS IAM grants, public RDS instances, unencrypted RDS/EBS storage, and explicitly assigned public EC2 IPs. Initial AWS, Azure, and GCP rules cover public ingress, selected storage/database encryption and access controls, and public instance IPs. This is not full cloud compliance coverage.
 - **Container build policy:** Built-in Dockerfile checks flag explicit root users, unpinned/latest base images, and remote `ADD` instructions.
@@ -22,14 +22,14 @@ RepoSentinel is an open-source security gate that combines lightweight Python ch
 - **Remediation guidance:** Findings include rule-specific defensive fix guidance in text, JSON, and SARIF reports. Guidance is advisory and does not automatically modify repository files.
 - **Finding suppressions:** Exact-fingerprint suppressions require a reason and ISO expiry date. Expired entries never hide findings; stale entries are reported. Suppression state is preserved in JSON and SARIF output.
 - **Static HTML reports:** Generate a self-contained, escaped HTML report with a restrictive Content Security Policy; no external scripts or assets are loaded.
-- **Reports and SBOM:** Findings can be written as JSON or SARIF, with stable SHA-256 fingerprints and duplicate-finding suppression. Generate a CycloneDX 1.5 inventory from Python requirements/PEP 621/Poetry/uv/PDM/Pipfile manifests and npm `package-lock.json` with `--sbom-output`; it is validated against the official CycloneDX 1.5 JSON schema and reflects declared/locked manifests, not installed runtime packages or transitive Python resolution.
+- **Reports and SBOM:** Findings can be written as JSON or SARIF, with stable SHA-256 fingerprints and duplicate-finding suppression. Generate CycloneDX 1.5 and SPDX 2.3 inventories from Python, npm, pnpm, Yarn, Cargo, and Go dependency files with `--sbom-output` / `--spdx-output`; it is validated against the official CycloneDX 1.5 JSON schema and reflects declared/locked manifests, not installed runtime packages or transitive Python resolution.
 
 - **Observed-risk index:** JSON and HTML reports include a deterministic 0–100 heuristic based on unsuppressed finding severities. Critical/high/warning/low findings contribute 40/25/10/3 points, capped at 100; informational and suppressed findings contribute zero. Baseline-matched findings remain included because they still exist. This is a triage aid, not a probability, compliance result, or proof of security.
 
 - **Internal security review:** See [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md) for documented controls and residual risks; it is not an independent audit.
 - **Release readiness:** See [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md) for verified checks and outstanding blockers; the project is not independently release-approved.
 - **Operational runbook:** Review [docs/OPERATIONS.md](docs/OPERATIONS.md) for CI monitoring, failed-scan triage, finding handling, report retention, and release operations.
-- **Release automation:** Version tags trigger a test-and-lint gated build of wheel and source distributions. A separate write-scoped job publishes those verified build artifacts to a GitHub Release; the workflow does not publish to PyPI or claim signed provenance. See [release procedure](docs/RELEASING.md).
+- **Release automation:** Version tags trigger a test-and-lint gated build of wheel and source distributions. The build job generates signed SLSA provenance; a separate write-scoped job verifies the attestations before publishing artifacts to a GitHub Release. The workflow does not publish to PyPI. See [release procedure](docs/RELEASING.md).
 
 - **Security evidence export:** `--evidence-output evidence.json` writes a versioned JSON bundle with scan scope, internal control evidence states, check status, findings, risk summary, explicit limitations, and an SHA-256 integrity digest. It is not signed, does not map controls to a regulatory framework, and is not a compliance certification.
 
@@ -43,7 +43,7 @@ RepoSentinel is an open-source security gate that combines lightweight Python ch
 
 ## Quick start
 
-Requirements: Python 3.10+ and (optionally) the external tools Gitleaks, Semgrep, and pip-audit.
+Requirements: Python 3.10+ and (optionally) Gitleaks, Semgrep, pip-audit, npm, and OSV-Scanner v2.
 
 ```bash
 python -m pip install -e ".[dev]"
@@ -68,7 +68,7 @@ Generate a CycloneDX SBOM alongside a scan:
 reposentinel scan . --sbom-output sbom.cdx.json
 ```
 
-The SBOM includes exact Python versions only when requirements are pinned with `==`, and package versions from npm lockfile entries. Unsupported or invalid requirement lines are skipped; inspect the source manifests when completeness matters.
+The SBOM includes exact Python versions only when requirements are pinned with `==`, and package versions from supported lockfiles. Go `go.sum` entries are module-version inventory, not reachability analysis. Unsupported or invalid entries are not inferred; inspect source manifests when completeness matters.
 
 The command returns exit code 1 when actionable findings are reported, 0 when only informational notes or no findings are reported, and 2 for execution/configuration errors.
 
