@@ -120,7 +120,7 @@ def test_baseline_profile_enables_regression_only_mode(tmp_path, monkeypatch):
     result = _result()
     baseline = tmp_path / "baseline.json"
     write_baseline(result, baseline)
-    monkeypatch.setattr(cli, "scan", lambda target, local_only=False, profile="balanced": _result())
+    monkeypatch.setattr(cli, "scan", lambda target, local_only=False, profile="balanced", images=None: _result())
     monkeypatch.setattr(sys, "argv", [
         "reposentinel", "scan", ".", "--profile", "baseline", "--baseline", str(baseline), "--format", "json"
     ])
