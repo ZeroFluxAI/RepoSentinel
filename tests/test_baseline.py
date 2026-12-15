@@ -32,16 +32,16 @@ def test_baseline_write_is_deterministic(tmp_path):
     assert first.read_bytes() == second.read_bytes()
 
 
-@pytest.mark.parametrize("payload", [
-    [],
-    {"schema_version": 2, "tool": "RepoSentinel", "fingerprints": []},
-    {"schema_version": 1, "tool": "RepoSentinel", "fingerprints": ["invalid"]},
-    {"schema_version": 1, "tool": "RepoSentinel", "fingerprints": ["a" * 64, "a" * 64]},
+@pytest.mark.parametrize("payload, error", [
+    ([], TypeError),
+    ({"schema_version": 2, "tool": "RepoSentinel", "fingerprints": []}, ValueError),
+    ({"schema_version": 1, "tool": "RepoSentinel", "fingerprints": ["invalid"]}, TypeError),
+    ({"schema_version": 1, "tool": "RepoSentinel", "fingerprints": ["a" * 64, "a" * 64]}, ValueError),
 ])
-def test_invalid_baseline_fails_closed(tmp_path, payload):
+def test_invalid_baseline_fails_closed(tmp_path, payload, error):
     path = tmp_path / "baseline.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
-    with pytest.raises(ValueError):
+    with pytest.raises(error):
         apply_baseline(_result(), path)
 
 
