@@ -72,16 +72,43 @@ def generate_fix_previews(root: Path, result: ScanResult) -> list[dict]:
     return previews
 
 
+def _is_existing_preview_artifact(path: Path) -> bool:
+    """Allow replacement only when an existing in-repository file is our artifact."""
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return False
+    return (
+        isinstance(payload, dict)
+        and payload.get("schema_version") == 1
+        and payload.get("tool") == "RepoSentinel"
+        and payload.get("preview_only") is True
+        and isinstance(payload.get("previews"), list)
+        and payload.get("preview_count") == len(payload["previews"])
+    )
+
+
 def write_fix_previews(root: Path, result: ScanResult, output: Path) -> int:
     """Write preview metadata and diffs to a separate artifact file."""
-    previews = generate_fix_previews(root, result)
+    root_path = root.resolve()
+    previews = generate_fix_previews(root_path, result)
     output_path = output.resolve()
     source_paths = {
-        (root.resolve() / item["path"]).resolve()
+        (root_path / item["path"]).resolve()
         for item in previews
     }
-    if output_path in source_paths:
-        raise ValueError("Fix-preview output must not overwrite a repository source file.")
+    try:
+        output_path.relative_to(root_path)
+        output_is_inside_repository = True
+    except ValueError:
+        output_is_inside_repository = False
+
+    if output_path in source_paths or (
+        output_is_inside_repository
+        and output_path.exists()
+        and not _is_existing_preview_artifact(output_path)
+    ):
+        raise ValueError("Fix-preview output must not overwrite a repository source file or unrelated file.")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps({
         "schema_version": 1,
