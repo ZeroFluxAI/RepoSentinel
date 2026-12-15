@@ -48,3 +48,28 @@ def test_sarif_includes_opt_in_ai_explanation_as_property():
     ])
     report = _sarif_report(result)
     assert report["runs"][0]["results"][0]["properties"]["aiExplanation"].startswith("Review and pin")
+
+
+
+def test_sarif_links_candidate_metadata_to_evidence_findings():
+    result = ScanResult(target="repo", findings=[
+        Finding(
+            "terraform-policy", "high", "Public ingress", "Restrict ingress.",
+            "infra/main.tf", 3, "terraform/aws-public-ingress/web/0",
+        ),
+        Finding(
+            "terraform-policy", "high", "Wildcard IAM", "Restrict IAM.",
+            "infra/main.tf", 8, "terraform/aws-iam-wildcard/admin/0",
+        ),
+    ])
+    report = _sarif_report(result)
+    run = report["runs"][0]
+    assert report["version"] == "2.1.0"
+    analysis = run["properties"]["repoSentinelAttackPathAnalysis"]
+    assert analysis["candidateCount"] == 1
+    assert len(analysis["candidates"]) == 1
+    for item in run["results"]:
+        linked = item["properties"]["attackPathCandidates"]
+        assert linked[0]["triageScore"] == 88
+        assert linked[0]["priority"] == "high"
+        assert len(linked[0]["id"]) == 64
