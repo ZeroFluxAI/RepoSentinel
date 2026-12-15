@@ -196,8 +196,84 @@ def _workflow_policy(workflow: Path, content: str, config: dict) -> list[Finding
     return findings
 
 
+def _npm_lockfile_policy(root: Path) -> list[Finding]:
+    """Check npm lockfile consistency and reject insecure HTTP package sources."""
+    package_json = root / "package.json"
+    lockfile = root / "package-lock.json"
+    if not lockfile.is_file():
+        return []
+    try:
+        lock = json.loads(lockfile.read_text(encoding="utf-8"))
+        if not isinstance(lock, dict) or not isinstance(lock.get("packages"), dict):
+            raise ValueError("package-lock.json must contain a packages object (lockfile v2 or v3).")
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        return [Finding(
+            "npm-lockfile", "high", "Invalid npm lockfile",
+            str(exc) if isinstance(exc, ValueError) else
+            "package-lock.json could not be read as valid JSON; dependency integrity cannot be checked.",
+            "package-lock.json", rule_id="npm/lockfile-invalid",
+        )]
+
+    findings: list[Finding] = []
+    root_package = lock["packages"].get("")
+    if not isinstance(root_package, dict):
+        findings.append(Finding(
+            "npm-lockfile", "warning", "Missing npm lockfile root metadata",
+            "The lockfile has no packages[''] root entry; manifest-to-lockfile consistency cannot be verified.",
+            "package-lock.json", rule_id="npm/lockfile-root-missing",
+        ))
+    elif package_json.is_file():
+        try:
+            manifest = json.loads(package_json.read_text(encoding="utf-8"))
+            if not isinstance(manifest, dict):
+                raise ValueError("package.json must contain a JSON object.")
+        except (OSError, UnicodeError, json.JSONDecodeError, ValueError):
+            findings.append(Finding(
+                "npm-lockfile", "warning", "Invalid npm package manifest",
+                "package.json could not be read as a JSON object; lockfile consistency cannot be verified.",
+                "package.json", rule_id="npm/manifest-invalid",
+            ))
+        else:
+            for section in ("dependencies", "devDependencies", "optionalDependencies"):
+                declared = manifest.get(section, {}) or {}
+                locked = root_package.get(section, {}) or {}
+                if not isinstance(declared, dict) or not isinstance(locked, dict):
+                    findings.append(Finding(
+                        "npm-lockfile", "warning", f"Invalid {section} metadata",
+                        f"The {section} section must be an object in both package.json and the lockfile root entry.",
+                        "package-lock.json", rule_id=f"npm/lockfile-section-invalid/{section}",
+                    ))
+                    continue
+                for name, version_range in declared.items():
+                    if locked.get(name) != version_range:
+                        findings.append(Finding(
+                            "npm-lockfile", "warning", f"npm lockfile out of sync: {name}",
+                            f"The {section} declaration for {name} differs between package.json and package-lock.json.",
+                            "package-lock.json", rule_id=f"npm/lockfile-out-of-sync/{section}/{name}",
+                        ))
+
+    for package_path, package in lock["packages"].items():
+        if not isinstance(package, dict):
+            continue
+        resolved = package.get("resolved")
+        if not isinstance(resolved, str):
+            continue
+        from urllib.parse import urlsplit
+
+        parsed = urlsplit(resolved)
+        if parsed.scheme.lower() == "http":
+            findings.append(Finding(
+                "npm-lockfile", "high", "Insecure HTTP package source",
+                "A dependency is resolved over unencrypted HTTP. Use an HTTPS registry or a trusted local source.",
+                str(package_path) or "package-lock.json",
+                rule_id=f"npm/insecure-resolved-url/{hashlib.sha256(resolved.encode()).hexdigest()[:16]}",
+            ))
+    return findings
+
+
 def _local_policy(root: Path, config: dict) -> list[Finding]:
     findings: list[Finding] = []
+    findings.extend(_npm_lockfile_policy(root))
     workflows = root / WORKFLOW_DIR
     if not workflows.is_dir():
         findings.append(Finding("local-policy", "info", "No GitHub Actions workflows",
