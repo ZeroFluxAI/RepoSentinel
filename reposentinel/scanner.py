@@ -8,6 +8,7 @@ from pathlib import Path
 
 import yaml
 import hcl2
+from hcl2 import SerializationOptions
 
 from .config import load_config
 from .models import Finding, ScanResult
@@ -501,7 +502,14 @@ def _terraform_policy(root: Path) -> list[Finding]:
     findings = []
     for manifest in sorted(candidates):
         try:
-            document = hcl2.loads(manifest.read_text(encoding="utf-8"))
+            document = hcl2.loads(
+                manifest.read_text(encoding="utf-8"),
+                serialization_options=SerializationOptions(
+                    explicit_blocks=False,
+                    with_comments=False,
+                    strip_string_quotes=True,
+                ),
+            )
         except (OSError, UnicodeError):
             findings.append(Finding(
                 "terraform-policy", "warning", "Terraform file unreadable",
