@@ -77,10 +77,12 @@ def github_annotations(result: ScanResult, attack_paths: dict | None = None) -> 
         if file_path is None:
             continue
         properties.append(f'file="{_escape_property(file_path)}"')
-        line = next(
-            (item["line"] for item in new_evidence if item["line"] and item["line"] > 0),
-            None,
-        )
+        evidence_lines = [
+            item["line"]
+            for item in new_evidence
+            if isinstance(item["line"], int) and item["line"] > 0
+        ]
+        line = min(evidence_lines) if evidence_lines else None
         if line is not None:
             properties.append(f"line={line}")
         title = (
