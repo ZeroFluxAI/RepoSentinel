@@ -12,7 +12,7 @@ def generate_evidence(result) -> dict:
     """Build a portable evidence bundle; it does not assert regulatory compliance."""
     report = result.to_dict()
     payload = {
-        "schema": "https://reposentinel.dev/schemas/evidence/v1",
+        "schema": "urn:reposentinel:evidence:v1",
         "schema_version": 1,
         "tool": {"name": "RepoSentinel", "version": __version__},
         "generated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
