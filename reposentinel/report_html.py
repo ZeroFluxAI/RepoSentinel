@@ -35,12 +35,12 @@ def render_html(result) -> str:
         ("Baseline matches", summary["baselined_count"]),
     ]
     metrics = "".join(
-        f'<div class="metric"><strong>{value}</strong>{html.escape(label)}</div>'
+        f'<div class="metric"><strong>{value}</strong>{html.html.escape(label)}</div>'
         for label, value in metric_cards
     )
 
     checks = "".join(
-        f"<li><code>{escape(str(name))}</code>: {escape(str(status))}</li>"
+        f"<li><code>{html.escape(str(name))}</code>: {html.escape(str(status))}</li>"
         for name, status in sorted(result.checks.items())
     )
     finding_cards = []
@@ -56,17 +56,17 @@ def render_html(result) -> str:
         if finding.line:
             location += f":{finding.line}"
         remediation = (
-            f"<p><strong>Remediation guidance</strong><br>{escape(finding.remediation)}</p>"
+            f"<p><strong>Remediation guidance</strong><br>{html.escape(finding.remediation)}</p>"
             if finding.remediation else ""
         )
         finding_cards.append(
             '<article class="finding">'
-            f'<div class="severity {severity_class}">{escape(severity)} · {escape(state)}</div>'
-            f"<h3>{escape(finding.title)}</h3>"
-            f'<p class="muted">{escape(location)} · {escape(finding.check)}</p>'
-            f"<p>{escape(finding.message)}</p>"
+            f'<div class="severity {severity_class}">{html.escape(severity)} · {html.escape(state)}</div>'
+            f"<h3>{html.escape(finding.title)}</h3>"
+            f'<p class="muted">{html.escape(location)} · {html.escape(finding.check)}</p>'
+            f"<p>{html.escape(finding.message)}</p>"
             f"{remediation}"
-            f'<p class="muted"><code>{escape(finding.rule_id or "no-rule-id")}</code></p>'
+            f'<p class="muted"><code>{html.escape(finding.rule_id or "no-rule-id")}</code></p>'
             "</article>"
         )
     if not finding_cards:
@@ -85,7 +85,7 @@ def render_html(result) -> str:
 <main>
 <header>
 <h1>RepoSentinel security report</h1>
-<p class="muted">Target: {escape(result.target)}</p>
+<p class="muted">Target: {html.escape(result.target)}</p>
 </header>
 <section class="summary" aria-label="Scan summary">{metrics}</section>
 <section class="checks">
