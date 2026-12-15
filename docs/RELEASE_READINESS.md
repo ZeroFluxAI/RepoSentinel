@@ -9,9 +9,9 @@ This checklist records engineering evidence and release blockers. It is not an i
 - [x] RepoSentinel Security Gate passed on revision `d2fe100ff0bb00b65b3973d633985cdb7e334f6b` (repository analysis, Git-history secret scan, and isolated SARIF upload succeeded).
 - [x] Workflow actions are pinned to full commit SHAs, use Node 24-compatible releases, and write permissions are isolated by job.
 - [x] Evidence, AI explanation, trend analytics, Slack notifications, and observed-risk features disclose their scope and limitations.
-- [ ] Exercise the tag-triggered release workflow with a disposable prerelease tag and inspect the produced wheel/source archives.
+- [ ] Exercise the tag-triggered release workflow with a disposable prerelease tag and inspect the produced wheel/source archives. No tag has been created; the release workflow only accepts stable `vMAJOR.MINOR.PATCH` tags and would publish a public release.
 - [x] Test installation and CLI operation from the built wheel in the read-only CI build job; wheel and source archive checks passed on revision `d2fe100ff0bb00b65b3973d633985cdb7e334f6b`.
-- [ ] Add signed build provenance and artifact verification.
+- [x] Add signed SLSA build provenance generation and verify wheel/source attestations before release publication. End-to-end tag-triggered verification remains pending.
 
 ## Security and governance
 
@@ -19,17 +19,20 @@ This checklist records engineering evidence and release blockers. It is not an i
 - [ ] Obtain an independent review by a qualified reviewer who did not implement these changes.
 - [ ] Enable repository rules requiring the Python CI and security gate checks before merging to the default branch. The GitHub integration could not read the branch-protection API, so this setting remains unverified.
 - [ ] Confirm tag protection/release permissions restrict who can create version tags.
-- [ ] Define a documented vulnerability disclosure and response owner/process for an actual public release.
-- [ ] Review third-party scanner versions, update cadence, and false-positive handling before each release.
+- [x] Document a vulnerability disclosure process and response targets in `SECURITY.md`.
+- [ ] Confirm GitHub private vulnerability reporting is enabled and designate an active response owner.
+- [x] Pin CI Python scanner versions in `requirements-security.txt`; weekly Dependabot updates and a scanner-version review procedure are documented.
+- [ ] Confirm the next scheduled Dependabot cycle and review scanner updates before each release.
 
 ## Deferred product boundaries
 
-- [ ] Framework-specific compliance exports require validated mappings to authoritative control requirements; the current evidence bundle is not a compliance report.
-- [ ] Additional safe remediation previews require rule-by-rule proof that a patch does not guess application-specific values.
-- [ ] Automated failure notifications/monitoring integrations are not implemented.
+- [ ] Framework-specific compliance exports require independent validation of mappings to authoritative control requirements; the current evidence bundle is not a compliance report.
+- [ ] Additional safe remediation previews require rule-by-rule proof that a patch does not guess application-specific values; current preview remains limited to workflow permission defaults.
+- [x] Optional main-branch Slack failure alerts are implemented for Python CI and the security gate; no secret is exposed to pull-request jobs.
+- [ ] Configure and test the optional Slack webhook secret if operational alerts are required.
 - [ ] Production API deployment is blocked until authentication, repository authorization, isolated workers, storage protection, retention, quotas, and tenant isolation are implemented and reviewed.
 - [ ] Multi-tenant RBAC, authenticated dashboard, and persistent scan history remain future work.
 
 ## Release decision
 
-**Current status: not independently release-approved.** Automated checks provide useful evidence but do not replace independent review, repository protection configuration, real release-workflow validation, or production security controls. Do not describe RepoSentinel as a certified compliance product or expose the service foundation as a production API.
+**Current status: engineering hardening implemented; release approval still pending.** Automated checks and workflow definitions provide evidence but do not replace independent review, repository protection configuration, an end-to-end tag-triggered release, confirmation of the vulnerability response owner, or production security controls. Do not describe RepoSentinel as a certified compliance product or expose the service foundation as a production API.
