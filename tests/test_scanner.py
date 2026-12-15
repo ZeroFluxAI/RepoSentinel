@@ -334,3 +334,31 @@ def test_terraform_policy_reports_invalid_hcl(tmp_path):
     (tmp_path / "broken.tf").write_text('resource "aws_s3_bucket" {', encoding="utf-8")
     result = scan(tmp_path, local_only=True)
     assert any(item.rule_id == "terraform/invalid-hcl" for item in result.findings)
+
+
+def test_terraform_policy_detects_public_database_and_unencrypted_storage(tmp_path):
+    (tmp_path / "storage.tf").write_text(
+        '''
+resource "aws_s3_bucket_public_access_block" "weak" {
+  bucket                  = "example"
+  block_public_acls       = false
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = false
+}
+resource "aws_db_instance" "public_db" {
+  publicly_accessible = true
+  storage_encrypted   = false
+}
+resource "aws_ebs_volume" "plain" {
+  encrypted = false
+}
+''',
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "terraform/aws-s3-public-access-block/weak" in rule_ids
+    assert "terraform/aws-rds-public/public_db" in rule_ids
+    assert "terraform/aws-rds-unencrypted/public_db" in rule_ids
+    assert "terraform/aws-ebs-unencrypted/plain" in rule_ids
