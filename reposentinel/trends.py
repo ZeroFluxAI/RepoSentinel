@@ -1,13 +1,13 @@
 """Build trend summaries from previously exported RepoSentinel JSON reports."""
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .models import _RISK_WEIGHTS
 
 
-def _validated_snapshot(report: dict, source: str) -> dict:
+def snapshot_from_report(report: dict, source: str = "current") -> dict:
     if not isinstance(report, dict):
         raise ValueError(f"Trend input {source} must contain a JSON object.")
     scanned_at = report.get("scanned_at")
@@ -43,7 +43,7 @@ def _validated_snapshot(report: dict, source: str) -> dict:
         )
 
     return {
-        "scanned_at": timestamp.astimezone().isoformat(),
+        "scanned_at": timestamp.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
         "source": source,
         "finding_count": len(findings),
         "actionable_count": len(active),
@@ -63,7 +63,7 @@ def load_trend_input(path: Path) -> dict:
         report = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError(f"Could not read trend input {path} as valid UTF-8 JSON.") from exc
-    return _validated_snapshot(report, path.name)
+    return snapshot_from_report(report, path.name)
 
 
 def generate_trends(reports: list[dict]) -> dict:
