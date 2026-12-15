@@ -53,7 +53,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 ## Phase 4 — Platform architecture
 
 - [x] Define a versioned OpenAPI 3.1 API contract and document the control-plane/worker boundary and security invariants.
-- [ ] Add repository registration and scan-job lifecycle.
+- [x] Add tenant-scoped repository registration metadata and a transactional SQLite scan-job lifecycle with idempotency and worker claims.\n- [ ] Add authenticated API integration, persistent audit events, and production storage controls.
 - [ ] Add authenticated dashboard and scan history.
 - [ ] Add role-based authorization and audit logs.
 - [ ] Add multi-repository scheduling and notification integrations.
