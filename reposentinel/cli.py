@@ -215,7 +215,7 @@ def main() -> int:
         print(rendered)
 
     if args.github_annotations:
-        for annotation in github_annotations(result):
+        for annotation in github_annotations(result, attack_paths):
             print(annotation)
 
     if args.notify_slack:
