@@ -14,6 +14,30 @@ from .models import Finding, ScanResult
 WORKFLOW_DIR = Path(".github/workflows")
 
 
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """Safe YAML loader that rejects duplicate mapping keys."""
+
+    def construct_mapping(self, node, deep=False):
+        mapping = {}
+        for key_node, value_node in node.value:
+            key = self.construct_object(key_node, deep=deep)
+            if key in mapping:
+                raise yaml.constructor.ConstructorError(
+                    "while constructing a mapping",
+                    node.start_mark,
+                    f"duplicate key {key!r}",
+                    key_node.start_mark,
+                )
+            mapping[key] = self.construct_object(value_node, deep=deep)
+        return mapping
+
+
+_UniqueKeyLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG,
+    _UniqueKeyLoader.construct_mapping,
+)
+
+
 def _run(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     # Commands are fixed by RepoSentinel; repository content is never interpolated into argv.
     return subprocess.run(command, cwd=cwd, text=True, capture_output=True, check=False, timeout=180)
@@ -22,7 +46,7 @@ def _run(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
 def _workflow_policy(workflow: Path, content: str, config: dict) -> list[Finding]:
     """Evaluate workflow permissions from parsed YAML, never from text-pattern matches."""
     try:
-        document = yaml.safe_load(content)
+        document = yaml.load(content, Loader=_UniqueKeyLoader)
     except yaml.YAMLError as exc:
         mark = getattr(exc, "problem_mark", None)
         line = mark.line + 1 if mark is not None else None
