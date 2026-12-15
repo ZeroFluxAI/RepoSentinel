@@ -40,6 +40,12 @@ _INTERNAL_CONTROLS = [
         "finding_checks": ["npm-audit", "npm-lockfile"],
     },
     {
+        "id": "RS-DEPENDENCY-OSV-001",
+        "name": "Cross-ecosystem dependency vulnerability intelligence",
+        "checks": ["osv-scanner"],
+        "finding_checks": ["osv-scanner"],
+    },
+    {
         "id": "RS-WORKFLOW-POLICY-001",
         "name": "GitHub Actions workflow policy",
         "checks": ["local-policy"],
