@@ -116,7 +116,7 @@ Generate a scoped JSON security evidence bundle:
 reposentinel scan . --evidence-output evidence.json
 ```
 
-The bundle contains the selected check statuses, normalized findings, risk summary, scope limitations, and a SHA-256 digest. The digest is not a signature. No regulatory framework mapping is claimed; framework-specific evidence requires separately validated control mappings.
+The bundle contains the selected check statuses, internal RepoSentinel control evidence (assessed, findings detected, not assessed, or not applicable), normalized findings, risk summary, scope limitations, and a SHA-256 digest. These internal IDs are not mappings to CIS, NIST, ISO, or another external framework. The digest is not a signature. No regulatory framework mapping is claimed; framework-specific evidence requires separately validated control mappings.
 
 Opt in to local AI explanations with Ollama:
 
