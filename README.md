@@ -10,7 +10,7 @@ RepoSentinel is an open-source security gate that combines lightweight Python ch
 - **Static analysis:** Semgrep runs configurable community rules against source code and normalizes its JSON findings.
 - **Dependencies:** pip-audit checks Python dependencies from `requirements.txt`; npm audit checks JavaScript dependencies when `package-lock.json` is present.
 - **Kubernetes policy:** Built-in checks flag privileged containers, enabled/default privilege escalation, writable root filesystems, host namespaces, hostPath mounts, and containers without an explicit non-root setting.
-- **Container build policy:** Built-in Dockerfile checks flag explicit root users, unpinned/latest base images, and remote `ADD` instructions.
+- **Terraform policy:** Structural HCL checks flag public S3 ACLs, internet-exposed SSH/RDP or all-protocol security-group ingress, wildcard AWS IAM grants, and explicitly assigned public EC2 IPs. This is an initial AWS-focused ruleset, not full cloud compliance coverage.\n- **Container build policy:** Built-in Dockerfile checks flag explicit root users, unpinned/latest base images, and remote `ADD` instructions.
 - **Workflow policy:** RepoSentinel safely parses GitHub Actions workflow YAML, rejects duplicate mapping keys, and checks explicit top-level permissions, invalid permission levels, workflow- and job-level write-all permissions, duplicate YAML keys, and malformed workflow YAML.
 - **Reports and SBOM:** Findings can be written as JSON or SARIF, with stable SHA-256 fingerprints and duplicate-finding suppression. Generate a CycloneDX 1.5 inventory from `requirements.txt` and npm `package-lock.json` with `--sbom-output`; it reflects declared/locked manifests, not installed runtime packages or transitive Python resolution.
 
