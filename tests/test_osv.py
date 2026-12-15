@@ -1,4 +1,5 @@
 import json
+
 import pytest
 
 from reposentinel.osv import parse_osv_report
