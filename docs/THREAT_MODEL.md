@@ -42,7 +42,7 @@ The initial release does not perform dynamic application testing, exploit valida
 | Suppression abuse | Suppressions match exact fingerprints, require reasons and expiry, and expired/stale entries remain visible | A reviewed repository change can still add an inappropriate suppression; require code-owner/security review |
 | Baseline poisoning | Versioned schema, exact SHA-256 fingerprints, malformed-file rejection, and stale-entry reporting | Baselines are not signed; review baseline changes and protect the file with repository rules |
 | Unsafe automatic remediation | Fix previews are separate artifacts, currently limited to adding a deny-by-default workflow permissions mapping; source files are never modified | Maintainers must review workflow behavior and add the minimal required permissions |
-| Cross-tenant scan metadata access | SQLite job store queries are tenant-scoped and scan claims are transactional | The store is a local foundation only; API authentication, authorization middleware, production isolation, and audit logging are not implemented |
+| Cross-tenant scan metadata access | SQLite job store queries are tenant-scoped, audit events are append-only, and scan claims/transitions are transactional | The store is a local foundation only; API authentication, authorization middleware, production isolation, and audit logging are not implemented |
 | Unsafe repository checkout or code execution in a future service | Architecture contract prohibits arbitrary paths/URLs and execution of repository build scripts | HTTP service and isolated worker controls are not deployed; do not expose the API publicly |
 
 ## Container image scanning boundary
