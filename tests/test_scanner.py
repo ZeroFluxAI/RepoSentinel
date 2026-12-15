@@ -310,7 +310,8 @@ spec:
     rule_ids = {item.rule_id for item in result.findings}
     assert "kubernetes/windows-host-process/windows-host-process/agent" in rule_ids
     assert not any(
-        rule_id.startswith("kubernetes/windows-host-process/regular-windows-pod/")
+        rule_id is not None
+        and rule_id.startswith("kubernetes/windows-host-process/regular-windows-pod/")
         for rule_id in rule_ids
     )
 
