@@ -31,8 +31,10 @@ _GUIDANCE = {
 
 def remediation_for(finding: Finding) -> str | None:
     """Return authored guidance for a finding rule, without generating code changes."""
-    if finding.rule_id in _GUIDANCE:
-        return _GUIDANCE[finding.rule_id]
+    rule_id = finding.rule_id or ""
+    for prefix in sorted(_GUIDANCE, key=len, reverse=True):
+        if rule_id == prefix or rule_id.startswith(prefix + "/"):
+            return _GUIDANCE[prefix]
     if finding.check in {"gitleaks", "gitleaks-history"}:
         return "Revoke or rotate the exposed credential, remove it from the working tree, and follow your incident process for removing it from repository history. Do not paste secret values into tickets or logs."
     if finding.check == "pip-audit":
