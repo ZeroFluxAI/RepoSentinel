@@ -37,6 +37,8 @@ def _sarif_report(result) -> dict:
             if finding.line:
                 location["physicalLocation"]["region"] = {"startLine": finding.line}
             item["locations"] = [location]
+        if finding.baseline_checked and not finding.suppressed:
+            item["baselineState"] = "unchanged" if finding.baselined else "new"
         if finding.suppressed:
             item["suppressions"] = [{
                 "kind": "external",
@@ -95,7 +97,12 @@ def main() -> int:
     else:
         lines = [f"RepoSentinel scan: {result.target}", "", "Checks:"]
         lines.extend(f"  - {name}: {status}" for name, status in result.checks.items())
-        lines.extend(["", f"Findings: {len(result.findings)}"])
+        summary = result.to_dict()
+        lines.extend([
+            "",
+            f"Findings: {len(result.findings)}",
+            f"Actionable: {summary['actionable_count']}; suppressed: {summary['suppressed_count']}; baseline matches: {summary['baselined_count']}",
+        ])
         for item in result.findings:
             location = f" ({item.path}:{item.line})" if item.path and item.line else (f" ({item.path})" if item.path else "")
             state = "SUPPRESSED" if item.suppressed else item.severity.upper()
