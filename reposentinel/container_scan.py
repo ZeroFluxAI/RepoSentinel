@@ -35,6 +35,8 @@ def parse_trivy_report(output: str, image: str) -> list[Finding]:
             "Trivy returned invalid JSON; image vulnerability details are unavailable.",
         )]
     results = data.get("Results") if isinstance(data, dict) else None
+    if results is None and isinstance(data, dict):
+        return []
     if not isinstance(results, list):
         return [Finding(
             "trivy-image", "warning", "Invalid Trivy report",
