@@ -379,6 +379,96 @@ def _dockerfile_policy(root: Path) -> list[Finding]:
     return findings
 
 
+
+def _kubernetes_policy(root: Path) -> list[Finding]:
+    """Inspect common Kubernetes workload manifests for high-signal pod risks."""
+    candidates = set(root.glob("*.yaml")) | set(root.glob("*.yml"))
+    for directory in ("k8s", "kubernetes", "deploy"):
+        for pattern in ("*.yaml", "*.yml"):
+            candidates.update(root.glob(f"{directory}/**/{pattern}"))
+    findings = []
+    workload_kinds = {"Pod", "Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob"}
+    for manifest in sorted(candidates):
+        try:
+            documents = yaml.load_all(
+                manifest.read_text(encoding="utf-8"), Loader=_UniqueKeyLoader
+            )
+            for document in documents:
+                if not isinstance(document, dict) or document.get("kind") not in workload_kinds:
+                    continue
+                kind = document["kind"]
+                metadata = document.get("metadata", {})
+                resource_name = str(metadata.get("name") or kind) if isinstance(metadata, dict) else kind
+                spec = document.get("spec", {})
+                if not isinstance(spec, dict):
+                    continue
+                if kind == "Pod":
+                    pod_spec = spec
+                elif kind == "CronJob":
+                    pod_spec = spec.get("jobTemplate", {}).get("spec", {}).get("template", {}).get("spec", {})
+                else:
+                    pod_spec = spec.get("template", {}).get("spec", {})
+                if not isinstance(pod_spec, dict):
+                    continue
+                if pod_spec.get("hostNetwork") is True:
+                    findings.append(Finding(
+                        "kubernetes-policy", "high", f"{resource_name} uses host networking",
+                        "Review whether hostNetwork is required; it reduces network isolation.",
+                        str(manifest), rule_id=f"kubernetes/host-network/{resource_name}",
+                    ))
+                if pod_spec.get("hostPID") is True or pod_spec.get("hostIPC") is True:
+                    findings.append(Finding(
+                        "kubernetes-policy", "high", f"{resource_name} shares host namespaces",
+                        "Avoid hostPID/hostIPC unless explicitly required and risk-reviewed.",
+                        str(manifest), rule_id=f"kubernetes/host-namespace/{resource_name}",
+                    ))
+                for volume in pod_spec.get("volumes", []) or []:
+                    if isinstance(volume, dict) and isinstance(volume.get("hostPath"), dict):
+                        volume_name = str(volume.get("name") or "unnamed")
+                        findings.append(Finding(
+                            "kubernetes-policy", "high", f"{resource_name} mounts a hostPath volume",
+                            "HostPath exposes node filesystem paths to the workload; use a safer volume type where possible.",
+                            str(manifest), rule_id=f"kubernetes/host-path/{resource_name}/{volume_name}",
+                        ))
+                pod_security = pod_spec.get("securityContext", {})
+                if not isinstance(pod_security, dict):
+                    pod_security = {}
+                for field_name in ("containers", "initContainers", "ephemeralContainers"):
+                    for container in pod_spec.get(field_name, []) or []:
+                        if not isinstance(container, dict):
+                            continue
+                        container_name = str(container.get("name") or field_name)
+                        security = container.get("securityContext", {})
+                        if not isinstance(security, dict):
+                            security = {}
+                        prefix = f"{resource_name}/{container_name}"
+                        if security.get("privileged") is True:
+                            findings.append(Finding(
+                                "kubernetes-policy", "high", f"{prefix} runs privileged",
+                                "Remove privileged mode unless it is essential and explicitly approved.",
+                                str(manifest), rule_id=f"kubernetes/privileged/{prefix}",
+                            ))
+                        if security.get("allowPrivilegeEscalation") is True:
+                            findings.append(Finding(
+                                "kubernetes-policy", "high", f"{prefix} allows privilege escalation",
+                                "Set allowPrivilegeEscalation to false unless a documented exception is required.",
+                                str(manifest), rule_id=f"kubernetes/privilege-escalation/{prefix}",
+                            ))
+                        if security.get("runAsNonRoot", pod_security.get("runAsNonRoot")) is not True:
+                            findings.append(Finding(
+                                "kubernetes-policy", "warning", f"{prefix} does not enforce non-root execution",
+                                "Set runAsNonRoot: true at pod or container level where compatible.",
+                                str(manifest), rule_id=f"kubernetes/run-as-non-root/{prefix}",
+                            ))
+        except (OSError, UnicodeError, yaml.YAMLError):
+            findings.append(Finding(
+                "kubernetes-policy", "warning", "Kubernetes manifest could not be parsed",
+                "Review the YAML syntax and encoding before relying on manifest policy checks.",
+                str(manifest), rule_id="kubernetes/invalid-yaml",
+            ))
+    return findings
+
+
 def scan(root: Path, local_only: bool = False) -> ScanResult:
     root = root.resolve()
     if not root.is_dir():
@@ -394,6 +484,10 @@ def scan(root: Path, local_only: bool = False) -> ScanResult:
     if checks.get("dockerfile_policy", True):
         result.findings.extend(_dockerfile_policy(root))
         result.checks["dockerfile-policy"] = "completed"
+
+    if checks.get("kubernetes_policy", True):
+        result.findings.extend(_kubernetes_policy(root))
+        result.checks["kubernetes-policy"] = "completed"
 
     if local_only:
         result.deduplicate_findings()
