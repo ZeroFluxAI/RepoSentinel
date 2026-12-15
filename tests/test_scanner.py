@@ -242,3 +242,4 @@ def test_kubernetes_policy_reports_host_and_privileged_container_risks(tmp_path:
     assert "kubernetes/host-path/risky-pod/host" in rule_ids
     assert "kubernetes/privileged/risky-pod/app" in rule_ids
     assert "kubernetes/privilege-escalation/risky-pod/app" in rule_ids
+    assert "kubernetes/read-only-root-filesystem/risky-pod/app" in rule_ids
