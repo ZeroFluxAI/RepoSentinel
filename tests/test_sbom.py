@@ -60,7 +60,7 @@ def test_cli_sbom_option_writes_file_without_external_scanners(tmp_path, monkeyp
 
     from reposentinel import cli
 
-    (tmp_path / "requirements.txt").write_text("urllib3==2.2.3\\n", encoding="utf-8")
+    (tmp_path / "requirements.txt").write_text("urllib3==2.2.3\n", encoding="utf-8")
     output = tmp_path / "sbom.json"
     monkeypatch.setattr(sys, "argv", [
         "reposentinel", "scan", str(tmp_path), "--local-only", "--sbom-output", str(output)
