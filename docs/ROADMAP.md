@@ -82,6 +82,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Add tag-triggered GitHub release automation with isolated build/release permissions, test/lint gates, and wheel/source archive verification.
 - [x] Refresh the threat model for image scanning, supply-chain pinning, suppressions, baselines, fix previews, and service foundations.
 - [x] Create a release readiness checklist with explicit blockers and verification evidence.
+- [x] Document an internal security self-assessment with residual risks and explicit production-release blockers.
 - [ ] Complete an independent security review and clear all release-readiness blockers.
 
 ## SBOM scope
