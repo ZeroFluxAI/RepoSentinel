@@ -30,9 +30,52 @@ jobs:
       - name: Check formatting and lint
         run: ruff check .
 
+  build:
+    name: Build and smoke-test distributions
+    needs: [test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install runtime, test, and build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[dev]" build
+      - name: Build wheel and source distribution
+        run: python -m build
+      - name: Install built wheel and smoke-test CLI
+        run: |
+          python -m pip install --force-reinstall --no-deps dist/*.whl
+          python -m pip check
+          reposentinel --help
+      - name: Verify distribution archives
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from tarfile import open as tar_open
+          from zipfile import ZipFile
+
+          wheels = list(Path("dist").glob("*.whl"))
+          sdists = list(Path("dist").glob("*.tar.gz"))
+          assert len(wheels) == 1, f"Expected one wheel, found {len(wheels)}"
+          assert len(sdists) == 1, f"Expected one source distribution, found {len(sdists)}"
+          with ZipFile(wheels[0]) as archive:
+              assert any(name.endswith(".dist-info/METADATA") for name in archive.namelist())
+          with tar_open(sdists[0], "r:gz") as archive:
+              assert any(name.endswith("/pyproject.toml") for name in archive.getnames())
+          print("Built wheel and source distribution verified.")
+          PY
+
   notify-failure:
     name: Notify Slack on main-branch CI failure
-    needs: [test]
+    needs: [test, build]
     if: failure() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
