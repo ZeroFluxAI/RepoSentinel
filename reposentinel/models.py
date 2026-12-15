@@ -6,6 +6,9 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 
+_RISK_WEIGHTS = {"critical": 40, "high": 25, "warning": 10, "low": 3}
+
+
 @dataclass
 class Finding:
     check: str
@@ -55,6 +58,30 @@ class ScanResult:
     def has_findings(self) -> bool:
         return any(item.severity.lower() != "info" and not item.suppressed for item in self.findings)
 
+    @property
+    def observed_risk_index(self) -> int:
+        """Bounded, deterministic index of unsuppressed findings; not a security certification."""
+        return min(
+            100,
+            sum(
+                _RISK_WEIGHTS.get(item.severity.lower(), 0)
+                for item in self.findings
+                if not item.suppressed
+            ),
+        )
+
+    @property
+    def observed_risk_rating(self) -> str:
+        """Describe the observed-risk index without implying that a low score is proof of safety."""
+        score = self.observed_risk_index
+        if score >= 75:
+            return "critical"
+        if score >= 40:
+            return "high"
+        if score >= 15:
+            return "moderate"
+        return "low"
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "target": self.target,
@@ -66,5 +93,15 @@ class ScanResult:
             ),
             "suppressed_count": sum(item.suppressed for item in self.findings),
             "baselined_count": sum(item.baselined for item in self.findings),
+            "observed_risk_index": self.observed_risk_index,
+            "observed_risk_rating": self.observed_risk_rating,
+            "risk_index_method": {
+                "version": 1,
+                "weights": dict(_RISK_WEIGHTS),
+                "cap": 100,
+                "suppressed_findings_excluded": True,
+                "baseline_findings_included": True,
+                "note": "Heuristic triage aid based only on detected findings; not a probability, audit result, or proof of security.",
+            },
             "findings": [item.to_dict() for item in self.findings],
         }
