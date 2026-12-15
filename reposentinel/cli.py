@@ -25,6 +25,7 @@ def _sarif_report(result) -> dict:
             "id": rule_id,
             "shortDescription": {"text": finding.title},
             "defaultConfiguration": {"level": level},
+            **({"help": {"text": finding.remediation}} if finding.remediation else {}),
         })
         item = {
             "ruleId": rule_id,
@@ -113,6 +114,8 @@ def main() -> int:
             state = "SUPPRESSED" if item.suppressed else item.severity.upper()
             lines.append(f"  [{state}] {item.title}{location}")
             lines.append(f"    {item.message}")
+            if item.remediation:
+                lines.append(f"    Fix guidance: {item.remediation}")
             if item.suppressed:
                 lines.append(f"    Reason: {item.suppression_reason} (expires {item.suppression_expires})")
         rendered = "\n".join(lines)
