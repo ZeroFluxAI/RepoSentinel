@@ -40,7 +40,15 @@ reposentinel scan . --format json --output reposentinel-report.json
 Generate a CycloneDX SBOM alongside a scan:\n\n```bash\nreposentinel scan . --sbom-output sbom.cdx.json
 ```
 
-The SBOM includes exact Python versions only when requirements are pinned with `==`, and package versions from npm lockfile entries. Unsupported or invalid requirement lines are skipped; inspect the source manifests when completeness matters.\n\nThe command returns exit code 1 when actionable findings are reported, 0 when only informational notes or no findings are reported, and 2 for execution/configuration errors.
+The SBOM includes exact Python versions only when requirements are pinned with `==`, and package versions from npm lockfile entries. Unsupported or invalid requirement lines are skipped; inspect the source manifests when completeness matters.\n\nGenerate a CycloneDX SBOM alongside a scan:
+
+```bash
+reposentinel scan . --sbom-output sbom.cdx.json
+```
+
+The inventory uses exact Python versions only for `==` pins and npm versions from lockfile entries. It is manifest-derived, not an installed-environment inventory; unsupported requirement lines are skipped.
+
+The command returns exit code 1 when actionable findings are reported, 0 when only informational notes or no findings are reported, and 2 for execution/configuration errors.
 
 ## GitHub Actions
 
