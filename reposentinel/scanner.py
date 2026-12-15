@@ -452,11 +452,17 @@ def _kubernetes_policy(root: Path) -> list[Finding]:
                                 "Remove privileged mode unless it is essential and explicitly approved.",
                                 str(manifest), rule_id=f"kubernetes/privileged/{prefix}",
                             ))
-                        if security.get("allowPrivilegeEscalation") is True:
+                        if security.get("allowPrivilegeEscalation") is not False:
                             findings.append(Finding(
-                                "kubernetes-policy", "high", f"{prefix} allows privilege escalation",
+                                "kubernetes-policy", "warning", f"{prefix} does not disable privilege escalation",
                                 "Set allowPrivilegeEscalation to false unless a documented exception is required.",
                                 str(manifest), rule_id=f"kubernetes/privilege-escalation/{prefix}",
+                            ))
+                        if security.get("readOnlyRootFilesystem") is not True:
+                            findings.append(Finding(
+                                "kubernetes-policy", "warning", f"{prefix} does not use a read-only root filesystem",
+                                "Set readOnlyRootFilesystem to true where the workload supports it.",
+                                str(manifest), rule_id=f"kubernetes/read-only-root-filesystem/{prefix}",
                             ))
                         if security.get("runAsNonRoot", pod_security.get("runAsNonRoot")) is not True:
                             findings.append(Finding(
