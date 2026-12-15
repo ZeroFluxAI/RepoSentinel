@@ -117,3 +117,12 @@ def test_semgrep_parser_rejects_unexpected_json_shape():
     findings = _parse_semgrep(subprocess.CompletedProcess([], 0, "[]", ""))
     assert len(findings) == 1
     assert findings[0].title == "Invalid Semgrep report"
+
+
+def test_semgrep_severity_is_normalized_for_repo_sentinel():
+    import json
+
+    payload = {"results": [{"extra": {"severity": "ERROR", "message": "Unsafe call"}, "path": "app.py", "start": {"line": 3}, "check_id": "python.test"}]}
+    findings = _parse_semgrep(subprocess.CompletedProcess([], 1, json.dumps(payload), ""))
+    assert findings[0].severity == "high"
+    assert findings[0].line == 3
