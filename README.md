@@ -26,6 +26,7 @@ RepoSentinel is an open-source security gate that combines lightweight Python ch
 
 - **Observed-risk index:** JSON and HTML reports include a deterministic 0–100 heuristic based on unsuppressed finding severities. Critical/high/warning/low findings contribute 40/25/10/3 points, capped at 100; informational and suppressed findings contribute zero. Baseline-matched findings remain included because they still exist. This is a triage aid, not a probability, compliance result, or proof of security.
 
+- **Release readiness:** See [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md) for verified checks and outstanding blockers; the project is not independently release-approved.
 - **Operational runbook:** Review [docs/OPERATIONS.md](docs/OPERATIONS.md) for CI monitoring, failed-scan triage, finding handling, report retention, and release operations.
 - **Release automation:** Version tags trigger a test-and-lint gated build of wheel and source distributions. A separate write-scoped job publishes those verified build artifacts to a GitHub Release; the workflow does not publish to PyPI or claim signed provenance. See [release procedure](docs/RELEASING.md).
 
