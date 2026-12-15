@@ -30,6 +30,8 @@ RepoSentinel is an open-source security gate that combines lightweight Python ch
 
 - **Security evidence export:** `--evidence-output evidence.json` writes a versioned JSON bundle with scan scope, check status, findings, risk summary, explicit limitations, and an SHA-256 integrity digest. It is not signed, does not map controls to a regulatory framework, and is not a compliance certification.
 
+- **Opt-in local AI explanations:** `--explain-with-ollama` sends only normalized finding metadata (not repository source files) to an Ollama service on loopback. Remote hosts and HTTPS endpoints are rejected. Choose an installed model with `--ollama-model`; explanations are untrusted suggestions and require human review. The feature makes no AI network request unless explicitly enabled.
+
 > A clean scan is not proof that a repository is secure. Scanner coverage, rule quality, configuration, and false negatives all matter. Review findings in context.
 
 ## Quick start
