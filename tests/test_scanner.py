@@ -491,6 +491,44 @@ spec:
         for rule_id in rule_ids
     )
 
+
+def test_kubernetes_policy_detects_effective_root_user_and_respects_container_override(tmp_path: Path):
+    (tmp_path / "k8s_run_as_user.yaml").write_text(
+        """
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-root-user
+spec:
+  securityContext:
+    runAsUser: 0
+  containers:
+    - name: inherited-root
+      image: example/app:1.0
+    - name: non-root-override
+      image: example/app:1.0
+      securityContext:
+        runAsUser: 10001
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: explicit-non-root
+spec:
+  securityContext:
+    runAsUser: 10001
+  containers:
+    - name: app
+      image: example/app:1.0
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "kubernetes/run-as-root/pod-root-user/inherited-root" in rule_ids
+    assert "kubernetes/run-as-root/pod-root-user/non-root-override" not in rule_ids
+    assert "kubernetes/run-as-root/explicit-non-root/app" not in rule_ids
+
 def test_kubernetes_policy_reports_host_and_privileged_container_risks(tmp_path: Path):
     manifest_dir = tmp_path / "k8s"
     manifest_dir.mkdir()
