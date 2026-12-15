@@ -16,8 +16,9 @@ class _Response:
     def __exit__(self, *args):
         return False
 
-    def read(self):
-        return json.dumps(self.payload).encode("utf-8")
+    def read(self, size=-1):
+        data = json.dumps(self.payload).encode("utf-8")
+        return data if size < 0 else data[:size]
 
 
 def test_ollama_endpoint_rejects_remote_hosts_and_non_http_urls():
