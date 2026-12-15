@@ -3,6 +3,7 @@
 import json
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 import yaml
@@ -110,7 +111,7 @@ def _parse_semgrep(result: subprocess.CompletedProcess[str]) -> list[Finding]:
         data = json.loads(result.stdout or "{}")
     except json.JSONDecodeError:
         return [Finding("semgrep", "warning", "Could not parse Semgrep output",
-                        (result.stderr or "Semgrep returned invalid JSON.")[:500])]
+                        "Semgrep returned invalid JSON; detailed findings are unavailable.")]
     findings = []
     for item in data.get("results", []):
         extra = item.get("extra", {})
@@ -123,6 +124,71 @@ def _parse_semgrep(result: subprocess.CompletedProcess[str]) -> list[Finding]:
             item.get("start", {}).get("line"),
             item.get("check_id"),
         ))
+    return findings
+
+
+def _parse_gitleaks(report: str) -> list[Finding]:
+    """Normalize Gitleaks JSON without ever copying secret or match values."""
+    try:
+        data = json.loads(report or "[]")
+    except json.JSONDecodeError:
+        return [Finding("gitleaks", "warning", "Could not parse Gitleaks report",
+                        "Gitleaks produced invalid JSON; secret details were not included.")]
+    if not isinstance(data, list):
+        return [Finding("gitleaks", "warning", "Invalid Gitleaks report",
+                        "Expected a JSON array; secret details were not included.")]
+    findings = []
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        rule_id = str(item.get("RuleID") or "gitleaks/secret-detected")
+        description = str(item.get("Description") or rule_id)
+        path = item.get("File")
+        line = item.get("StartLine")
+        findings.append(Finding(
+            "gitleaks", "high", f"Potential secret: {description}",
+            "A possible secret was detected. The secret value and matched text are intentionally redacted.",
+            str(path) if path else None,
+            line if isinstance(line, int) and line > 0 else None,
+            rule_id,
+        ))
+    return findings
+
+
+def _parse_pip_audit(result: subprocess.CompletedProcess[str]) -> list[Finding]:
+    """Normalize pip-audit JSON into one redacted finding per vulnerability."""
+    try:
+        data = json.loads(result.stdout or "")
+    except json.JSONDecodeError:
+        return [Finding("pip-audit", "warning", "Could not parse pip-audit output",
+                        "pip-audit returned invalid JSON; dependency details are unavailable.")]
+    dependencies = data.get("dependencies") if isinstance(data, dict) else None
+    if not isinstance(dependencies, list):
+        return [Finding("pip-audit", "warning", "Invalid pip-audit report",
+                        "Expected a dependencies array in pip-audit JSON output.")]
+    findings = []
+    for dependency in dependencies:
+        if not isinstance(dependency, dict):
+            continue
+        name = str(dependency.get("name") or "unknown-package")
+        version = str(dependency.get("version") or "unknown")
+        vulnerabilities = dependency.get("vulns") or []
+        if not isinstance(vulnerabilities, list):
+            continue
+        for vulnerability in vulnerabilities:
+            if not isinstance(vulnerability, dict):
+                continue
+            vuln_id = str(vulnerability.get("id") or "unknown-vulnerability")
+            aliases = vulnerability.get("aliases") or []
+            fixes = vulnerability.get("fix_versions") or []
+            alias_text = ", ".join(str(value) for value in aliases if value) or "none listed"
+            fix_text = ", ".join(str(value) for value in fixes if value) or "no fix version listed"
+            findings.append(Finding(
+                "pip-audit", "high", f"Vulnerable dependency: {name}",
+                f"Installed version: {version}. Advisory: {vuln_id}. Aliases: {alias_text}. "
+                f"Fix versions: {fix_text}. Review the advisory before upgrading.",
+                rule_id=vuln_id,
+            ))
     return findings
 
 
@@ -146,16 +212,26 @@ def scan(root: Path, local_only: bool = False) -> ScanResult:
         if not executable:
             result.checks["gitleaks"] = "skipped: executable not installed"
         else:
-            run = _run([executable, "dir", str(root), "--no-banner", "--redact"], root)
-            if run.returncode not in (0, 1):
-                result.findings.append(Finding("gitleaks", "warning", "Gitleaks execution error",
-                                               (run.stderr or run.stdout)[:500]))
-                result.checks["gitleaks"] = "error"
-            else:
-                result.checks["gitleaks"] = "completed"
-                if run.returncode == 1:
-                    result.findings.append(Finding("gitleaks", "high", "Potential secret detected",
-                                                   "Gitleaks detected one or more possible secrets. Review its detailed output in CI."))
+            with tempfile.TemporaryDirectory(prefix="reposentinel-gitleaks-") as temp_dir:
+                report_path = Path(temp_dir) / "gitleaks-report.json"
+                run = _run([
+                    executable, "dir", str(root), "--no-banner", "--redact",
+                    "--report-format", "json", "--report-path", str(report_path),
+                ], root)
+                if run.returncode not in (0, 1):
+                    result.findings.append(Finding(
+                        "gitleaks", "warning", "Gitleaks execution error",
+                        "Gitleaks could not complete the scan; command output was withheld to prevent secret disclosure.",
+                    ))
+                    result.checks["gitleaks"] = "error"
+                else:
+                    try:
+                        report = report_path.read_text(encoding="utf-8") if report_path.exists() else "[]"
+                    except (OSError, UnicodeError):
+                        report = ""
+                    parsed = _parse_gitleaks(report)
+                    result.findings.extend(parsed)
+                    result.checks["gitleaks"] = "completed"
 
     if checks.get("semgrep", True):
         executable = shutil.which("semgrep")
@@ -165,7 +241,7 @@ def scan(root: Path, local_only: bool = False) -> ScanResult:
             run = _run([executable, "scan", "--config", "auto", "--json", "--quiet", str(root)], root)
             if run.returncode not in (0, 1):
                 result.findings.append(Finding("semgrep", "warning", "Semgrep execution error",
-                                               (run.stderr or run.stdout)[:500]))
+                                               "Semgrep could not complete the scan; diagnostic output was withheld."))
                 result.checks["semgrep"] = "error"
             else:
                 result.findings.extend(_parse_semgrep(run))
@@ -179,12 +255,10 @@ def scan(root: Path, local_only: bool = False) -> ScanResult:
             run = _run([executable, "-r", "requirements.txt", "--format", "json"], root)
             if run.returncode not in (0, 1):
                 result.findings.append(Finding("pip-audit", "warning", "pip-audit execution error",
-                                               (run.stderr or run.stdout)[:500]))
+                                               "pip-audit could not complete the scan; diagnostic output was withheld."))
                 result.checks["pip-audit"] = "error"
             else:
+                result.findings.extend(_parse_pip_audit(run))
                 result.checks["pip-audit"] = "completed"
-                if run.returncode == 1:
-                    result.findings.append(Finding("pip-audit", "high", "Dependency vulnerabilities reported",
-                                                   "pip-audit reported one or more vulnerable dependencies. Review the CI artifact/log."))
 
     return result
