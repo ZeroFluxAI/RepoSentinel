@@ -19,7 +19,7 @@ RepoSentinel is an open-source security gate that combines lightweight Python ch
 - **Fix previews:** `--fix-preview` writes separate JSON patch previews for missing top-level GitHub Actions permissions. It never edits source files and uses an empty permissions mapping so maintainers must add only required scopes.
 - **Remediation guidance:** Findings include rule-specific defensive fix guidance in text, JSON, and SARIF reports. Guidance is advisory and does not automatically modify repository files.
 - **Finding suppressions:** Exact-fingerprint suppressions require a reason and ISO expiry date. Expired entries never hide findings; stale entries are reported. Suppression state is preserved in JSON and SARIF output.
-- **Reports and SBOM:** Findings can be written as JSON or SARIF, with stable SHA-256 fingerprints and duplicate-finding suppression. Generate a CycloneDX 1.5 inventory from `requirements.txt` and npm `package-lock.json` with `--sbom-output`; it is validated against the official CycloneDX 1.5 JSON schema and reflects declared/locked manifests, not installed runtime packages or transitive Python resolution.
+- **Reports and SBOM:** Findings can be written as JSON or SARIF, with stable SHA-256 fingerprints and duplicate-finding suppression. Generate a CycloneDX 1.5 inventory from Python requirements/PEP 621/Poetry/uv/PDM/Pipfile manifests and npm `package-lock.json` with `--sbom-output`; it is validated against the official CycloneDX 1.5 JSON schema and reflects declared/locked manifests, not installed runtime packages or transitive Python resolution.
 
 > A clean scan is not proof that a repository is secure. Scanner coverage, rule quality, configuration, and false negatives all matter. Review findings in context.
 
