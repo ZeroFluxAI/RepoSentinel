@@ -38,16 +38,16 @@ def apply_baseline(result: ScanResult, path: Path) -> int:
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError(f"Could not read RepoSentinel baseline: {exc}") from exc
     if not isinstance(payload, dict):
-        raise ValueError("RepoSentinel baseline must be a JSON object.")
+        raise TypeError("RepoSentinel baseline must be a JSON object.")
     if payload.get("schema_version") != _BASELINE_VERSION or payload.get("tool") != "RepoSentinel":
         raise ValueError("Unsupported RepoSentinel baseline format or version.")
     fingerprints = payload.get("fingerprints")
     if not isinstance(fingerprints, list):
-        raise ValueError("RepoSentinel baseline fingerprints must be a JSON array.")
+        raise TypeError("RepoSentinel baseline fingerprints must be a JSON array.")
     if len(fingerprints) > 1_000_000:
         raise ValueError("RepoSentinel baseline contains too many fingerprints.")
     if any(not isinstance(item, str) or not _FINGERPRINT_RE.fullmatch(item) for item in fingerprints):
-        raise ValueError("RepoSentinel baseline contains an invalid SHA-256 fingerprint.")
+        raise TypeError("RepoSentinel baseline contains an invalid SHA-256 fingerprint.")
     if len(set(fingerprints)) != len(fingerprints):
         raise ValueError("RepoSentinel baseline contains duplicate fingerprints.")
 
