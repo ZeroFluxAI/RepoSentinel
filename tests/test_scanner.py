@@ -406,6 +406,46 @@ resource "azurerm_network_security_rule" "rdp_ipv6" {
     )
 
 
+def test_terraform_policy_detects_sensitive_ports_inside_azure_and_gcp_ranges(tmp_path):
+    (tmp_path / "firewalls.tf").write_text(
+        """
+resource "azurerm_network_security_rule" "ssh_range" {
+  direction               = "Inbound"
+  access                  = "Allow"
+  source_address_prefix   = "Internet"
+  destination_port_ranges = ["20-25"]
+}
+resource "azurerm_network_security_rule" "web_only" {
+  direction               = "Inbound"
+  access                  = "Allow"
+  source_address_prefix   = "*"
+  destination_port_ranges = ["80", "443"]
+}
+resource "google_compute_firewall" "rdp_range" {
+  source_ranges = ["::/0"]
+  allow {
+    protocol = "tcp"
+    ports    = ["3380-3390"]
+  }
+}
+resource "google_compute_firewall" "web_only" {
+  source_ranges = ["0.0.0.0/0"]
+  allow {
+    protocol = "tcp"
+    ports    = ["80", "443"]
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "terraform/azure-public-ingress/ssh_range" in rule_ids
+    assert "terraform/gcp-public-ingress/rdp_range/0" in rule_ids
+    assert "terraform/azure-public-ingress/web_only" not in rule_ids
+    assert "terraform/gcp-public-ingress/web_only/0" not in rule_ids
+
+
 def test_terraform_policy_detects_public_gcp_ssh_firewall(tmp_path):
     (tmp_path / "gcp.tf").write_text(
         '''
