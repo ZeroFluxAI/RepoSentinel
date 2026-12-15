@@ -166,6 +166,27 @@ def test_sbom_includes_pnpm_yarn_cargo_and_go_lockfiles(tmp_path):
     validate_sbom(bom)
 
 
+def test_pnpm_legacy_scoped_and_peer_dependency_keys_are_parsed(tmp_path):
+    (tmp_path / "pnpm-lock.yaml").write_text(
+        """lockfileVersion: '6.0'
+packages:
+  /@scope/legacy-tool/2.4.1:
+    dev: true
+  /legacy-package/1.8.0:
+    dev: true
+  'peer-package@3.2.0(peer@7.0.0)':
+    resolution: {integrity: sha512-example}
+""",
+        encoding="utf-8",
+    )
+    bom = generate_sbom(tmp_path)
+    by_name = {item["name"]: item for item in bom["components"]}
+    assert by_name["@scope/legacy-tool"]["version"] == "2.4.1"
+    assert by_name["legacy-package"]["version"] == "1.8.0"
+    assert by_name["peer-package"]["version"] == "3.2.0"
+    validate_sbom(bom)
+
+
 def test_sbom_rejects_malformed_pnpm_and_cargo_lockfiles(tmp_path):
     (tmp_path / "pnpm-lock.yaml").write_text("packages: []\n", encoding="utf-8")
     with pytest.raises(TypeError, match="packages section"):

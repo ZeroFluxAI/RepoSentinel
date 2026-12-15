@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from .ai_explain import explain_findings
+from .attack_paths import build_attack_paths
 from .baseline import apply_baseline, write_baseline
 from .evidence import write_evidence
 from .fix_preview import write_fix_previews
@@ -19,7 +20,13 @@ from .spdx import write_spdx
 from .trends import load_trend_input, snapshot_from_report, write_trends
 
 
-def _sarif_report(result) -> dict:
+def _sarif_report(result, attack_paths=None) -> dict:
+    if attack_paths is None:
+        attack_paths = build_attack_paths(result.findings)
+    candidate_by_fingerprint = {}
+    for candidate in attack_paths["candidates"]:
+        for fingerprint in candidate["finding_fingerprints"]:
+            candidate_by_fingerprint.setdefault(fingerprint, []).append(candidate)
     rules = {}
     sarif_results = []
     for finding in result.findings:
@@ -41,8 +48,23 @@ def _sarif_report(result) -> dict:
             "message": {"text": finding.message},
             "partialFingerprints": {"reposentinel/v1": finding.fingerprint},
         }
+        properties = {}
         if finding.ai_explanation:
-            item["properties"] = {"aiExplanation": finding.ai_explanation}
+            properties["aiExplanation"] = finding.ai_explanation
+        linked_candidates = candidate_by_fingerprint.get(finding.fingerprint, [])
+        if linked_candidates:
+            properties["attackPathCandidates"] = [
+                {
+                    "id": candidate["id"],
+                    "confidence": candidate["confidence"],
+                    "triageScore": candidate["triage"]["score"],
+                    "priority": candidate["triage"]["priority"],
+                    "file": candidate["file"],
+                }
+                for candidate in linked_candidates
+            ]
+        if properties:
+            item["properties"] = properties
         if finding.path:
             location = {"physicalLocation": {"artifactLocation": {"uri": finding.path}}}
             if finding.line:
@@ -64,6 +86,15 @@ def _sarif_report(result) -> dict:
             "tool": {"driver": {"name": "RepoSentinel", "informationUri": "https://github.com/ZeroFluxAI/RepoSentinel",
                                 "rules": list(rules.values())}},
             "results": sarif_results,
+            "properties": {
+                "repoSentinelAttackPathAnalysis": {
+                    "schemaVersion": attack_paths["schema_version"],
+                    "candidateCount": attack_paths["candidate_count"],
+                    "triageMethod": attack_paths["triage_method"],
+                    "candidates": attack_paths["candidates"],
+                    "limitations": attack_paths["limitations"],
+                }
+            },
         }],
     }
 
@@ -138,12 +169,16 @@ def main() -> int:
         print(f"RepoSentinel error: {exc}", file=sys.stderr)
         return 2
 
+    attack_paths = build_attack_paths(result.findings)
+
     if args.format == "json":
-        rendered = json.dumps(result.to_dict(), indent=2)
+        report = result.to_dict()
+        report["attack_paths"] = attack_paths
+        rendered = json.dumps(report, indent=2)
     elif args.format == "sarif":
-        rendered = json.dumps(_sarif_report(result), indent=2)
+        rendered = json.dumps(_sarif_report(result, attack_paths), indent=2)
     elif args.format == "html":
-        rendered = render_html(result)
+        rendered = render_html(result, attack_paths=attack_paths)
     else:
         lines = [f"RepoSentinel scan: {result.target}", "", "Checks:"]
         lines.extend(f"  - {name}: {status}" for name, status in result.checks.items())
@@ -153,7 +188,14 @@ def main() -> int:
             f"Findings: {len(result.findings)}",
             f"Actionable: {summary['actionable_count']}; suppressed: {summary['suppressed_count']}; baseline matches: {summary['baselined_count']}",
             f"Observed risk index: {summary['observed_risk_index']}/100 ({summary['observed_risk_rating']})",
+            f"Attack-path candidates: {attack_paths['candidate_count']}",
         ])
+        for candidate in attack_paths["candidates"]:
+            triage = candidate["triage"]
+            lines.append(
+                f"  [CANDIDATE {triage['priority'].upper()} · {triage['score']}/100] "
+                f"{candidate['file']} ({candidate['confidence']} confidence)"
+            )
         for item in result.findings:
             location = f" ({item.path}:{item.line})" if item.path and item.line else (f" ({item.path})" if item.path else "")
             state = "SUPPRESSED" if item.suppressed else item.severity.upper()
@@ -173,12 +215,12 @@ def main() -> int:
         print(rendered)
 
     if args.github_annotations:
-        for annotation in github_annotations(result):
+        for annotation in github_annotations(result, attack_paths):
             print(annotation)
 
     if args.notify_slack:
         try:
-            send_slack_summary(result)
+            send_slack_summary(result, attack_paths=attack_paths)
             print("Slack summary notification sent.", file=sys.stderr)
         except (OSError, ValueError, TypeError, RuntimeError, TimeoutError) as exc:
             print(f"RepoSentinel notification error: {exc}", file=sys.stderr)

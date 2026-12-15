@@ -24,6 +24,20 @@ from .suppressions import apply_suppressions
 WORKFLOW_DIR = Path(".github/workflows")
 
 
+def _ports_include_sensitive_access(ports) -> bool:
+    """Return whether port values include SSH, RDP, or an all-port range."""
+    for raw_port in ports:
+        value = str(raw_port).strip()
+        if value in {"*", "0-65535", "22", "3389"}:
+            return True
+        match = re.fullmatch(r"(\d+)\s*-\s*(\d+)", value)
+        if match:
+            start, end = (int(part) for part in match.groups())
+            if start <= end and any(start <= port <= end for port in (22, 3389)):
+                return True
+    return False
+
+
 class _UniqueKeyLoader(yaml.SafeLoader):
     """Safe YAML loader that rejects duplicate mapping keys."""
 
@@ -461,14 +475,18 @@ def _dockerfile_policy(root: Path, strict: bool = False) -> list[Finding]:
                 "Could not read Dockerfile as UTF-8.", str(dockerfile),
             ))
             continue
-        has_user = False
+        # USER state resets at every FROM; only the final stage determines
+        # the default runtime identity of the resulting image.
+        final_stage_has_user = False
         for line_number, raw_line in enumerate(lines, start=1):
             line = raw_line.strip()
             if not line or line.startswith("#"):
                 continue
             upper = line.upper()
+            if upper.startswith("FROM "):
+                final_stage_has_user = False
             if upper.startswith("USER "):
-                has_user = True
+                final_stage_has_user = True
                 identity = line.split(None, 1)[1].split("#", 1)[0].strip().lower()
                 if identity.split(":", 1)[0] in {"root", "0"}:
                     findings.append(Finding(
@@ -487,6 +505,14 @@ def _dockerfile_policy(root: Path, strict: bool = False) -> list[Finding]:
                             "Use an explicit version tag or immutable digest instead of an implicit/latest tag.",
                             str(dockerfile), line_number, "dockerfile/unpinned-base-image",
                         ))
+                    elif "$" not in image and ":" in final_component:
+                        findings.append(Finding(
+                            "dockerfile-policy", "warning",
+                            "Container base image uses a mutable tag",
+                            "Image tags can be moved or replaced. Pin the base image to a verified immutable sha256 digest and review its provenance.",
+                            str(dockerfile), line_number,
+                            "dockerfile/mutable-base-image",
+                        ))
             if upper.startswith("ADD ") and any(
                 token.lower().startswith(("http://", "https://")) for token in line.split()[1:]
             ):
@@ -495,10 +521,10 @@ def _dockerfile_policy(root: Path, strict: bool = False) -> list[Finding]:
                     "Prefer a verified download step with checksum validation and COPY.",
                     str(dockerfile), line_number, "dockerfile/remote-add",
                 ))
-        if not has_user:
+        if not final_stage_has_user:
             findings.append(Finding(
                 "dockerfile-policy", "warning" if strict else "info",
-                "Dockerfile has no USER instruction",
+                "Final Dockerfile stage has no USER instruction",
                 "The runtime identity depends on the base image and runtime configuration; verify it is non-root.",
                 str(dockerfile), rule_id="dockerfile/missing-user",
             ))
@@ -540,6 +566,14 @@ def _kubernetes_policy(root: Path) -> list[Finding]:
                     pod_spec = template.get("spec") if isinstance(template, dict) else {}
                 if not isinstance(pod_spec, dict):
                     continue
+                if pod_spec.get("automountServiceAccountToken") is True:
+                    findings.append(Finding(
+                        "kubernetes-policy", "warning",
+                        f"{resource_name} explicitly mounts its service-account token",
+                        "Disable automountServiceAccountToken when the workload does not need Kubernetes API credentials; use a dedicated least-privilege service account when access is required.",
+                        str(manifest),
+                        rule_id=f"kubernetes/service-account-token-automount/{resource_name}",
+                    ))
                 if pod_spec.get("hostNetwork") is True:
                     findings.append(Finding(
                         "kubernetes-policy", "high", f"{resource_name} uses host networking",
@@ -551,6 +585,14 @@ def _kubernetes_policy(root: Path) -> list[Finding]:
                         "kubernetes-policy", "high", f"{resource_name} shares host namespaces",
                         "Avoid hostPID/hostIPC unless explicitly required and risk-reviewed.",
                         str(manifest), rule_id=f"kubernetes/host-namespace/{resource_name}",
+                    ))
+                if pod_spec.get("shareProcessNamespace") is True:
+                    findings.append(Finding(
+                        "kubernetes-policy", "warning",
+                        f"{resource_name} shares its process namespace between containers",
+                        "Containers in this Pod can inspect processes in the shared Pod process namespace. Enable this only when inter-container process visibility is required.",
+                        str(manifest),
+                        rule_id=f"kubernetes/shared-process-namespace/{resource_name}",
                     ))
                 for volume in pod_spec.get("volumes", []) or []:
                     if isinstance(volume, dict) and isinstance(volume.get("hostPath"), dict):
@@ -572,6 +614,76 @@ def _kubernetes_policy(root: Path) -> list[Finding]:
                         if not isinstance(security, dict):
                             security = {}
                         prefix = f"{resource_name}/{container_name}"
+                        ports = container.get("ports", []) or []
+                        if isinstance(ports, dict):
+                            ports = [ports]
+                        for port in ports:
+                            if not isinstance(port, dict):
+                                continue
+                            host_port = port.get("hostPort")
+                            if (
+                                isinstance(host_port, int)
+                                and not isinstance(host_port, bool)
+                                and 1 <= host_port <= 65535
+                            ):
+                                findings.append(Finding(
+                                    "kubernetes-policy", "warning",
+                                    f"{prefix} publishes a host port",
+                                    f"hostPort {host_port} binds a workload port to the Kubernetes node. Review hostIP, node firewall rules, and whether direct node-port exposure is required.",
+                                    str(manifest),
+                                    rule_id=f"kubernetes/host-port/{prefix}/{host_port}",
+                                ))
+                        seccomp = security.get(
+                            "seccompProfile", pod_security.get("seccompProfile", {})
+                        )
+                        if isinstance(seccomp, dict) and str(
+                            seccomp.get("type", "")
+                        ).strip().lower() == "unconfined":
+                            findings.append(Finding(
+                                "kubernetes-policy", "high",
+                                f"{prefix} disables the seccomp profile",
+                                "Use a RuntimeDefault or reviewed Localhost seccomp profile instead of Unconfined.",
+                                str(manifest),
+                                rule_id=f"kubernetes/seccomp-unconfined/{prefix}",
+                            ))
+                        if str(security.get("procMount", "")).strip().lower() == "unmasked":
+                            findings.append(Finding(
+                                "kubernetes-policy", "high",
+                                f"{prefix} requests an unmasked proc mount",
+                                "Avoid procMount: Unmasked because it exposes additional process filesystem paths.",
+                                str(manifest),
+                                rule_id=f"kubernetes/proc-mount-unmasked/{prefix}",
+                            ))
+                        windows_options = security.get(
+                            "windowsOptions", pod_security.get("windowsOptions", {})
+                        )
+                        if (
+                            isinstance(windows_options, dict)
+                            and windows_options.get("hostProcess") is True
+                        ):
+                            findings.append(Finding(
+                                "kubernetes-policy", "high",
+                                f"{prefix} runs as a Windows HostProcess container",
+                                "Windows HostProcess containers share the host process namespace and require tightly controlled node-level privileges.",
+                                str(manifest),
+                                rule_id=f"kubernetes/windows-host-process/{prefix}",
+                            ))
+                        capabilities = security.get("capabilities", {})
+                        if isinstance(capabilities, dict):
+                            added_capabilities = capabilities.get("add", []) or []
+                            if isinstance(added_capabilities, str):
+                                added_capabilities = [added_capabilities]
+                            if any(
+                                str(capability).strip().upper() == "ALL"
+                                for capability in added_capabilities
+                            ):
+                                findings.append(Finding(
+                                    "kubernetes-policy", "high",
+                                    f"{prefix} adds all Linux capabilities",
+                                    "Avoid adding ALL Linux capabilities. Grant only the specific capabilities required by the workload.",
+                                    str(manifest),
+                                    rule_id=f"kubernetes/all-capabilities/{prefix}",
+                                ))
                         if security.get("privileged") is True:
                             findings.append(Finding(
                                 "kubernetes-policy", "high", f"{prefix} runs privileged",
@@ -589,6 +701,21 @@ def _kubernetes_policy(root: Path) -> list[Finding]:
                                 "kubernetes-policy", "warning", f"{prefix} does not use a read-only root filesystem",
                                 "Set readOnlyRootFilesystem to true where the workload supports it.",
                                 str(manifest), rule_id=f"kubernetes/read-only-root-filesystem/{prefix}",
+                            ))
+                        effective_run_as_user = security.get(
+                            "runAsUser", pod_security.get("runAsUser")
+                        )
+                        if (
+                            isinstance(effective_run_as_user, int)
+                            and not isinstance(effective_run_as_user, bool)
+                            and effective_run_as_user == 0
+                        ):
+                            findings.append(Finding(
+                                "kubernetes-policy", "high",
+                                f"{prefix} explicitly runs as UID 0",
+                                "Use a non-zero runAsUser and enforce runAsNonRoot where compatible.",
+                                str(manifest),
+                                rule_id=f"kubernetes/run-as-root/{prefix}",
                             ))
                         if security.get("runAsNonRoot", pod_security.get("runAsNonRoot")) is not True:
                             findings.append(Finding(
@@ -652,6 +779,22 @@ def _terraform_policy(root: Path) -> list[Finding]:
                     identity = f"{resource_type}/{resource_name}"
 
                     if resource_type == "azurerm_storage_account":
+                        network_rules = attributes.get("network_rules", []) or []
+                        if isinstance(network_rules, dict):
+                            network_rules = [network_rules]
+                        allows_all_networks = any(
+                            isinstance(rule, dict)
+                            and str(rule.get("default_action", "")).strip().lower() == "allow"
+                            for rule in network_rules
+                        )
+                        if allows_all_networks:
+                            findings.append(Finding(
+                                "terraform-policy", "warning",
+                                f"{identity} allows unrestricted network access",
+                                "The storage account network rule default action is Allow. Use a Deny default and explicitly authorize required virtual networks or IP ranges.",
+                                str(manifest),
+                                rule_id=f"terraform/azure-storage-network-default-allow/{resource_name}",
+                            ))
                         weak_storage_settings = []
                         if attributes.get("https_traffic_only_enabled") is False:
                             weak_storage_settings.append("HTTPS-only traffic is disabled")
@@ -669,10 +812,43 @@ def _terraform_policy(root: Path) -> list[Finding]:
                                 rule_id=f"terraform/azure-storage-hardening/{resource_name}",
                             ))
 
+                    if resource_type in {"azurerm_key_vault", "azurerm_mssql_server", "azurerm_cosmosdb_account"}:
+                        public_network = attributes.get("public_network_access_enabled") is True
+                        network_acls = attributes.get("network_acls", []) or []
+                        if isinstance(network_acls, dict):
+                            network_acls = [network_acls]
+                        allows_all_networks = any(
+                            isinstance(acl, dict)
+                            and str(acl.get("default_action", "")).strip().lower() == "allow"
+                            for acl in network_acls
+                        )
+                        if public_network or allows_all_networks:
+                            exposed_settings = []
+                            if public_network:
+                                exposed_settings.append("public network access is enabled")
+                            if allows_all_networks:
+                                exposed_settings.append("network ACL default action is Allow")
+                            findings.append(Finding(
+                                "terraform-policy", "warning",
+                                f"{identity} permits public network access",
+                                "; ".join(exposed_settings)
+                                + ". Restrict access with private endpoints or explicit network ACLs; confirm the intended exposure before changing deployment settings.",
+                                str(manifest),
+                                rule_id=f"terraform/azure-public-network-access/{resource_name}",
+                            ))
+
                     if resource_type == "azurerm_network_security_rule":
-                        public_source = str(attributes.get("source_address_prefix", "")).lower() in {
-                            "*", "internet", "0.0.0.0/0"
-                        }
+                        source_prefixes = attributes.get("source_address_prefixes") or []
+                        if isinstance(source_prefixes, str):
+                            source_prefixes = [source_prefixes]
+                        source_prefix = attributes.get("source_address_prefix")
+                        if isinstance(source_prefix, str):
+                            source_prefixes.append(source_prefix)
+                        public_sources = {"*", "internet", "0.0.0.0/0", "::/0"}
+                        public_source = any(
+                            str(prefix).strip().lower() in public_sources
+                            for prefix in source_prefixes
+                        )
                         allowed_inbound = (
                             str(attributes.get("direction", "")).lower() == "inbound"
                             and str(attributes.get("access", "")).lower() == "allow"
@@ -682,9 +858,8 @@ def _terraform_policy(root: Path) -> list[Finding]:
                         )
                         if isinstance(destination_ports, str):
                             destination_ports = [destination_ports]
-                        sensitive_ports = {"*", "22", "3389"}
-                        if public_source and allowed_inbound and any(
-                            str(port) in sensitive_ports for port in destination_ports
+                        if public_source and allowed_inbound and _ports_include_sensitive_access(
+                            destination_ports
                         ):
                             findings.append(Finding(
                                 "terraform-policy", "high",
@@ -695,6 +870,9 @@ def _terraform_policy(root: Path) -> list[Finding]:
                             ))
 
                     if resource_type == "google_compute_firewall":
+                        direction = str(attributes.get("direction", "INGRESS")).strip().upper()
+                        if direction != "INGRESS" or attributes.get("disabled") is True:
+                            continue
                         source_ranges = attributes.get("source_ranges", []) or []
                         if isinstance(source_ranges, str):
                             source_ranges = [source_ranges]
@@ -713,9 +891,7 @@ def _terraform_policy(root: Path) -> list[Finding]:
                                 ports = [ports]
                             exposed = protocol in {"all", "icmp"} or (
                                 protocol in {"tcp", "udp"}
-                                and (not ports or any(
-                                    str(port) in {"22", "3389"} for port in ports
-                                ))
+                                and (not ports or _ports_include_sensitive_access(ports))
                             )
                             if exposed:
                                 findings.append(Finding(
@@ -725,6 +901,107 @@ def _terraform_policy(root: Path) -> list[Finding]:
                                     str(manifest),
                                     rule_id=f"terraform/gcp-public-ingress/{resource_name}/{index}",
                                 ))
+
+                    if resource_type == "google_sql_database_instance":
+                        settings_blocks = attributes.get("settings", []) or []
+                        if isinstance(settings_blocks, dict):
+                            settings_blocks = [settings_blocks]
+                        for settings in settings_blocks:
+                            if not isinstance(settings, dict):
+                                continue
+                            ip_blocks = settings.get("ip_configuration", []) or []
+                            if isinstance(ip_blocks, dict):
+                                ip_blocks = [ip_blocks]
+                            for ip_config in ip_blocks:
+                                if not isinstance(ip_config, dict) or ip_config.get("ipv4_enabled") is not True:
+                                    continue
+                                networks = ip_config.get("authorized_networks", []) or []
+                                if isinstance(networks, dict):
+                                    networks = [networks]
+                                public_networks = [
+                                    item for item in networks
+                                    if isinstance(item, dict)
+                                    and str(item.get("value", "")).strip() in {"0.0.0.0/0", "::/0"}
+                                ]
+                                if public_networks:
+                                    findings.append(Finding(
+                                        "terraform-policy", "high",
+                                        f"{identity} allows unrestricted public SQL network access",
+                                        "A Cloud SQL authorized network allows all IPv4 or IPv6 addresses. Replace the unrestricted CIDR with narrowly scoped trusted ranges or use private IP connectivity.",
+                                        str(manifest),
+                                        rule_id=f"terraform/gcp-sql-public-network/{resource_name}",
+                                    ))
+                                    break
+                            else:
+                                continue
+                            break
+
+                    if resource_type in {
+                        "google_storage_bucket_iam_member",
+                        "google_storage_bucket_iam_binding",
+                    }:
+                        role = str(attributes.get("role", "")).strip().lower()
+                        members = attributes.get("member") or attributes.get("members") or []
+                        if isinstance(members, str):
+                            members = [members]
+                        public_read_roles = {
+                            "roles/storage.objectviewer",
+                            "roles/storage.objectadmin",
+                            "roles/storage.admin",
+                            "roles/storage.legacybucketreader",
+                            "roles/storage.legacyobjectreader",
+                            "roles/storage.legacybucketowner",
+                        }
+                        public_principals = {"allusers", "allauthenticatedusers"}
+                        if role in public_read_roles and any(
+                            str(member).strip().lower() in public_principals
+                            for member in members
+                        ):
+                            findings.append(Finding(
+                                "terraform-policy", "high",
+                                f"{identity} grants public access to Google Cloud Storage",
+                                "A public principal has a bucket role that can expose stored objects. Remove allUsers/allAuthenticatedUsers and grant access to specific identities.",
+                                str(manifest),
+                                rule_id=f"terraform/gcp-storage-public-iam/{resource_name}",
+                            ))
+
+                    if resource_type == "aws_s3_bucket_policy":
+                        raw_policy = attributes.get("policy")
+                        try:
+                            policy_document = json.loads(raw_policy) if isinstance(raw_policy, str) else None
+                        except json.JSONDecodeError:
+                            policy_document = None
+                        statements = (
+                            policy_document.get("Statement", [])
+                            if isinstance(policy_document, dict) else []
+                        )
+                        if isinstance(statements, dict):
+                            statements = [statements]
+                        if isinstance(statements, list):
+                            for index, statement in enumerate(statements):
+                                if not isinstance(statement, dict):
+                                    continue
+                                if str(statement.get("Effect", "")).strip().lower() != "allow":
+                                    continue
+                                if statement.get("Condition"):
+                                    continue
+                                principal = statement.get("Principal")
+                                aws_principal = (
+                                    principal.get("AWS")
+                                    if isinstance(principal, dict) else principal
+                                )
+                                principals = (
+                                    aws_principal if isinstance(aws_principal, list)
+                                    else [aws_principal]
+                                )
+                                if any(str(value).strip() == "*" for value in principals):
+                                    findings.append(Finding(
+                                        "terraform-policy", "high",
+                                        f"{identity} grants access to a public S3 principal",
+                                        "A static bucket policy contains an Allow statement for Principal '*'. Restrict the principal and review any required access conditions.",
+                                        str(manifest),
+                                        rule_id=f"terraform/aws-s3-public-policy/{resource_name}/{index}",
+                                    ))
 
                     if resource_type == "aws_s3_bucket_public_access_block":
                         disabled_controls = [
@@ -772,6 +1049,17 @@ def _terraform_policy(root: Path) -> list[Finding]:
                             str(manifest),
                             rule_id=f"terraform/aws-ebs-unencrypted/{resource_name}",
                         ))
+
+                    if resource_type == "aws_kms_key" and attributes.get("enable_key_rotation") is False:
+                        key_spec = str(attributes.get("key_spec", "SYMMETRIC_DEFAULT")).strip().upper()
+                        if key_spec in {"SYMMETRIC_DEFAULT", "SYMMETRIC_ENCRYPT_DECRYPT"}:
+                            findings.append(Finding(
+                                "terraform-policy", "warning",
+                                f"{identity} has automatic key rotation disabled",
+                                "Enable automatic annual rotation for eligible symmetric KMS encryption keys, or document the reason rotation is intentionally disabled.",
+                                str(manifest),
+                                rule_id=f"terraform/aws-kms-key-rotation-disabled/{resource_name}",
+                            ))
 
                     if resource_type in {"aws_s3_bucket", "aws_s3_bucket_acl"}:
                         acl = attributes.get("acl")
@@ -827,6 +1115,56 @@ def _terraform_policy(root: Path) -> list[Finding]:
                             "Verify the instance requires direct internet reachability; prefer private subnets and controlled egress.",
                             str(manifest), rule_id=f"terraform/aws-public-ip/{resource_name}",
                         ))
+
+                    if resource_type == "aws_iam_role":
+                        raw_trust_policy = attributes.get("assume_role_policy")
+                        try:
+                            trust_document = (
+                                json.loads(raw_trust_policy)
+                                if isinstance(raw_trust_policy, str) else None
+                            )
+                        except json.JSONDecodeError:
+                            trust_document = None
+                        trust_statements = (
+                            trust_document.get("Statement", [])
+                            if isinstance(trust_document, dict) else []
+                        )
+                        if isinstance(trust_statements, dict):
+                            trust_statements = [trust_statements]
+                        if isinstance(trust_statements, list):
+                            for index, statement in enumerate(trust_statements):
+                                if not isinstance(statement, dict):
+                                    continue
+                                if str(statement.get("Effect", "")).strip().lower() != "allow":
+                                    continue
+                                if statement.get("Condition"):
+                                    continue
+                                actions = statement.get("Action", [])
+                                actions = [actions] if isinstance(actions, str) else actions
+                                if not any(
+                                    str(action).strip().lower() in {
+                                        "sts:assumerole", "sts:*", "*"
+                                    }
+                                    for action in actions
+                                ):
+                                    continue
+                                principal = statement.get("Principal")
+                                aws_principal = (
+                                    principal.get("AWS")
+                                    if isinstance(principal, dict) else principal
+                                )
+                                principals = (
+                                    aws_principal if isinstance(aws_principal, list)
+                                    else [aws_principal]
+                                )
+                                if any(str(value).strip() == "*" for value in principals):
+                                    findings.append(Finding(
+                                        "terraform-policy", "high",
+                                        f"{identity} trusts any AWS principal",
+                                        "The static role trust policy allows an unconditional wildcard AWS principal to assume the role. Restrict trusted account, role, or federated identities and add required conditions.",
+                                        str(manifest),
+                                        rule_id=f"terraform/aws-iam-role-wildcard-trust/{resource_name}/{index}",
+                                    ))
 
                     if resource_type == "aws_iam_policy":
                         policy = attributes.get("policy")

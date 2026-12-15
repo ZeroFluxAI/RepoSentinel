@@ -6,6 +6,8 @@ import re
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from .attack_paths import build_attack_paths
+
 
 class _RejectRedirects(HTTPRedirectHandler):
     def redirect_request(self, request, file_pointer, code, message, headers, new_url):
@@ -34,17 +36,41 @@ def _validate_slack_webhook(url: str) -> None:
         raise ValueError("Slack webhook URL exceeds the allowed length.")
 
 
-def send_slack_summary(result, webhook_url: str | None = None) -> None:
-    """Send only aggregate scan metrics; never send finding text, paths, or repository target."""
+def send_slack_summary(
+    result,
+    webhook_url: str | None = None,
+    attack_paths: dict | None = None,
+) -> None:
+    """Send aggregate scan metrics only; never send finding text, paths, or repository target."""
     url = webhook_url or os.environ.get("REPOSENTINEL_SLACK_WEBHOOK")
     if not url:
         raise ValueError("Set REPOSENTINEL_SLACK_WEBHOOK to opt in to Slack notifications.")
     _validate_slack_webhook(url)
 
+    if attack_paths is None:
+        attack_paths = build_attack_paths(result.findings)
+    candidates = attack_paths["candidates"]
+    candidate_count = len(candidates)
+    candidate_label = "risk candidate" if candidate_count == 1 else "risk candidates"
+    candidate_summary = f"{candidate_count} {candidate_label}"
+    if candidates:
+        highest = max(
+            candidates,
+            key=lambda item: (
+                item["triage"]["score"],
+                item["triage"]["priority"],
+            ),
+        )
+        candidate_summary += (
+            f" | highest candidate {highest['triage']['priority']} "
+            f"({highest['triage']['score']}/100)"
+        )
+
     summary = result.to_dict()
     message = (
         "RepoSentinel scan completed | "
         f"risk {summary['observed_risk_index']}/100 ({summary['observed_risk_rating']}) | "
+        f"{candidate_summary} | "
         f"{summary['actionable_count']} actionable | "
         f"{summary['suppressed_count']} suppressed | "
         f"{summary['finding_count']} total | "

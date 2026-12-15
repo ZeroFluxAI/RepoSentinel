@@ -150,19 +150,31 @@ def _javascript_components(root: Path) -> list[dict]:
             name = package.get("name")
             version = package.get("version")
             clean_key = key.lstrip("/")
-            if not isinstance(name, str):
-                if "@" in clean_key:
-                    name = clean_key.rsplit("@", 1)[0]
+            inferred_name = None
+            inferred_version = None
+            if clean_key.startswith("@"):
+                scope_end = clean_key.find("/")
+                version_separator = clean_key.find("@", scope_end + 1) if scope_end >= 0 else -1
+                if version_separator > 0:
+                    inferred_name = clean_key[:version_separator]
+                    inferred_version = clean_key[version_separator + 1:]
                 else:
                     parts = clean_key.split("/")
-                    if parts and parts[0].startswith("@") and len(parts) >= 3:
-                        name = "/".join(parts[:2])
-                        version = version or parts[2]
-                    elif len(parts) >= 2:
-                        name = parts[0]
-                        version = version or parts[1]
+                    if len(parts) >= 3:
+                        inferred_name = "/".join(parts[:2])
+                        inferred_version = parts[2]
+            elif "@" in clean_key:
+                inferred_name, _, inferred_version = clean_key.partition("@")
+            else:
+                parts = clean_key.split("/")
+                if len(parts) >= 2:
+                    inferred_name, inferred_version = parts[0], parts[1]
+            if not isinstance(name, str):
+                name = inferred_name
+            if not isinstance(version, str):
+                version = inferred_version
             if isinstance(name, str) and isinstance(version, str):
-                version = version.split("(", 1)[0]
+                version = version.split("(", 1)[0].split("_", 1)[0]
                 if version:
                     components.append(_component(name, version, "npm"))
 

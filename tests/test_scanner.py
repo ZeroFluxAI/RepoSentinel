@@ -215,6 +215,58 @@ def test_invalid_permission_scope_value_is_flagged(tmp_path: Path):
     assert any("Invalid permission level for contents" in item.title for item in result.findings)
 
 
+def test_dockerfile_policy_checks_user_in_final_build_stage(tmp_path: Path):
+    (tmp_path / "Dockerfile.multistage").write_text(
+        """
+FROM python:3.12 AS builder
+USER app
+RUN python -m compileall /src
+FROM python:3.12-slim AS runtime
+COPY --from=builder /app /app
+CMD ["python", "-m", "app"]
+""",
+        encoding="utf-8",
+    )
+    (tmp_path / "Dockerfile.secure").write_text(
+        """
+FROM python:3.12 AS builder
+RUN python -m compileall /src
+FROM python:3.12-slim AS runtime
+COPY --from=builder /app /app
+USER 10001
+CMD ["python", "-m", "app"]
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    missing_user = [
+        item for item in result.findings
+        if item.rule_id == "dockerfile/missing-user"
+    ]
+    assert len(missing_user) == 1
+    assert missing_user[0].path.endswith("Dockerfile.multistage")
+    assert missing_user[0].title == "Final Dockerfile stage has no USER instruction"
+
+
+def test_dockerfile_policy_warns_on_mutable_base_image_tags(tmp_path: Path):
+    (tmp_path / "Dockerfile.mutable").write_text(
+        """
+FROM python:3.12 AS build
+FROM ghcr.io/example/runtime:2.4
+FROM python:3.12@sha256:abcdef
+FROM ${BASE_IMAGE}
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    mutable = [
+        item for item in result.findings
+        if item.rule_id == "dockerfile/mutable-base-image"
+    ]
+    assert len(mutable) == 2
+    assert all(item.severity == "warning" for item in mutable)
+
+
 def test_dockerfile_policy_reports_root_latest_and_remote_add(tmp_path: Path):
     dockerfile = tmp_path / "Dockerfile"
     dockerfile.write_text(
@@ -227,6 +279,255 @@ def test_dockerfile_policy_reports_root_latest_and_remote_add(tmp_path: Path):
     assert "dockerfile/user-root" in rule_ids
     assert "dockerfile/remote-add" in rule_ids
 
+
+def test_kubernetes_policy_detects_windows_host_process(tmp_path: Path):
+    (tmp_path / "k8s_windows_host_process.yaml").write_text(
+        """
+apiVersion: v1
+kind: Pod
+metadata:
+  name: windows-host-process
+spec:
+  securityContext:
+    windowsOptions:
+      hostProcess: true
+  containers:
+    - name: agent
+      image: example/agent:1.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: regular-windows-pod
+spec:
+  containers:
+    - name: app
+      image: example/app:1.0
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "kubernetes/windows-host-process/windows-host-process/agent" in rule_ids
+    assert not any(
+        rule_id is not None
+        and rule_id.startswith("kubernetes/windows-host-process/regular-windows-pod/")
+        for rule_id in rule_ids
+    )
+
+
+def test_kubernetes_policy_detects_unconfined_seccomp_and_unmasked_proc(tmp_path: Path):
+    (tmp_path / "k8s_runtime_profiles.yaml").write_text(
+        """
+apiVersion: v1
+kind: Pod
+metadata:
+  name: weak-runtime-profile
+spec:
+  securityContext:
+    seccompProfile:
+      type: Unconfined
+  containers:
+    - name: app
+      image: example/app:1.0
+      securityContext:
+        procMount: Unmasked
+    - name: hardened
+      image: example/worker:1.0
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        procMount: Default
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "kubernetes/seccomp-unconfined/weak-runtime-profile/app" in rule_ids
+    assert "kubernetes/seccomp-unconfined/weak-runtime-profile/hardened" not in rule_ids
+    assert "kubernetes/proc-mount-unmasked/weak-runtime-profile/app" in rule_ids
+    assert "kubernetes/proc-mount-unmasked/weak-runtime-profile/hardened" not in rule_ids
+
+
+def test_kubernetes_policy_detects_all_linux_capabilities(tmp_path: Path):
+    (tmp_path / "k8s_capabilities.yaml").write_text(
+        """
+apiVersion: v1
+kind: Pod
+metadata:
+  name: excessive-capabilities
+spec:
+  containers:
+    - name: app
+      image: example/app:1.0
+      securityContext:
+        capabilities:
+          add:
+            - ALL
+    - name: restricted
+      image: example/worker:1.0
+      securityContext:
+        capabilities:
+          add:
+            - NET_BIND_SERVICE
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "kubernetes/all-capabilities/excessive-capabilities/app" in rule_ids
+    assert "kubernetes/all-capabilities/excessive-capabilities/restricted" not in rule_ids
+
+
+
+def test_kubernetes_policy_detects_host_pid_and_ipc_namespace_sharing(tmp_path: Path):
+    (tmp_path / "k8s_host_namespaces.yaml").write_text(
+        """
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-pid-pod
+spec:
+  hostPID: true
+  containers:
+    - name: app
+      image: example/app:1.0
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: host-ipc-deployment
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: demo
+  template:
+    metadata:
+      labels:
+        app: demo
+    spec:
+      hostIPC: true
+      containers:
+        - name: app
+          image: example/app:1.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: isolated-pod
+spec:
+  hostPID: false
+  hostIPC: false
+  containers:
+    - name: app
+      image: example/app:1.0
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    namespace_findings = [
+        item for item in result.findings
+        if item.rule_id in {
+            "kubernetes/host-namespace/host-pid-pod",
+            "kubernetes/host-namespace/host-ipc-deployment",
+        }
+    ]
+    assert len(namespace_findings) == 2
+    assert not any(
+        item.rule_id == "kubernetes/host-namespace/isolated-pod"
+        for item in result.findings
+    )
+
+
+def test_kubernetes_policy_detects_host_network_and_host_path_volumes(tmp_path: Path):
+    (tmp_path / "k8s_host_access.yaml").write_text(
+        """
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-access-pod
+spec:
+  hostNetwork: true
+  volumes:
+    - name: node-config
+      hostPath:
+        path: /etc
+  containers:
+    - name: app
+      image: example/app:1.0
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: isolated-deployment
+spec:
+  selector:
+    matchLabels:
+      app: isolated
+  template:
+    metadata:
+      labels:
+        app: isolated
+    spec:
+      hostNetwork: false
+      volumes:
+        - name: app-data
+          emptyDir: {}
+      containers:
+        - name: app
+          image: example/app:1.0
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "kubernetes/host-network/host-access-pod" in rule_ids
+    assert "kubernetes/host-path/host-access-pod/node-config" in rule_ids
+    assert "kubernetes/host-network/isolated-deployment" not in rule_ids
+    assert not any(
+        rule_id is not None
+        and rule_id.startswith("kubernetes/host-path/isolated-deployment/")
+        for rule_id in rule_ids
+    )
+
+
+def test_kubernetes_policy_detects_effective_root_user_and_respects_container_override(tmp_path: Path):
+    (tmp_path / "k8s_run_as_user.yaml").write_text(
+        """
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-root-user
+spec:
+  securityContext:
+    runAsUser: 0
+  containers:
+    - name: inherited-root
+      image: example/app:1.0
+    - name: non-root-override
+      image: example/app:1.0
+      securityContext:
+        runAsUser: 10001
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: explicit-non-root
+spec:
+  securityContext:
+    runAsUser: 10001
+  containers:
+    - name: app
+      image: example/app:1.0
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "kubernetes/run-as-root/pod-root-user/inherited-root" in rule_ids
+    assert "kubernetes/run-as-root/pod-root-user/non-root-override" not in rule_ids
+    assert "kubernetes/run-as-root/explicit-non-root/app" not in rule_ids
 
 def test_kubernetes_policy_reports_host_and_privileged_container_risks(tmp_path: Path):
     manifest_dir = tmp_path / "k8s"
@@ -385,6 +686,294 @@ resource "azurerm_network_security_rule" "ssh" {
     rule_ids = {item.rule_id for item in result.findings}
     assert "terraform/azure-storage-hardening/weak" in rule_ids
     assert "terraform/azure-public-ingress/ssh" in rule_ids
+
+
+def test_terraform_policy_detects_azure_plural_ipv6_public_sources_and_port_ranges(tmp_path):
+    (tmp_path / "azure.tf").write_text(
+        """
+resource "azurerm_network_security_rule" "rdp_ipv6" {
+  direction               = "Inbound"
+  access                  = "Allow"
+  source_address_prefixes = ["::/0", "10.0.0.0/8"]
+  destination_port_ranges = ["443", "3389"]
+}
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    assert any(
+        item.rule_id == "terraform/azure-public-ingress/rdp_ipv6"
+        for item in result.findings
+    )
+
+
+def test_terraform_policy_detects_sensitive_ports_inside_azure_and_gcp_ranges(tmp_path):
+    (tmp_path / "firewalls.tf").write_text(
+        """
+resource "azurerm_network_security_rule" "ssh_range" {
+  direction               = "Inbound"
+  access                  = "Allow"
+  source_address_prefix   = "Internet"
+  destination_port_ranges = ["20-25"]
+}
+resource "azurerm_network_security_rule" "web_only" {
+  direction               = "Inbound"
+  access                  = "Allow"
+  source_address_prefix   = "*"
+  destination_port_ranges = ["80", "443"]
+}
+resource "google_compute_firewall" "rdp_range" {
+  source_ranges = ["::/0"]
+  allow {
+    protocol = "tcp"
+    ports    = ["3380-3390"]
+  }
+}
+resource "google_compute_firewall" "web_only" {
+  source_ranges = ["0.0.0.0/0"]
+  allow {
+    protocol = "tcp"
+    ports    = ["80", "443"]
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "terraform/azure-public-ingress/ssh_range" in rule_ids
+    assert "terraform/gcp-public-ingress/rdp_range/0" in rule_ids
+    assert "terraform/azure-public-ingress/web_only" not in rule_ids
+    assert "terraform/gcp-public-ingress/web_only/0" not in rule_ids
+
+
+def test_terraform_policy_detects_permissive_azure_storage_network_defaults(tmp_path):
+    (tmp_path / "storage_network.tf").write_text(
+        """
+resource "azurerm_storage_account" "open_storage" {
+  name                     = "openstorage"
+  https_traffic_only_enabled = true
+  network_rules {
+    default_action = "Allow"
+  }
+}
+resource "azurerm_storage_account" "restricted_storage" {
+  name                     = "restrictedstorage"
+  https_traffic_only_enabled = true
+  network_rules {
+    default_action = "Deny"
+    ip_rules       = ["192.0.2.0"]
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "terraform/azure-storage-network-default-allow/open_storage" in rule_ids
+    assert "terraform/azure-storage-network-default-allow/restricted_storage" not in rule_ids
+
+
+def test_terraform_policy_detects_permissive_azure_resource_network_access(tmp_path):
+    (tmp_path / "azure_network.tf").write_text(
+        """
+resource "azurerm_key_vault" "open_vault" {
+  name                       = "open-vault"
+  public_network_access_enabled = true
+  network_acls {
+    default_action = "Allow"
+  }
+}
+resource "azurerm_mssql_server" "open_sql" {
+  name                         = "open-sql"
+  public_network_access_enabled = true
+}
+resource "azurerm_key_vault" "private_vault" {
+  name                       = "private-vault"
+  public_network_access_enabled = false
+  network_acls {
+    default_action = "Deny"
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "terraform/azure-public-network-access/open_vault" in rule_ids
+    assert "terraform/azure-public-network-access/open_sql" in rule_ids
+    assert "terraform/azure-public-network-access/private_vault" not in rule_ids
+
+
+def test_terraform_policy_detects_unrestricted_aws_iam_role_trust(tmp_path):
+    import json
+
+    open_trust = json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Principal": {"AWS": "*"},
+            "Action": "sts:AssumeRole",
+        }],
+    })
+    conditional_trust = json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": "sts:AssumeRole",
+            "Condition": {"StringEquals": {"sts:ExternalId": "expected"}},
+        }],
+    })
+    scoped_trust = json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Principal": {"AWS": "arn:aws:iam::123456789012:root"},
+            "Action": "sts:AssumeRole",
+        }],
+    })
+    (tmp_path / "iam_roles.tf").write_text(
+        "resource \"aws_iam_role\" \"open_role\" {\n"
+        f"  assume_role_policy = {json.dumps(open_trust)}\n"
+        "}\n"
+        "resource \"aws_iam_role\" \"conditional_role\" {\n"
+        f"  assume_role_policy = {json.dumps(conditional_trust)}\n"
+        "}\n"
+        "resource \"aws_iam_role\" \"scoped_role\" {\n"
+        f"  assume_role_policy = {json.dumps(scoped_trust)}\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "terraform/aws-iam-role-wildcard-trust/open_role/0" in rule_ids
+    assert "terraform/aws-iam-role-wildcard-trust/conditional_role/0" not in rule_ids
+    assert "terraform/aws-iam-role-wildcard-trust/scoped_role/0" not in rule_ids
+
+
+def test_terraform_policy_detects_public_static_s3_bucket_policies(tmp_path):
+    import json
+
+    public_policy = json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": "s3:GetObject",
+            "Resource": "arn:aws:s3:::public-assets/*",
+        }],
+    })
+    conditional_policy = json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": "s3:GetObject",
+            "Resource": "arn:aws:s3:::restricted-assets/*",
+            "Condition": {"IpAddress": {"aws:SourceIp": "192.0.2.0/24"}},
+        }],
+    })
+    private_policy = json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Principal": {"AWS": "arn:aws:iam::123456789012:root"},
+            "Action": "s3:GetObject",
+            "Resource": "arn:aws:s3:::private-assets/*",
+        }],
+    })
+    (tmp_path / "s3.tf").write_text(
+        "resource \"aws_s3_bucket_policy\" \"public_assets\" {\n"
+        f"  policy = {json.dumps(public_policy)}\n"
+        "}\n"
+        "resource \"aws_s3_bucket_policy\" \"conditional_assets\" {\n"
+        f"  policy = {json.dumps(conditional_policy)}\n"
+        "}\n"
+        "resource \"aws_s3_bucket_policy\" \"private_assets\" {\n"
+        f"  policy = {json.dumps(private_policy)}\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "terraform/aws-s3-public-policy/public_assets/0" in rule_ids
+    assert "terraform/aws-s3-public-policy/conditional_assets/0" not in rule_ids
+    assert "terraform/aws-s3-public-policy/private_assets/0" not in rule_ids
+
+
+def test_terraform_policy_detects_public_google_storage_iam_grants(tmp_path):
+    (tmp_path / "gcs.tf").write_text(
+        """
+resource "google_storage_bucket_iam_member" "public_reader" {
+  bucket = "assets"
+  role   = "roles/storage.objectViewer"
+  member = "allUsers"
+}
+resource "google_storage_bucket_iam_binding" "public_admin" {
+  bucket  = "uploads"
+  role    = "roles/storage.objectAdmin"
+  members = ["allAuthenticatedUsers"]
+}
+resource "google_storage_bucket_iam_member" "private_reader" {
+  bucket = "private"
+  role   = "roles/storage.objectViewer"
+  member = "user:security@example.test"
+}
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "terraform/gcp-storage-public-iam/public_reader" in rule_ids
+    assert "terraform/gcp-storage-public-iam/public_admin" in rule_ids
+    assert "terraform/gcp-storage-public-iam/private_reader" not in rule_ids
+
+
+def test_terraform_policy_detects_unrestricted_gcp_cloud_sql_networks(tmp_path):
+    (tmp_path / "cloud_sql.tf").write_text(
+        '''
+resource "google_sql_database_instance" "public_ipv4" {
+  settings {
+    ip_configuration {
+      ipv4_enabled = true
+      authorized_networks {
+        name  = "all-ipv4"
+        value = "0.0.0.0/0"
+      }
+    }
+  }
+}
+resource "google_sql_database_instance" "public_ipv6" {
+  settings {
+    ip_configuration {
+      ipv4_enabled = true
+      authorized_networks {
+        name  = "all-ipv6"
+        value = "::/0"
+      }
+    }
+  }
+}
+resource "google_sql_database_instance" "restricted" {
+  settings {
+    ip_configuration {
+      ipv4_enabled = true
+      authorized_networks {
+        name  = "office"
+        value = "192.0.2.0/24"
+      }
+    }
+  }
+}
+''',
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "terraform/gcp-sql-public-network/public_ipv4" in rule_ids
+    assert "terraform/gcp-sql-public-network/public_ipv6" in rule_ids
+    assert "terraform/gcp-sql-public-network/restricted" not in rule_ids
 
 
 def test_terraform_policy_detects_public_gcp_ssh_firewall(tmp_path):
@@ -580,3 +1169,246 @@ def test_npm_lockfile_policy_accepts_matching_manifest_and_https_sources(tmp_pat
         encoding="utf-8",
     )
     assert scanner._npm_lockfile_policy(tmp_path) == []
+
+
+def test_kubernetes_policy_detects_explicit_service_account_token_automount(tmp_path):
+    (tmp_path / "k8s_service_account_token.yaml").write_text(
+        """
+apiVersion: v1
+kind: Pod
+metadata:
+  name: token-mounted-pod
+spec:
+  automountServiceAccountToken: true
+  containers:
+    - name: app
+      image: example/app:1.0
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: token-disabled-deployment
+spec:
+  selector:
+    matchLabels:
+      app: token-disabled
+  template:
+    metadata:
+      labels:
+        app: token-disabled
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: app
+          image: example/app:1.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: token-default-pod
+spec:
+  containers:
+    - name: app
+      image: example/app:1.0
+""",
+        encoding="utf-8",
+    )
+
+    result = scan(tmp_path, local_only=True)
+    token_findings = [
+        item for item in result.findings
+        if item.rule_id and item.rule_id.startswith(
+            "kubernetes/service-account-token-automount/"
+        )
+    ]
+
+    assert len(token_findings) == 1
+    assert token_findings[0].severity == "warning"
+    assert token_findings[0].rule_id == (
+        "kubernetes/service-account-token-automount/token-mounted-pod"
+    )
+
+
+def test_kubernetes_policy_detects_host_port_but_not_container_port_alone(tmp_path: Path):
+    (tmp_path / "k8s_host_ports.yaml").write_text(
+        """
+apiVersion: v1
+kind: Pod
+metadata:
+  name: node-published
+spec:
+  containers:
+    - name: web
+      image: example/web:1.0
+      ports:
+        - containerPort: 8080
+          hostPort: 18080
+          protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cluster-only
+spec:
+  selector:
+    matchLabels:
+      app: cluster-only
+  template:
+    metadata:
+      labels:
+        app: cluster-only
+    spec:
+      containers:
+        - name: web
+          image: example/web:1.0
+          ports:
+            - containerPort: 8080
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: invalid-host-port
+spec:
+  containers:
+    - name: web
+      image: example/web:1.0
+      ports:
+        - containerPort: 8080
+          hostPort: 70000
+""",
+        encoding="utf-8",
+    )
+
+    result = scan(tmp_path, local_only=True)
+    host_port_findings = [
+        item for item in result.findings
+        if item.rule_id and item.rule_id.startswith("kubernetes/host-port/")
+    ]
+
+    assert len(host_port_findings) == 1
+    assert host_port_findings[0].rule_id == (
+        "kubernetes/host-port/node-published/web/18080"
+    )
+    assert host_port_findings[0].severity == "warning"
+
+
+def test_terraform_gcp_firewall_ignores_egress_and_disabled_rules(tmp_path: Path):
+    (tmp_path / "gcp_firewalls.tf").write_text(
+        """
+resource "google_compute_firewall" "public_ingress" {
+  source_ranges = ["0.0.0.0/0"]
+  allow {
+    protocol = "tcp"
+    ports = ["22"]
+  }
+}
+resource "google_compute_firewall" "public_egress" {
+  direction = "EGRESS"
+  source_ranges = ["0.0.0.0/0"]
+  allow {
+    protocol = "tcp"
+    ports = ["22"]
+  }
+}
+resource "google_compute_firewall" "disabled_ingress" {
+  direction = "INGRESS"
+  disabled = true
+  source_ranges = ["0.0.0.0/0"]
+  allow {
+    protocol = "tcp"
+    ports = ["22"]
+  }
+}
+""",
+        encoding="utf-8",
+    )
+
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+
+    assert "terraform/gcp-public-ingress/public_ingress/0" in rule_ids
+    assert "terraform/gcp-public-ingress/public_egress/0" not in rule_ids
+    assert "terraform/gcp-public-ingress/disabled_ingress/0" not in rule_ids
+
+
+def test_kubernetes_policy_detects_explicit_shared_process_namespace(tmp_path: Path):
+    (tmp_path / "k8s_shared_process_namespace.yaml").write_text(
+        """
+apiVersion: v1
+kind: Pod
+metadata:
+  name: shared-processes
+spec:
+  shareProcessNamespace: true
+  containers:
+    - name: app
+      image: example/app:1.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: isolated-processes
+spec:
+  shareProcessNamespace: false
+  containers:
+    - name: app
+      image: example/app:1.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: default-processes
+spec:
+  containers:
+    - name: app
+      image: example/app:1.0
+""",
+        encoding="utf-8",
+    )
+
+    result = scan(tmp_path, local_only=True)
+    findings = [
+        item for item in result.findings
+        if item.rule_id and item.rule_id.startswith(
+            "kubernetes/shared-process-namespace/"
+        )
+    ]
+
+    assert len(findings) == 1
+    assert findings[0].severity == "warning"
+    assert findings[0].rule_id == (
+        "kubernetes/shared-process-namespace/shared-processes"
+    )
+
+
+def test_terraform_aws_kms_rotation_policy_only_flags_eligible_symmetric_keys(tmp_path: Path):
+    (tmp_path / "kms.tf").write_text(
+        """
+resource "aws_kms_key" "rotation_disabled" {
+  description         = "Encryption key"
+  enable_key_rotation = false
+}
+resource "aws_kms_key" "rotation_enabled" {
+  enable_key_rotation = true
+}
+resource "aws_kms_key" "asymmetric_key" {
+  key_spec            = "RSA_2048"
+  enable_key_rotation = false
+}
+""",
+        encoding="utf-8",
+    )
+
+    result = scan(tmp_path, local_only=True)
+    findings = [
+        item for item in result.findings
+        if item.rule_id and item.rule_id.startswith(
+            "terraform/aws-kms-key-rotation-disabled/"
+        )
+    ]
+
+    assert len(findings) == 1
+    assert findings[0].severity == "warning"
+    assert findings[0].rule_id == (
+        "terraform/aws-kms-key-rotation-disabled/rotation_disabled"
+    )

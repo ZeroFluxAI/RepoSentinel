@@ -27,15 +27,32 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Scan the working tree and Git history for secrets.
 - [x] Audit Python requirements and npm lockfiles.
 - [x] Add initial Dockerfile hardening checks.
+- [x] Evaluate the final Docker build stage's runtime user independently from builder-stage USER instructions.
+- [x] Warn when Docker base images use mutable tags instead of immutable digests.
 - [x] Add initial Kubernetes workload security checks.
+- [x] Detect Kubernetes containers explicitly granted all Linux capabilities.
+- [x] Detect explicitly enabled Kubernetes service-account token automount; do not flag omitted/default or explicitly disabled settings.
+- [x] Detect explicit Kubernetes hostPort publication with valid numeric port bounds; warn for node-level exposure without assuming internet reachability.
+- [x] Detect Kubernetes hostNetwork, hostPID/hostIPC, hostPath volumes, explicit effective UID 0, Unconfined seccomp profiles, Unmasked proc mounts, and Windows HostProcess containers; honor container-level security-context overrides.
+- [x] Detect explicitly enabled Kubernetes Pod process-namespace sharing; leave omitted/default and explicitly disabled settings unflagged.
 - [x] Generate a manifest-derived CycloneDX 1.5 SBOM for supported Python and npm manifests/lockfiles.
 - [x] Validate generated CycloneDX 1.5 JSON against the official strict schema.
 - [x] Add SPDX 2.3 JSON output from the supported Python and npm dependency inputs.
 - [x] Add OSV-Scanner v2 vulnerability intelligence for supported ecosystems with normalized findings, safe paths, and explicit network-data-sharing documentation.
-- [ ] Add additional native SBOM extractors (for example, pnpm/yarn and Go/Rust lockfiles).
+- [x] Add additional native SBOM extractors for pnpm/Yarn and Go/Rust lockfiles.
 - [x] Add initial structural Terraform checks for public AWS ingress, S3 ACLs/public-access blocks, wildcard IAM grants, public RDS, unencrypted RDS/EBS storage, and EC2 public IP assignment.
 - [x] Add initial Azure Storage/NSG and GCP firewall Terraform checks.
 - [ ] Expand cloud-provider resource coverage and validate policies against provider schemas.
+- [x] Detect Azure NSG public network access and permissive network ACL defaults for supported Key Vault, SQL Server, and Cosmos DB resources.
+- [x] Detect Azure Storage accounts with permissive network-rule default actions.
+- [x] Detect Azure NSG public ingress through singular/plural source-prefix fields, including IPv6 any-source ranges.
+- [x] Detect SSH/RDP exposure inside Azure NSG and GCP firewall port ranges while avoiding unrelated web-only ranges.
+- [x] Exclude disabled and egress-only Google Cloud firewall rules from public-ingress findings.
+- [x] Detect public Google Cloud Storage IAM member/binding grants for object-read and administrative roles.
+- [x] Detect unrestricted IPv4/IPv6 authorized networks on public-IP-enabled Google Cloud SQL instances.
+- [x] Detect unconditional public principals in static AWS S3 bucket policies; conditional and non-public principals are not flagged by this check.
+- [x] Detect unconditional wildcard AWS principals in static IAM role trust policies; condition-restricted and account-scoped principals are excluded.
+- [x] Warn when eligible symmetric AWS KMS encryption keys explicitly disable automatic rotation; exclude asymmetric key specs.
 - [x] Expand Python SBOM inputs to requirements text files, PEP 621 dependencies, Poetry/uv/PDM lockfiles, and Pipfile.lock (npm package-lock remains supported).
 - [x] Add explicit opt-in Trivy container image vulnerability scanning with normalized findings.
 - [ ] Add image digest/signature provenance verification and policy enforcement.
@@ -50,12 +67,15 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Add deterministic versioned fingerprint baselines and regression-only scans.
 - [x] Add rule-specific remediation guidance to text, JSON, and SARIF output.
 - [x] Add a preview-only, default-deny patch for workflows missing top-level permissions.
+- [x] Deduplicate workflow permission previews, skip non-mapping YAML documents, and prevent preview artifacts from overwriting existing repository files; allow refresh of valid RepoSentinel preview artifacts.
 - [ ] Expand safe fix previews to other rules only where changes can be generated without guessing application-specific values.
 - [x] Add strict, balanced, and baseline policy profiles with distinct severity and regression-gate behavior.
 - [x] Add actionable/suppressed/baseline scan summary counts and escaped GitHub Actions annotations for new findings.
 - [x] Add regression tests for suppression expiry, baseline integrity, stale entries, and SARIF baseline states.
 
 - [x] Add a versioned, transparent observed-risk index to JSON and HTML reports; suppressed findings are excluded and baseline findings remain counted.
+- [x] Add escaped GitHub Actions priority annotations for new evidence-backed risk candidates, excluding baseline-only candidates and paths outside the scanned repository.
+- [x] Extend opt-in Slack summaries with aggregate candidate counts and highest priority while keeping candidate paths and evidence private.
 
 ## Phase 4 — Platform architecture
 
