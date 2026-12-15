@@ -40,6 +40,14 @@ Run built-in policy checks for GitHub Actions workflows, Dockerfiles, Kubernetes
 reposentinel scan . --local-only
 ```
 
+Generate a preview-only patch for workflows missing top-level permissions:
+
+```bash
+reposentinel scan . --fix-preview fix-preview.json
+```
+
+The artifact contains a unified diff that adds `permissions: {}` (deny-by-default). It does not modify source files and does not guess which scopes the workflow needs; review the workflow and add only required permissions before applying a change.
+
 Findings include rule-specific remediation guidance where a rule has a reviewed recommendation. Guidance is advisory; RepoSentinel does not edit files automatically. Findings include a stable fingerprint derived from the check, rule, path, and line. Duplicate findings with the same identity are collapsed within each scan. SARIF output carries the same identity as a partial fingerprint.
 
 Suppress only an exact finding fingerprint, with a documented reason and expiry, in `.reposentinel.toml`:
