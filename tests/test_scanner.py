@@ -91,6 +91,7 @@ def test_pip_audit_parser_emits_one_finding_per_vulnerability():
     findings = _parse_pip_audit(subprocess.CompletedProcess([], 1, json.dumps(payload), ""))
     assert len(findings) == 2
     assert "demo-package" in findings[0].title
+    assert findings[0].severity == "warning"
     assert "CVE-2025-1234" in findings[0].message
     assert "1.2" in findings[0].message
 
