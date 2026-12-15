@@ -40,6 +40,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Detect Azure NSG public ingress through singular/plural source-prefix fields, including IPv6 any-source ranges.
 - [x] Detect SSH/RDP exposure inside Azure NSG and GCP firewall port ranges while avoiding unrelated web-only ranges.
 - [x] Detect public Google Cloud Storage IAM member/binding grants for object-read and administrative roles.
+- [x] Detect unconditional public principals in static AWS S3 bucket policies; conditional and non-public principals are not flagged by this check.
 - [x] Expand Python SBOM inputs to requirements text files, PEP 621 dependencies, Poetry/uv/PDM lockfiles, and Pipfile.lock (npm package-lock remains supported).
 - [x] Add explicit opt-in Trivy container image vulnerability scanning with normalized findings.
 - [ ] Add image digest/signature provenance verification and policy enforcement.
