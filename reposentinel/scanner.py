@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 import yaml
+import hcl2
 
 from .config import load_config
 from .models import Finding, ScanResult
@@ -489,6 +490,122 @@ def _kubernetes_policy(root: Path) -> list[Finding]:
 
 
 
+
+def _terraform_policy(root: Path) -> list[Finding]:
+    """Inspect Terraform resources for high-signal public-access and privilege risks."""
+    excluded = {".git", ".venv", "venv", "__pycache__", "node_modules", ".terraform"}
+    candidates = [
+        path for path in root.rglob("*.tf")
+        if not any(part in excluded for part in path.relative_to(root).parts)
+    ]
+    findings = []
+    for manifest in sorted(candidates):
+        try:
+            document = hcl2.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError):
+            findings.append(Finding(
+                "terraform-policy", "warning", "Terraform file unreadable",
+                "Could not read Terraform source as UTF-8.", str(manifest),
+                rule_id="terraform/unreadable",
+            ))
+            continue
+        except Exception:
+            findings.append(Finding(
+                "terraform-policy", "warning", "Terraform syntax could not be parsed",
+                "The Terraform file could not be parsed; policy coverage for this file is incomplete.",
+                str(manifest), rule_id="terraform/invalid-hcl",
+            ))
+            continue
+
+        for block in document.get("resource", []) or []:
+            if not isinstance(block, dict):
+                continue
+            for resource_type, instances in block.items():
+                if not isinstance(instances, dict):
+                    continue
+                for resource_name, attributes in instances.items():
+                    if not isinstance(attributes, dict):
+                        continue
+                    identity = f"{resource_type}/{resource_name}"
+
+                    if resource_type in {"aws_s3_bucket", "aws_s3_bucket_acl"}:
+                        acl = attributes.get("acl")
+                        if isinstance(acl, str) and acl.lower() in {
+                            "public-read", "public-read-write", "authenticated-read"
+                        }:
+                            findings.append(Finding(
+                                "terraform-policy", "high", f"{identity} has a public S3 ACL",
+                                "Remove public ACL access and prefer S3 Block Public Access with least-privilege bucket policies.",
+                                str(manifest), rule_id=f"terraform/s3-public-acl/{resource_name}",
+                            ))
+
+                    if resource_type == "aws_security_group":
+                        ingress_rules = attributes.get("ingress", []) or []
+                        if isinstance(ingress_rules, dict):
+                            ingress_rules = [ingress_rules]
+                        for index, rule in enumerate(ingress_rules):
+                            if not isinstance(rule, dict):
+                                continue
+                            cidrs = rule.get("cidr_blocks", []) or []
+                            ipv6_cidrs = rule.get("ipv6_cidr_blocks", []) or []
+                            if isinstance(cidrs, str):
+                                cidrs = [cidrs]
+                            if isinstance(ipv6_cidrs, str):
+                                ipv6_cidrs = [ipv6_cidrs]
+                            public = any(value in {"0.0.0.0/0", "::/0"} for value in [*cidrs, *ipv6_cidrs])
+                            if not public:
+                                continue
+                            protocol = str(rule.get("protocol", "")).lower()
+                            try:
+                                start = int(rule.get("from_port", -1))
+                                end = int(rule.get("to_port", -1))
+                            except (TypeError, ValueError):
+                                start, end = -1, -1
+                            exposed = protocol == "-1" or (
+                                start <= end and (
+                                    start == 0 and end == 65535
+                                    or any(start <= port <= end for port in (22, 3389))
+                                )
+                            )
+                            if exposed:
+                                findings.append(Finding(
+                                    "terraform-policy", "high",
+                                    f"{identity} exposes sensitive ingress publicly",
+                                    "A security-group ingress rule exposes SSH, RDP, or all protocols to the internet. Restrict source CIDRs.",
+                                    str(manifest),
+                                    rule_id=f"terraform/aws-public-ingress/{resource_name}/{index}",
+                                ))
+
+                    if resource_type == "aws_instance" and attributes.get("associate_public_ip_address") is True:
+                        findings.append(Finding(
+                            "terraform-policy", "warning", f"{identity} assigns a public IP",
+                            "Verify the instance requires direct internet reachability; prefer private subnets and controlled egress.",
+                            str(manifest), rule_id=f"terraform/aws-public-ip/{resource_name}",
+                        ))
+
+                    if resource_type == "aws_iam_policy":
+                        policy = attributes.get("policy")
+                        statements = policy.get("Statement", []) if isinstance(policy, dict) else []
+                        if isinstance(statements, dict):
+                            statements = [statements]
+                        if isinstance(statements, list):
+                            for index, statement in enumerate(statements):
+                                if not isinstance(statement, dict) or str(statement.get("Effect", "")).lower() != "allow":
+                                    continue
+                                actions = statement.get("Action", [])
+                                resources = statement.get("Resource", [])
+                                actions = [actions] if isinstance(actions, str) else actions
+                                resources = [resources] if isinstance(resources, str) else resources
+                                if "*" in actions and "*" in resources:
+                                    findings.append(Finding(
+                                        "terraform-policy", "high",
+                                        f"{identity} grants wildcard IAM access",
+                                        "An IAM policy allows every action on every resource. Scope actions and resources explicitly.",
+                                        str(manifest),
+                                        rule_id=f"terraform/aws-iam-wildcard/{resource_name}/{index}",
+                                    ))
+    return findings
+
 def _load_gitleaks_report(report_path: Path, check: str) -> tuple[list[Finding], bool]:
     """Load a Gitleaks report and fail closed when it is missing or malformed."""
     try:
@@ -526,6 +643,10 @@ def scan(root: Path, local_only: bool = False) -> ScanResult:
     if checks.get("kubernetes_policy", True):
         result.findings.extend(_kubernetes_policy(root))
         result.checks["kubernetes-policy"] = "completed"
+
+    if checks.get("terraform_policy", True):
+        result.findings.extend(_terraform_policy(root))
+        result.checks["terraform-policy"] = "completed"
 
     if local_only:
         result.deduplicate_findings()
