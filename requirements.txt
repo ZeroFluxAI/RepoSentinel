@@ -1,5 +1,5 @@
 # Runtime dependencies mirrored from pyproject.toml for pip-audit and deployments.
 PyYAML>=6.0.2
 packaging>=24.0
-python-hcl2>=4.3.5
+python-hcl2>=8.0
 tomli>=2.0; python_version < '3.11'
