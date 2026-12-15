@@ -1,0 +1,26 @@
+"""Configuration loading with safe defaults."""
+
+from pathlib import Path
+import tomllib
+
+DEFAULTS = {
+    "scan": {"exclude": [".git", ".venv", "venv", "__pycache__", "node_modules", "dist", "build"]},
+    "checks": {"local_policy": True, "gitleaks": True, "semgrep": True, "pip_audit": True},
+    "policy": {
+        "reject_write_all_workflow_permissions": True,
+        "require_explicit_workflow_permissions": True,
+    },
+}
+
+
+def load_config(root: Path) -> dict:
+    config = {section: values.copy() for section, values in DEFAULTS.items()}
+    path = root / ".reposentinel.toml"
+    if not path.is_file():
+        return config
+    with path.open("rb") as handle:
+        supplied = tomllib.load(handle)
+    for section, values in supplied.items():
+        if isinstance(values, dict) and section in config:
+            config[section].update(values)
+    return config
