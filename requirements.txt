@@ -3,4 +3,4 @@ PyYAML>=6.0.2
 packaging>=24.0
 python-hcl2>=8.0
 cyclonedx-python-lib[validation]>=11.0,<12
-tomli>=2.0; python_version < '3.11'
+tomli>=2.5.0; python_version < '3.11'
