@@ -84,3 +84,29 @@ def test_cli_fail_on_new_returns_one_for_new_finding(tmp_path, monkeypatch):
         "reposentinel", "scan", ".", "--baseline", str(baseline), "--fail-on-new", "--format", "json"
     ])
     assert cli.main() == 1
+
+
+def test_removed_finding_is_reported_as_stale_baseline_entry(tmp_path):
+    original = _result()
+    path = tmp_path / "baseline.json"
+    write_baseline(original, path)
+    current = ScanResult(target=".", findings=[])
+    assert apply_baseline(current, path) == 0
+    assert any(item.rule_id == "baseline/stale/" + original.findings[0].fingerprint[:12]
+               for item in current.findings)
+
+
+def test_sarif_marks_existing_and_new_findings_against_baseline(tmp_path):
+    from reposentinel.cli import _sarif_report
+
+    result = _result()
+    path = tmp_path / "baseline.json"
+    write_baseline(result, path)
+    result.findings.append(Finding(
+        "terraform", "high", "New issue", "Fix it.", "new.tf", 8, "terraform/new"
+    ))
+    apply_baseline(result, path)
+    sarif = _sarif_report(result)
+    states = {item["ruleId"]: item.get("baselineState") for item in sarif["runs"][0]["results"]}
+    assert states["terraform/public"] == "unchanged"
+    assert states["terraform/new"] == "new"
