@@ -1,5 +1,5 @@
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 from reposentinel.scanner import _parse_gitleaks, _parse_pip_audit, scan
 
