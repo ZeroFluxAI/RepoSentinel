@@ -92,6 +92,8 @@ Export normalized findings as JSON:
 reposentinel scan . --format json --output report.json
 ```
 
+The future service API contract is in `openapi.yaml` (OpenAPI 3.1). It accepts registered repository IDs rather than arbitrary filesystem paths or clone URLs. The API is not deployed; authentication, authorization, worker isolation, and storage controls remain future implementation work.
+
 ## Exit codes
 
 - `0`: no actionable findings were reported (informational notes may still be present).
