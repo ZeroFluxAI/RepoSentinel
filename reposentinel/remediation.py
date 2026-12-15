@@ -42,6 +42,8 @@ def remediation_for(finding: Finding) -> str | None:
         return "Review the advisory and upgrade the affected dependency to a listed fixed version where available; run tests and regenerate dependency locks."
     if finding.check == "npm-audit":
         return "Review the advisory and upgrade the affected package to a non-vulnerable compatible version; review the resulting lockfile diff and run tests."
+    if finding.check == "trivy-image":
+        return "Upgrade the affected image package or rebuild from a maintained base image; pin the resulting image digest and rescan before deployment."
     if finding.check == "semgrep":
         return "Review the Semgrep rule and affected code context, then apply the rule's secure coding recommendation and add a regression test."
     return None
