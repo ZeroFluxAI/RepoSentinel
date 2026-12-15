@@ -78,7 +78,8 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Add operational runbooks for CI monitoring, scan failures, finding triage, evidence handling, and release operations.
 - [x] Add tag-triggered GitHub release automation with isolated build/release permissions, test/lint gates, and wheel/source archive verification.
 - [x] Refresh the threat model for image scanning, supply-chain pinning, suppressions, baselines, fix previews, and service foundations.
-- [ ] Complete an independent security review and release readiness checklist.
+- [x] Create a release readiness checklist with explicit blockers and verification evidence.
+- [ ] Complete an independent security review and clear all release-readiness blockers.
 
 ## SBOM scope
 
