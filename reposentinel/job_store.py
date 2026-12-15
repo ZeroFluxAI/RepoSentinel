@@ -328,14 +328,21 @@ class ScanJobStore:
                 raise ValueError(f"Invalid scan summary count: {field}.")
             normalized[field] = value
         with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
             updated = connection.execute(
                 """UPDATE scans SET status = 'succeeded', completed_at = ?, summary_json = ?
                    WHERE scan_id = ? AND tenant_id = ? AND status = 'running'""",
                 (_now(), json.dumps(normalized, sort_keys=True), scan_id, tenant_id),
             )
             if updated.rowcount != 1:
+                connection.rollback()
                 raise InvalidTransition("Only a running scan owned by this tenant can succeed.")
             row = connection.execute("SELECT * FROM scans WHERE scan_id = ?", (scan_id,)).fetchone()
+            self._write_audit(
+                connection, tenant_id, row["worker_id"] or "system", "scan.succeeded",
+                "scan", scan_id, normalized,
+            )
+            connection.commit()
             return self._scan_dict(row)
 
     def fail_scan(self, tenant_id: str, scan_id: str, error_code: str) -> dict:
