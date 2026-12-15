@@ -491,3 +491,18 @@ def test_project_github_workflows_pin_all_external_actions(tmp_path):
                 continue
             reference = action.rsplit("@", 1)[1] if "@" in action else ""
             assert re.fullmatch(r"[0-9a-fA-F]{40}", reference), action
+
+def test_security_workflow_schedules_scans_and_isolates_sarif_write_permission():
+    import yaml
+
+    repository = Path(__file__).resolve().parents[1]
+    workflow = yaml.safe_load(
+        (repository / ".github" / "workflows" / "security.yml").read_text(encoding="utf-8")
+    )
+    triggers = workflow.get("on", workflow.get(True, {}))
+    assert triggers["schedule"][0]["cron"] == "17 3 * * 1"
+    jobs = workflow["jobs"]
+    assert jobs["scan"]["permissions"] == {"contents": "read"}
+    assert jobs["upload-sarif"]["permissions"] == {"security-events": "write"}
+    assert "reposentinel.sarif" in jobs["scan"]["steps"][-1]["run"]
+    assert any(step.get("name") == "Upload RepoSentinel SARIF" for step in jobs["upload-sarif"]["steps"])
