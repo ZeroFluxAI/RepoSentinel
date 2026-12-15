@@ -364,6 +364,9 @@ def scan(root: Path, local_only: bool = False) -> ScanResult:
                                     result.findings.append(finding)
                                 result.checks["gitleaks-history"] = "completed"
 
+    if not checks.get("gitleaks", True) and checks.get("gitleaks_history", True):
+        result.checks["gitleaks-history"] = "skipped: Gitleaks check is disabled"
+
     if checks.get("semgrep", True):
         executable = shutil.which("semgrep")
         if not executable:
