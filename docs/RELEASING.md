@@ -21,9 +21,11 @@ RepoSentinel releases are built by GitHub Actions from version tags. The workflo
 
 - The build job has read-only repository permissions and does not receive a write-capable release token.
 - The release job does not check out the repository or execute project build code. It downloads only the artifacts produced by the successful build job.
-- The release job receives `contents: write` only to create the GitHub release.
+- The release job receives `contents: write` only to create the GitHub release and `attestations: read` to verify the build provenance.
+- The build job uses the pinned `actions/attest` action to create Sigstore-signed SLSA build provenance for the wheel and source distribution. It requires `id-token: write`, `attestations: write`, and `artifact-metadata: write`.
+- Before publishing, the isolated release job verifies each downloaded distribution with `gh attestation verify` against this repository. A failed or missing attestation blocks publication.
 - The workflow does not publish to PyPI or any other package registry. Trusted publishing must be designed and configured separately.
-- A GitHub release is not a signed provenance attestation. Artifact signing, provenance verification, and independent review remain future work.
+- Artifact attestations establish build provenance, not that the software is vulnerability-free. Independent security review remains required.
 
 ## Manual dispatch
 
