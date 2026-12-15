@@ -446,6 +446,37 @@ resource "google_compute_firewall" "web_only" {
     assert "terraform/gcp-public-ingress/web_only/0" not in rule_ids
 
 
+def test_terraform_policy_detects_permissive_azure_resource_network_access(tmp_path):
+    (tmp_path / "azure_network.tf").write_text(
+        """
+resource "azurerm_key_vault" "open_vault" {
+  name                       = "open-vault"
+  public_network_access_enabled = true
+  network_acls {
+    default_action = "Allow"
+  }
+}
+resource "azurerm_mssql_server" "open_sql" {
+  name                         = "open-sql"
+  public_network_access_enabled = true
+}
+resource "azurerm_key_vault" "private_vault" {
+  name                       = "private-vault"
+  public_network_access_enabled = false
+  network_acls {
+    default_action = "Deny"
+  }
+}
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "terraform/azure-public-network-access/open_vault" in rule_ids
+    assert "terraform/azure-public-network-access/open_sql" in rule_ids
+    assert "terraform/azure-public-network-access/private_vault" not in rule_ids
+
+
 def test_terraform_policy_detects_public_google_storage_iam_grants(tmp_path):
     (tmp_path / "gcs.tf").write_text(
         """
