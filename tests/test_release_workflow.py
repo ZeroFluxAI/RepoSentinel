@@ -8,8 +8,10 @@ def test_release_workflow_uses_pinned_actions_and_separated_permissions():
     root = Path(__file__).resolve().parents[1]
     workflow = yaml.safe_load((root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8"))
     jobs = workflow["jobs"]
-    assert jobs["build"]["permissions"] == {"contents": "read"}
-    assert jobs["release"]["permissions"] == {"contents": "write"}
+    assert jobs["build"]["permissions"] == {
+        "contents": "read", "id-token": "write", "attestations": "write", "artifact-metadata": "write"
+    }
+    assert jobs["release"]["permissions"] == {"contents": "write", "attestations": "read"}
     assert jobs["release"]["needs"] == "build"
 
     references = []
@@ -30,3 +32,17 @@ def test_release_workflow_builds_before_creating_release_without_checkout_in_wri
     assert {"Run test suite", "Run lint", "Build wheel and source distribution"} <= build_names
     assert all("checkout" not in step.get("uses", "") for step in release_steps)
     assert any("gh release create" in step.get("run", "") for step in release_steps)
+
+
+def test_release_workflow_attests_built_artifacts_and_verifies_before_publishing():
+    root = Path(__file__).resolve().parents[1]
+    workflow = yaml.safe_load((root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8"))
+    build_steps = workflow["jobs"]["build"]["steps"]
+    release_steps = workflow["jobs"]["release"]["steps"]
+    attest = next(step for step in build_steps if step.get("name") == "Generate signed SLSA build provenance")
+    assert attest["uses"].startswith("actions/attest@")
+    assert attest["with"]["subject-path"] == "dist/*"
+    verify_index = next(i for i, step in enumerate(release_steps) if step.get("name") == "Verify signed build provenance")
+    publish_index = next(i for i, step in enumerate(release_steps) if step.get("name") == "Create release with build artifacts")
+    assert verify_index < publish_index
+    assert "gh attestation verify" in release_steps[verify_index]["run"]
