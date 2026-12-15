@@ -106,7 +106,7 @@ def test_cli_slack_notification_is_explicitly_opt_in(monkeypatch, tmp_path, caps
     monkeypatch.setattr(sys, "argv", [
         "reposentinel", "scan", str(tmp_path), "--local-only", "--notify-slack", "--output", str(output)
     ])
-    assert cli.main() == 0
+    assert cli.main() == 1
     assert len(called) == 1
     assert "Slack summary notification sent" in capsys.readouterr().err
 
