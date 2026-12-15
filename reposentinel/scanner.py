@@ -501,6 +501,14 @@ def _dockerfile_policy(root: Path, strict: bool = False) -> list[Finding]:
                             "Use an explicit version tag or immutable digest instead of an implicit/latest tag.",
                             str(dockerfile), line_number, "dockerfile/unpinned-base-image",
                         ))
+                    elif "$" not in image and ":" in final_component:
+                        findings.append(Finding(
+                            "dockerfile-policy", "warning",
+                            "Container base image uses a mutable tag",
+                            "Image tags can be moved or replaced. Pin the base image to a verified immutable sha256 digest and review its provenance.",
+                            str(dockerfile), line_number,
+                            "dockerfile/mutable-base-image",
+                        ))
             if upper.startswith("ADD ") and any(
                 token.lower().startswith(("http://", "https://")) for token in line.split()[1:]
             ):
