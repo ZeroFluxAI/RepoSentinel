@@ -1,5 +1,7 @@
 """Shared finding and scan result models."""
 
+import hashlib
+import json
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -14,8 +16,20 @@ class Finding:
     line: int | None = None
     rule_id: str | None = None
 
+    @property
+    def fingerprint(self) -> str:
+        """Stable identifier based on finding identity, not mutable message text."""
+        identity = [
+            self.check,
+            self.rule_id or self.title,
+            (self.path or "").replace("\\", "/"),
+            self.line,
+        ]
+        payload = json.dumps(identity, ensure_ascii=True, separators=(",", ":"))
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        return {**asdict(self), "fingerprint": self.fingerprint}
 
 
 @dataclass
@@ -23,6 +37,13 @@ class ScanResult:
     target: str
     findings: list[Finding] = field(default_factory=list)
     checks: dict[str, str] = field(default_factory=dict)
+
+    def deduplicate_findings(self) -> None:
+        """Keep the first occurrence of each stable finding identity."""
+        unique = {}
+        for finding in self.findings:
+            unique.setdefault(finding.fingerprint, finding)
+        self.findings = list(unique.values())
 
     @property
     def has_findings(self) -> bool:
