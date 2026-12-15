@@ -28,7 +28,8 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Add initial Dockerfile hardening checks.
 - [x] Add initial Kubernetes workload security checks.
 - [x] Generate a manifest-derived CycloneDX 1.5 SBOM for Python requirements and npm lockfiles.
-- [ ] Add formal CycloneDX/SPDX schema validation and broader ecosystem coverage.
+- [x] Validate generated CycloneDX 1.5 JSON against the official strict schema.
+- [ ] Add SPDX output and broader ecosystem coverage.
 - [x] Add initial structural Terraform checks for public AWS ingress, S3 ACLs, wildcard IAM grants, and EC2 public IP assignment.
 - [ ] Expand Terraform rules and add Azure/GCP cloud-configuration coverage.
 - [ ] Expand dependency manifest/lockfile coverage beyond current Python and npm inputs.
