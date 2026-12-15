@@ -17,6 +17,7 @@ class Finding:
     rule_id: str | None = None
     suppressed: bool = False
     baselined: bool = False
+    baseline_checked: bool = False
     suppression_reason: str | None = None
     suppression_expires: str | None = None
 
