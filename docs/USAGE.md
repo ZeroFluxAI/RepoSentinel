@@ -26,7 +26,7 @@ Run the built-in workflow policy check only:
 reposentinel scan . --local-only
 ```
 
-Export normalized findings as JSON:
+Findings include a stable fingerprint derived from the check, rule, path, and line. Duplicate findings with the same identity are collapsed within each scan. SARIF output carries the same identity as a partial fingerprint.\n\nExport normalized findings as JSON:
 
 ```bash
 reposentinel scan . --format json --output report.json
