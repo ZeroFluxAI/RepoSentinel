@@ -5,10 +5,10 @@ This checklist records engineering evidence and release blockers. It is not an i
 ## Engineering verification
 
 - [x] Python CI matrix covers Python 3.10, 3.11, and 3.12.
-- [x] Automated tests and Ruff lint pass on commit `ee7318a896f6477253a579f665e7ed6203447b3f` (130 tests passed in the Python 3.12 job; all matrix jobs and lint completed successfully).
+- [x] Automated tests and Ruff lint pass on commit `cc32a691f03b4b501f0e2187119ae5d1e8f76ec8` (140 tests passed in each Python 3.10, 3.11, and 3.12 matrix job; Ruff lint passed).
 - [ ] Confirm the RepoSentinel Security Gate passes on the same current release candidate commit.
-- [x] Workflow actions are pinned to full commit SHAs and write permissions are isolated by job.
-- [x] Evidence, AI explanation, and observed-risk features disclose their scope and limitations.
+- [x] Workflow actions are pinned to full commit SHAs, use Node 24-compatible releases, and write permissions are isolated by job.
+- [x] Evidence, AI explanation, trend analytics, Slack notifications, and observed-risk features disclose their scope and limitations.
 - [ ] Exercise the tag-triggered release workflow with a disposable prerelease tag and inspect the produced wheel/source archives.
 - [ ] Test installation and CLI operation from the built wheel in a clean environment.
 - [ ] Add signed build provenance and artifact verification.
