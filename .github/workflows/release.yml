@@ -62,6 +62,7 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           python - <<'PY'
+          import os
           from email.parser import BytesParser
           from pathlib import Path
           from zipfile import ZipFile
@@ -75,7 +76,7 @@ jobs:
               metadata_name = next(name for name in archive.namelist() if name.endswith(".dist-info/METADATA"))
               metadata = BytesParser().parsebytes(archive.read(metadata_name))
               assert metadata["Name"] == "reposentinel"
-              assert metadata["Version"] == __import__("os").environ["RELEASE_TAG"].removeprefix("v")
+              assert metadata["Version"] == os.environ["RELEASE_TAG"].removeprefix("v")
           with tar_open(sdists[0], "r:gz") as archive:
               names = archive.getnames()
               assert any(name.endswith("/pyproject.toml") for name in names)
