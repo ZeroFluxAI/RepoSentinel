@@ -43,6 +43,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Detect public Google Cloud Storage IAM member/binding grants for object-read and administrative roles.
 - [x] Detect unrestricted IPv4/IPv6 authorized networks on public-IP-enabled Google Cloud SQL instances.
 - [x] Detect unconditional public principals in static AWS S3 bucket policies; conditional and non-public principals are not flagged by this check.
+- [x] Detect unconditional wildcard AWS principals in static IAM role trust policies; condition-restricted and account-scoped principals are excluded.
 - [x] Expand Python SBOM inputs to requirements text files, PEP 621 dependencies, Poetry/uv/PDM lockfiles, and Pipfile.lock (npm package-lock remains supported).
 - [x] Add explicit opt-in Trivy container image vulnerability scanning with normalized findings.
 - [ ] Add image digest/signature provenance verification and policy enforcement.
