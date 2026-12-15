@@ -62,6 +62,10 @@ The workflow in .github/workflows/security.yml runs on pushes and pull requests.
 
 RepoSentinel uses .reposentinel.toml at the repository root. Missing configuration is allowed; defaults are conservative.
 
+## API and service architecture
+
+A versioned OpenAPI 3.1 contract is defined in `openapi.yaml`. The HTTP service, authentication, repository registration, worker isolation, and storage are not implemented yet; see `docs/ARCHITECTURE.md` for security boundaries and deferred controls.
+
 ## Project status
 
 Initial development release. See [the engineering roadmap](docs/ROADMAP.md) for shipped capabilities and remaining phases. This project is a defensive developer tool, not a complete security audit or compliance certification.
