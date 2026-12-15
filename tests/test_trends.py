@@ -17,8 +17,9 @@ def _report(scanned_at, findings, risk):
 def test_trend_sorts_snapshots_and_calculates_deltas():
     earlier = snapshot_from_report(_report("2026-01-01T00:00:00Z", [
         {"severity": "high", "suppressed": False},
+        {"severity": "warning", "suppressed": False},
         {"severity": "info", "suppressed": False},
-    ], 25), "old.json")
+    ], 35), "old.json")
     later = snapshot_from_report(_report("2026-02-01T00:00:00Z", [
         {"severity": "warning", "suppressed": False},
         {"severity": "high", "suppressed": True},
