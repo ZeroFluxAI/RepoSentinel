@@ -5,12 +5,12 @@ This checklist records engineering evidence and release blockers. It is not an i
 ## Engineering verification
 
 - [x] Python CI matrix covers Python 3.10, 3.11, and 3.12.
-- [x] Automated tests and Ruff lint pass on commit `0e60fd04433ce4299be812b86f3e32ecc4d447f4` (161 tests passed in each Python 3.10, 3.11, and 3.12 matrix job; Ruff lint passed).
-- [x] RepoSentinel Security Gate passed on revision `0e60fd04433ce4299be812b86f3e32ecc4d447f4` (repository analysis, Git-history secret scan, and isolated SARIF upload succeeded).
+- [x] Automated tests and Ruff lint pass on commit `558b5e0ca7d704265ca6c46a38a9fbbbcbb54c89` (161 tests passed in each Python 3.10, 3.11, and 3.12 matrix job; Ruff lint passed).
+- [x] RepoSentinel Security Gate passed on revision `558b5e0ca7d704265ca6c46a38a9fbbbcbb54c89` (repository analysis, Git-history secret scan, isolated SARIF upload, and blocking application-runtime OSV scan succeeded). The separate advisory-only toolchain OSV job reports 26 known vulnerabilities across six packages; see issue #12.
 - [x] Workflow actions are pinned to full commit SHAs, use Node 24-compatible releases, and write permissions are isolated by job.
 - [x] Evidence, AI explanation, trend analytics, Slack notifications, and observed-risk features disclose their scope and limitations.
 - [ ] Exercise the tag-triggered release workflow and inspect the produced wheel/source archives plus signed attestations. No tag has been created; the workflow only accepts stable `vMAJOR.MINOR.PATCH` tags and would publish a public release. The release workflow now performs a blocking OSV runtime scan and verifies the wheel/sdist version matches the requested tag. It has not yet been exercised by a tag-triggered run; owner follow-up is tracked in [issue #13](https://github.com/ZeroFluxAI/RepoSentinel/issues/13).
-- [x] Test installation and CLI operation from the built wheel in the read-only CI build job; wheel and source archive checks passed on revision `0e60fd04433ce4299be812b86f3e32ecc4d447f4`.
+- [x] Test installation and CLI operation from the built wheel in the read-only CI build job; wheel and source archive checks passed on revision `558b5e0ca7d704265ca6c46a38a9fbbbcbb54c89`.
 - [x] Add signed SLSA build provenance generation and verify wheel/source attestations before release publication. End-to-end tag-triggered verification remains pending.
 
 ## Security and governance
