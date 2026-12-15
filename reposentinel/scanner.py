@@ -108,6 +108,42 @@ def _workflow_policy(workflow: Path, content: str, config: dict) -> list[Finding
             str(workflow), rule_id="workflow/invalid-permissions",
         ))
 
+    if isinstance(permissions, dict):
+        for scope, level in permissions.items():
+            if str(level).lower() not in {"read", "write", "none"}:
+                findings.append(Finding(
+                    "workflow-policy", "high", f"Invalid permission level for {scope}",
+                    "Each workflow permission must be set to read, write, or none.",
+                    str(workflow), rule_id=f"workflow/invalid-permission-level/{scope}",
+                ))
+
+    jobs = document.get("jobs", {})
+    if isinstance(jobs, dict):
+        for job_name, job in jobs.items():
+            if not isinstance(job, dict) or "permissions" not in job:
+                continue
+            job_permissions = job.get("permissions")
+            if (
+                config["policy"].get("reject_write_all_workflow_permissions", True)
+                and isinstance(job_permissions, str)
+                and job_permissions.lower() == "write-all"
+            ):
+                findings.append(Finding(
+                    "workflow-policy", "high", f"Job {job_name} grants write-all permissions",
+                    "Replace job-level write-all with the minimum required permissions.",
+                    str(workflow), rule_id=f"workflow/job-write-all/{job_name}",
+                ))
+            if isinstance(job_permissions, dict):
+                for scope, level in job_permissions.items():
+                    if str(level).lower() not in {"read", "write", "none"}:
+                        findings.append(Finding(
+                            "workflow-policy", "high",
+                            f"Job {job_name} has invalid permission level for {scope}",
+                            "Each job permission must be set to read, write, or none.",
+                            str(workflow),
+                            rule_id=f"workflow/job-invalid-permission/{job_name}/{scope}",
+                        ))
+
     return findings
 
 
