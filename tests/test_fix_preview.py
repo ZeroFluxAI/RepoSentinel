@@ -61,7 +61,7 @@ def test_preview_deduplicates_multiple_findings_for_same_workflow(tmp_path):
     workflow = tmp_path / "ci.yml"
     workflow.write_text("name: CI\n", encoding="utf-8")
     result = _result(workflow)
-    result.findings.append(result.findings[0].__class__(
+    result.findings.append(Finding(
         "workflow-policy",
         "warning",
         "Another missing permissions finding",
