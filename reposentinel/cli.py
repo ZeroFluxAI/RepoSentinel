@@ -220,7 +220,7 @@ def main() -> int:
 
     if args.notify_slack:
         try:
-            send_slack_summary(result)
+            send_slack_summary(result, attack_paths=attack_paths)
             print("Slack summary notification sent.", file=sys.stderr)
         except (OSError, ValueError, TypeError, RuntimeError, TimeoutError) as exc:
             print(f"RepoSentinel notification error: {exc}", file=sys.stderr)
