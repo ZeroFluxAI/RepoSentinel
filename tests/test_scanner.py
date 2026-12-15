@@ -408,14 +408,14 @@ resource "google_compute_firewall" "ssh" {
 
 
 def test_scan_applies_exact_expiring_suppression_from_toml(tmp_path):
-    _write_workflow(tmp_path, "name: CI\\n")
+    _write_workflow(tmp_path, "name: CI\n")
     initial = scan(tmp_path, local_only=True)
     finding = next(item for item in initial.findings if item.rule_id == "workflow/missing-permissions")
     (tmp_path / ".reposentinel.toml").write_text(
-        "[[suppressions]]\\n"
-        f'fingerprint = "{finding.fingerprint}"\\n'
-        'reason = "Temporary approved exception."\\n'
-        'expires = "2027-01-31"\\n',
+        "[[suppressions]]\n"
+        f'fingerprint = "{finding.fingerprint}"\n'
+        'reason = "Temporary approved exception."\n'
+        'expires = "2027-01-31"\n',
         encoding="utf-8",
     )
     suppressed = scan(tmp_path, local_only=True)
