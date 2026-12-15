@@ -49,7 +49,7 @@ def _npm_components(root: Path) -> list[dict]:
         return []
     data = json.loads(lockfile.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not isinstance(data.get("packages"), dict):
-        raise ValueError("package-lock.json must contain a packages object (lockfileVersion 2 or 3)")
+        raise TypeError("package-lock.json must contain a packages object (lockfileVersion 2 or 3)")
     components = []
     for path, package in data["packages"].items():
         if not path or not isinstance(package, dict) or not package.get("version"):
