@@ -1,9 +1,11 @@
 """Repository scanning orchestration and local policy checks."""
 
-import re
+import json
 import shutil
 import subprocess
 from pathlib import Path
+
+import yaml
 
 from .config import load_config
 from .models import Finding, ScanResult
@@ -14,6 +16,74 @@ WORKFLOW_DIR = Path(".github/workflows")
 def _run(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     # Commands are fixed by RepoSentinel; repository content is never interpolated into argv.
     return subprocess.run(command, cwd=cwd, text=True, capture_output=True, check=False, timeout=180)
+
+
+def _workflow_policy(workflow: Path, content: str, config: dict) -> list[Finding]:
+    """Evaluate workflow permissions from parsed YAML, never from text-pattern matches."""
+    try:
+        document = yaml.safe_load(content)
+    except yaml.YAMLError as exc:
+        mark = getattr(exc, "problem_mark", None)
+        line = mark.line + 1 if mark is not None else None
+        return [Finding(
+            "workflow-policy", "high", "Invalid workflow YAML",
+            "The workflow could not be parsed as valid YAML; review its syntax before relying on policy checks.",
+            str(workflow), line, "workflow/invalid-yaml",
+        )]
+
+    if document is None:
+        document = {}
+    if not isinstance(document, dict):
+        return [Finding(
+            "workflow-policy", "high", "Invalid workflow document",
+            "A GitHub Actions workflow must have a YAML mapping at its document root.",
+            str(workflow), rule_id="workflow/invalid-root",
+        )]
+
+    findings: list[Finding] = []
+    has_permissions = "permissions" in document
+    permissions = document.get("permissions")
+
+    if config["policy"].get("require_explicit_workflow_permissions", True) and not has_permissions:
+        findings.append(Finding(
+            "workflow-policy", "warning", "Missing explicit workflow permissions",
+            "Declare top-level least-privilege permissions for this workflow.",
+            str(workflow), rule_id="workflow/missing-permissions",
+        ))
+
+    if has_permissions and permissions is None:
+        findings.append(Finding(
+            "workflow-policy", "warning", "Empty workflow permissions declaration",
+            "Use an explicit permissions mapping or a documented read-all/write-all value.",
+            str(workflow), rule_id="workflow/invalid-permissions",
+        ))
+
+    if (
+        config["policy"].get("reject_write_all_workflow_permissions", True)
+        and isinstance(permissions, str)
+        and permissions.lower() == "write-all"
+    ):
+        findings.append(Finding(
+            "workflow-policy", "high", "Workflow grants write-all permissions",
+            "Replace write-all with the minimum required permissions.",
+            str(workflow), rule_id="workflow/write-all",
+        ))
+
+    if has_permissions and permissions is not None and not isinstance(permissions, (dict, str)):
+        findings.append(Finding(
+            "workflow-policy", "high", "Invalid workflow permissions format",
+            "Workflow permissions must be a mapping, read-all, or write-all.",
+            str(workflow), rule_id="workflow/invalid-permissions",
+        ))
+
+    if isinstance(permissions, str) and permissions.lower() not in {"read-all", "write-all"}:
+        findings.append(Finding(
+            "workflow-policy", "high", "Invalid workflow permissions value",
+            "A scalar permissions value must be read-all or write-all.",
+            str(workflow), rule_id="workflow/invalid-permissions",
+        ))
+
+    return findings
 
 
 def _local_policy(root: Path, config: dict) -> list[Finding]:
@@ -31,31 +101,11 @@ def _local_policy(root: Path, config: dict) -> list[Finding]:
             findings.append(Finding("local-policy", "warning", "Workflow unreadable",
                                     "Could not read workflow as UTF-8.", str(workflow)))
             continue
-
-        if (
-            config["policy"].get("require_explicit_workflow_permissions", True)
-            and not re.search(r"(?m)^permissions\s*:", content)
-        ):
-            findings.append(Finding(
-                "local-policy", "warning", "Missing explicit workflow permissions",
-                "Declare least-privilege top-level permissions for this workflow.",
-                str(workflow),
-            ))
-        if (
-            config["policy"].get("reject_write_all_workflow_permissions", True)
-            and re.search(r"(?m)^\s*permissions\s*:\s*write-all\s*$", content)
-        ):
-            findings.append(Finding(
-                "local-policy", "high", "Workflow grants write-all permissions",
-                "Replace write-all with the minimum required permissions.",
-                str(workflow),
-            ))
+        findings.extend(_workflow_policy(workflow, content, config))
     return findings
 
 
-def _parse_semgrep(root: Path, result: subprocess.CompletedProcess[str]) -> list[Finding]:
-    import json
-
+def _parse_semgrep(result: subprocess.CompletedProcess[str]) -> list[Finding]:
     try:
         data = json.loads(result.stdout or "{}")
     except json.JSONDecodeError:
@@ -118,7 +168,7 @@ def scan(root: Path, local_only: bool = False) -> ScanResult:
                                                (run.stderr or run.stdout)[:500]))
                 result.checks["semgrep"] = "error"
             else:
-                result.findings.extend(_parse_semgrep(root, run))
+                result.findings.extend(_parse_semgrep(run))
                 result.checks["semgrep"] = "completed"
 
     if checks.get("pip_audit", True) and (root / "requirements.txt").exists():
