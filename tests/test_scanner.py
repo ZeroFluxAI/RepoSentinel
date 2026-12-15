@@ -215,6 +215,25 @@ def test_invalid_permission_scope_value_is_flagged(tmp_path: Path):
     assert any("Invalid permission level for contents" in item.title for item in result.findings)
 
 
+def test_dockerfile_policy_warns_on_mutable_base_image_tags(tmp_path: Path):
+    (tmp_path / "Dockerfile.mutable").write_text(
+        """
+FROM python:3.12 AS build
+FROM ghcr.io/example/runtime:2.4
+FROM python:3.12@sha256:abcdef
+FROM ${BASE_IMAGE}
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    mutable = [
+        item for item in result.findings
+        if item.rule_id == "dockerfile/mutable-base-image"
+    ]
+    assert len(mutable) == 2
+    assert all(item.severity == "warning" for item in mutable)
+
+
 def test_dockerfile_policy_reports_root_latest_and_remote_add(tmp_path: Path):
     dockerfile = tmp_path / "Dockerfile"
     dockerfile.write_text(
