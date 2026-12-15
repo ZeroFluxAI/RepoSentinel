@@ -477,6 +477,56 @@ resource "azurerm_key_vault" "private_vault" {
     assert "terraform/azure-public-network-access/private_vault" not in rule_ids
 
 
+def test_terraform_policy_detects_public_static_s3_bucket_policies(tmp_path):
+    import json
+
+    public_policy = json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": "s3:GetObject",
+            "Resource": "arn:aws:s3:::public-assets/*",
+        }],
+    })
+    conditional_policy = json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": "s3:GetObject",
+            "Resource": "arn:aws:s3:::restricted-assets/*",
+            "Condition": {"IpAddress": {"aws:SourceIp": "192.0.2.0/24"}},
+        }],
+    })
+    private_policy = json.dumps({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Principal": {"AWS": "arn:aws:iam::123456789012:root"},
+            "Action": "s3:GetObject",
+            "Resource": "arn:aws:s3:::private-assets/*",
+        }],
+    })
+    (tmp_path / "s3.tf").write_text(
+        "resource \"aws_s3_bucket_policy\" \"public_assets\" {\n"
+        f"  policy = {json.dumps(public_policy)}\n"
+        "}\n"
+        "resource \"aws_s3_bucket_policy\" \"conditional_assets\" {\n"
+        f"  policy = {json.dumps(conditional_policy)}\n"
+        "}\n"
+        "resource \"aws_s3_bucket_policy\" \"private_assets\" {\n"
+        f"  policy = {json.dumps(private_policy)}\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "terraform/aws-s3-public-policy/public_assets/0" in rule_ids
+    assert "terraform/aws-s3-public-policy/conditional_assets/0" not in rule_ids
+    assert "terraform/aws-s3-public-policy/private_assets/0" not in rule_ids
+
+
 def test_terraform_policy_detects_public_google_storage_iam_grants(tmp_path):
     (tmp_path / "gcs.tf").write_text(
         """
