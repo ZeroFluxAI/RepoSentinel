@@ -42,7 +42,7 @@ def test_missing_manifests_produce_valid_empty_inventory(tmp_path):
 
 def test_invalid_npm_lockfile_shape_fails_clearly(tmp_path):
     (tmp_path / "package-lock.json").write_text('{"lockfileVersion": 1}', encoding="utf-8")
-    with pytest.raises(ValueError, match="packages object"):
+    with pytest.raises(TypeError, match="packages object"):
         generate_sbom(tmp_path)
 
 
