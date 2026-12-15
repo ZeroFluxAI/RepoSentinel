@@ -11,7 +11,7 @@ requires-python = ">=3.10"
 license = "MIT"
 authors = [{ name = "ZeroFluxAI" }]
 dependencies = [
-    "PyYAML>=6.0.2",
+    "PyYAML>=6.0.2",\n    "packaging>=24.0",
     "tomli>=2.0; python_version < '3.11'",
 ]
 
