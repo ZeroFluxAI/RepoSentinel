@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
 
 permissions:
   contents: read
@@ -13,6 +15,7 @@ jobs:
   scan:
     name: Repository analysis (read-only token)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -32,6 +35,9 @@ jobs:
 
       - name: Run RepoSentinel local policy checks
         run: reposentinel scan . --local-only --format json --output reposentinel-report.json --github-annotations
+
+      - name: Generate RepoSentinel SARIF
+        run: reposentinel scan . --local-only --format sarif --output reposentinel.sarif
 
       - name: Run Semgrep SARIF scan
         if: always()
@@ -59,6 +65,8 @@ jobs:
           path: |
             semgrep.sarif
             reposentinel-report.json
+            reposentinel.sarif
+          retention-days: 14
           if-no-files-found: ignore
 
   upload-sarif:
@@ -75,6 +83,12 @@ jobs:
         with:
           name: reposentinel-scan-artifacts
           path: scan-artifacts
+
+      - name: Upload RepoSentinel SARIF
+        if: hashFiles('scan-artifacts/reposentinel.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          sarif_file: scan-artifacts/reposentinel.sarif
 
       - name: Upload Semgrep SARIF
         if: hashFiles('scan-artifacts/semgrep.sarif') != ''
