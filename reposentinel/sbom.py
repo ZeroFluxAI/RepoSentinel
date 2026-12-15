@@ -22,7 +22,7 @@ _EXCLUDED_PARTS = {".git", ".venv", "venv", "node_modules", "__pycache__"}
 
 
 def _component(name: str, version: str | None, ecosystem: str) -> dict:
-    normalized = re.sub(r"[-_.]+", "-", name).lower()
+    normalized = re.sub(r"[-_.]+", "-", name).lower() if ecosystem == "pypi" else name
     encoded_name = quote(normalized, safe="/")
     purl = f"pkg:{ecosystem}/{encoded_name}"
     if version:
@@ -141,7 +141,7 @@ def _javascript_components(root: Path) -> list[dict]:
         data = yaml.safe_load(pnpm.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             raise TypeError("pnpm-lock.yaml must contain a YAML object.")
-        packages = data.get("packages", {}) or {}
+        packages = data.get("packages", {})
         if not isinstance(packages, dict):
             raise TypeError("pnpm-lock.yaml packages section must be an object.")
         for key, package in packages.items():
