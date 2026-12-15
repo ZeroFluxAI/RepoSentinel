@@ -13,7 +13,7 @@ RepoSentinel is an open-source security gate that combines lightweight Python ch
 - **Terraform policy:** Structural HCL checks flag public S3 ACLs, internet-exposed SSH/RDP or all-protocol security-group ingress, wildcard AWS IAM grants, and explicitly assigned public EC2 IPs. This is an initial AWS-focused ruleset, not full cloud compliance coverage.
 - **Container build policy:** Built-in Dockerfile checks flag explicit root users, unpinned/latest base images, and remote `ADD` instructions.
 - **Workflow policy:** RepoSentinel safely parses GitHub Actions workflow YAML, rejects duplicate mapping keys, and checks explicit top-level permissions, invalid permission levels, workflow- and job-level write-all permissions, duplicate YAML keys, and malformed workflow YAML.
-- **Reports and SBOM:** Findings can be written as JSON or SARIF, with stable SHA-256 fingerprints and duplicate-finding suppression. Generate a CycloneDX 1.5 inventory from `requirements.txt` and npm `package-lock.json` with `--sbom-output`; it reflects declared/locked manifests, not installed runtime packages or transitive Python resolution.
+- **Reports and SBOM:** Findings can be written as JSON or SARIF, with stable SHA-256 fingerprints and duplicate-finding suppression. Generate a CycloneDX 1.5 inventory from `requirements.txt` and npm `package-lock.json` with `--sbom-output`; it is validated against the official CycloneDX 1.5 JSON schema and reflects declared/locked manifests, not installed runtime packages or transitive Python resolution.
 
 > A clean scan is not proof that a repository is secure. Scanner coverage, rule quality, configuration, and false negatives all matter. Review findings in context.
 
@@ -45,14 +45,6 @@ reposentinel scan . --sbom-output sbom.cdx.json
 ```
 
 The SBOM includes exact Python versions only when requirements are pinned with `==`, and package versions from npm lockfile entries. Unsupported or invalid requirement lines are skipped; inspect the source manifests when completeness matters.
-
-Generate a CycloneDX SBOM alongside a scan:
-
-```bash
-reposentinel scan . --sbom-output sbom.cdx.json
-```
-
-The inventory uses exact Python versions only for `==` pins and npm versions from lockfile entries. It is manifest-derived, not an installed-environment inventory; unsupported requirement lines are skipped.
 
 The command returns exit code 1 when actionable findings are reported, 0 when only informational notes or no findings are reported, and 2 for execution/configuration errors.
 
