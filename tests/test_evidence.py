@@ -45,3 +45,26 @@ def test_cli_evidence_output(tmp_path, monkeypatch, capsys):
     assert cli.main() == 0
     assert json.loads(output.read_text(encoding="utf-8"))["schema_version"] == 1
     assert "Evidence bundle written" in capsys.readouterr().err
+
+
+def test_evidence_maps_only_internal_controls_and_preserves_coverage_states():
+    result = ScanResult(
+        "repo",
+        findings=[
+            Finding("gitleaks", "high", "Potential secret", "Redacted."),
+            Finding("local-policy", "info", "No GitHub Actions workflows", "No workflow directory."),
+        ],
+        checks={
+            "gitleaks": "completed",
+            "semgrep": "skipped: executable not installed",
+            "local-policy": "completed",
+        },
+    )
+    controls = {
+        item["control_id"]: item for item in generate_evidence(result)["internal_control_evidence"]
+    }
+    assert controls["RS-SECRET-WORKTREE-001"]["assessment"] == "findings_detected"
+    assert controls["RS-SECRET-WORKTREE-001"]["active_finding_count"] == 1
+    assert controls["RS-SAST-001"]["assessment"] == "not_assessed"
+    assert controls["RS-WORKFLOW-POLICY-001"]["assessment"] == "not_applicable"
+    assert all(item["control_framework_mapping"] is None for item in controls.values())
