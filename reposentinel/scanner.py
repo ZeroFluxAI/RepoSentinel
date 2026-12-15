@@ -210,7 +210,7 @@ def _npm_lockfile_policy(root: Path) -> list[Finding]:
     except (OSError, UnicodeError, json.JSONDecodeError, TypeError) as exc:
         return [Finding(
             "npm-lockfile", "high", "Invalid npm lockfile",
-            str(exc) if isinstance(exc, ValueError) else
+            str(exc) if isinstance(exc, TypeError) else
             "package-lock.json could not be read as valid JSON; dependency integrity cannot be checked.",
             "package-lock.json", rule_id="npm/lockfile-invalid",
         )]
