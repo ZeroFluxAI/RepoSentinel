@@ -20,6 +20,7 @@ class Finding:
     baseline_checked: bool = False
     suppression_reason: str | None = None
     suppression_expires: str | None = None
+    remediation: str | None = None
 
     @property
     def fingerprint(self) -> str:
