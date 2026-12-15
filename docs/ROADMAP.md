@@ -34,6 +34,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Detect explicitly enabled Kubernetes service-account token automount; do not flag omitted/default or explicitly disabled settings.
 - [x] Detect explicit Kubernetes hostPort publication with valid numeric port bounds; warn for node-level exposure without assuming internet reachability.
 - [x] Detect Kubernetes hostNetwork, hostPID/hostIPC, hostPath volumes, explicit effective UID 0, Unconfined seccomp profiles, Unmasked proc mounts, and Windows HostProcess containers; honor container-level security-context overrides.
+- [x] Detect explicitly enabled Kubernetes Pod process-namespace sharing; leave omitted/default and explicitly disabled settings unflagged.
 - [x] Generate a manifest-derived CycloneDX 1.5 SBOM for supported Python and npm manifests/lockfiles.
 - [x] Validate generated CycloneDX 1.5 JSON against the official strict schema.
 - [x] Add SPDX 2.3 JSON output from the supported Python and npm dependency inputs.
