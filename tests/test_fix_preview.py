@@ -1,0 +1,57 @@
+import json
+
+import pytest
+
+from reposentinel.fix_preview import generate_fix_previews, write_fix_previews
+from reposentinel.models import Finding, ScanResult
+
+
+def _result(path):
+    return ScanResult(target=".", findings=[
+        Finding(
+            "workflow-policy",
+            "warning",
+            "Missing explicit workflow permissions",
+            "Declare least-privilege permissions.",
+            str(path),
+            None,
+            "workflow/missing-permissions",
+        )
+    ])
+
+
+def test_preview_adds_default_deny_permissions_without_modifying_source(tmp_path):
+    workflow = tmp_path / ".github" / "workflows" / "ci.yml"
+    workflow.parent.mkdir(parents=True)
+    original = "name: CI\njobs:\n  test:\n    permissions:\n      contents: read\n"
+    workflow.write_text(original, encoding="utf-8")
+    previews = generate_fix_previews(tmp_path, _result(workflow))
+    assert len(previews) == 1
+    assert "+permissions: {}" in previews[0]["diff"]
+    assert previews[0]["manual_review_required"] is True
+    assert workflow.read_text(encoding="utf-8") == original
+
+
+def test_preview_skips_workflow_that_already_has_top_level_permissions(tmp_path):
+    workflow = tmp_path / "ci.yml"
+    workflow.write_text("name: CI\npermissions:\n  contents: read\n", encoding="utf-8")
+    assert generate_fix_previews(tmp_path, _result(workflow)) == []
+
+
+def test_preview_artifact_is_written_separately(tmp_path):
+    workflow = tmp_path / "ci.yml"
+    workflow.write_text("name: CI\n", encoding="utf-8")
+    output = tmp_path / "artifacts" / "fix-preview.json"
+    count = write_fix_previews(tmp_path, _result(workflow), output)
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    assert count == 1
+    assert payload["preview_only"] is True
+    assert payload["previews"][0]["path"] == "ci.yml"
+    assert workflow.read_text(encoding="utf-8") == "name: CI\n"
+
+
+def test_preview_output_cannot_overwrite_source_file(tmp_path):
+    workflow = tmp_path / "ci.yml"
+    workflow.write_text("name: CI\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="must not overwrite"):
+        write_fix_previews(tmp_path, _result(workflow), workflow)
