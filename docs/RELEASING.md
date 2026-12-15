@@ -31,3 +31,15 @@ RepoSentinel releases are built by GitHub Actions from version tags. The workflo
 ## Manual dispatch
 
 The workflow can also be dispatched with an existing semantic-version tag. The tag must already exist in the repository; the release job validates the tag format and asks GitHub CLI to verify it before creating the release.
+
+## Non-publishing provenance dry run
+
+A maintainer can validate the build and signed provenance without creating a release:
+
+1. Open **Actions → Build and publish GitHub release → Run workflow**.
+2. Select the `main` branch.
+3. Set `tag` to the exact version tag that would be used for the release (for the current project version, `v0.1.0`).
+4. Set `ref` to `main`.
+5. Leave `dry_run` enabled.
+
+This runs the blocking runtime OSV scan, tests, lint, wheel/sdist build, package-version check, provenance generation, and in-build attestation verification. The release-publishing job is skipped. It does not create a Git tag or GitHub Release. A real tag-triggered release must still be tested separately.
