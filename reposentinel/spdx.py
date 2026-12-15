@@ -6,13 +6,21 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .sbom import _npm_components, _python_components
+from .sbom import (
+    _javascript_components,
+    _native_ecosystem_components,
+    _npm_components,
+    _python_components,
+)
 
 
 def generate_spdx(root: Path) -> dict:
     """Create an SPDX 2.3 document from the same supported inventory as CycloneDX."""
     root = root.resolve()
-    components = _python_components(root) + _npm_components(root)
+    components = (
+        _python_components(root) + _npm_components(root)
+        + _javascript_components(root) + _native_ecosystem_components(root)
+    )
     unique = {(item["purl"], item["name"]): item for item in components}
     packages = []
     described = []
