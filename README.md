@@ -6,7 +6,7 @@ RepoSentinel is an open-source security gate that combines lightweight Python ch
 
 ## What it checks
 
-- **Secrets:** Gitleaks scans repository files for accidentally committed credentials. The initial CLI integration currently reports a redacted summary; detailed native finding normalization is planned.
+- **Secrets:** Gitleaks scans repository files for accidentally committed credentials. Gitleaks JSON is normalized into individual findings with file and line locations. Secret values and matched text are never copied into RepoSentinel findings.
 - **Static analysis:** Semgrep runs configurable community rules against source code and normalizes its JSON findings.
 - **Dependencies:** pip-audit checks Python dependencies for known published vulnerabilities when a requirements.txt file is present.
 - **Workflow policy:** RepoSentinel parses GitHub Actions workflow YAML and checks for explicit top-level permissions, broad write-all permissions, and malformed workflow YAML.
