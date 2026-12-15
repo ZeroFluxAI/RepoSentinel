@@ -27,7 +27,7 @@ def test_release_workflow_uses_pinned_actions_and_separated_permissions():
 
     references = []
     for job in jobs.values():
-        for step in job["steps"]:
+        for step in job.get("steps", []):
             if "uses" in step:
                 references.append(step["uses"])
     assert references
