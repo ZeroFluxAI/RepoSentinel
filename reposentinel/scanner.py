@@ -275,6 +275,42 @@ def scan(root: Path, local_only: bool = False) -> ScanResult:
                     result.findings.extend(parsed)
                     result.checks["gitleaks"] = "completed"
 
+            if checks.get("gitleaks_history", True):
+                git = shutil.which("git")
+                if not git:
+                    result.checks["gitleaks-history"] = "skipped: git executable not installed"
+                else:
+                    git_check = _run(
+                        [git, "-C", str(root), "rev-parse", "--is-inside-work-tree"], root
+                    )
+                    if git_check.returncode != 0 or git_check.stdout.strip() != "true":
+                        result.checks["gitleaks-history"] = "skipped: target is not a Git repository"
+                    else:
+                        with tempfile.TemporaryDirectory(prefix="reposentinel-git-history-") as temp_dir:
+                            report_path = Path(temp_dir) / "gitleaks-history.json"
+                            history_run = _run([
+                                executable, "git", str(root), "--no-banner", "--redact",
+                                "--report-format", "json", "--report-path", str(report_path),
+                            ], root)
+                            if history_run.returncode not in (0, 1):
+                                result.findings.append(Finding(
+                                    "gitleaks-history", "warning", "Gitleaks history scan error",
+                                    "Gitleaks could not complete the history scan; command output was withheld.",
+                                ))
+                                result.checks["gitleaks-history"] = "error"
+                            else:
+                                try:
+                                    history_report = (
+                                        report_path.read_text(encoding="utf-8")
+                                        if report_path.exists() else "[]"
+                                    )
+                                except (OSError, UnicodeError):
+                                    history_report = ""
+                                for finding in _parse_gitleaks(history_report):
+                                    finding.check = "gitleaks-history"
+                                    result.findings.append(finding)
+                                result.checks["gitleaks-history"] = "completed"
+
     if checks.get("semgrep", True):
         executable = shutil.which("semgrep")
         if not executable:
