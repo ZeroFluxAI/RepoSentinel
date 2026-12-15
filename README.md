@@ -34,6 +34,8 @@ RepoSentinel is an open-source security gate that combines lightweight Python ch
 
 - **Opt-in local AI explanations:** `--explain-with-ollama` sends only normalized finding metadata (not repository source files) to an Ollama service on loopback. Remote hosts and HTTPS endpoints are rejected. Choose an installed model with `--ollama-model`; explanations are untrusted suggestions and require human review. The feature makes no AI network request unless explicitly enabled.
 
+- **Security trend analytics:** every scan JSON includes a timezone-aware timestamp. Supply prior JSON reports with repeated `--trend-input` flags and write a local trend summary with `--trend-output`; it compares actionable counts and observed-risk indices while warning that scanner coverage must remain comparable.
+
 > A clean scan is not proof that a repository is secure. Scanner coverage, rule quality, configuration, and false negatives all matter. Review findings in context.
 
 ## Quick start
