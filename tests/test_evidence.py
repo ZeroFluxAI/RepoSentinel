@@ -68,3 +68,17 @@ def test_evidence_maps_only_internal_controls_and_preserves_coverage_states():
     assert controls["RS-SAST-001"]["assessment"] == "not_assessed"
     assert controls["RS-WORKFLOW-POLICY-001"]["assessment"] == "not_applicable"
     assert all(item["control_framework_mapping"] is None for item in controls.values())
+
+
+def test_evidence_tracks_osv_scanner_coverage_and_findings():
+    result = ScanResult(
+        "repo",
+        findings=[Finding("osv-scanner", "high", "GHSA example", "Dependency advisory.")],
+        checks={"osv-scanner": "completed"},
+    )
+    controls = {
+        item["control_id"]: item
+        for item in generate_evidence(result)["internal_control_evidence"]
+    }
+    assert controls["RS-DEPENDENCY-OSV-001"]["assessment"] == "findings_detected"
+    assert controls["RS-DEPENDENCY-OSV-001"]["active_finding_count"] == 1
