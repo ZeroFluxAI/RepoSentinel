@@ -598,6 +598,27 @@ def _kubernetes_policy(root: Path) -> list[Finding]:
                         if not isinstance(security, dict):
                             security = {}
                         prefix = f"{resource_name}/{container_name}"
+                        seccomp = security.get(
+                            "seccompProfile", pod_security.get("seccompProfile", {})
+                        )
+                        if isinstance(seccomp, dict) and str(
+                            seccomp.get("type", "")
+                        ).strip().lower() == "unconfined":
+                            findings.append(Finding(
+                                "kubernetes-policy", "high",
+                                f"{prefix} disables the seccomp profile",
+                                "Use a RuntimeDefault or reviewed Localhost seccomp profile instead of Unconfined.",
+                                str(manifest),
+                                rule_id=f"kubernetes/seccomp-unconfined/{prefix}",
+                            ))
+                        if str(security.get("procMount", "")).strip().lower() == "unmasked":
+                            findings.append(Finding(
+                                "kubernetes-policy", "high",
+                                f"{prefix} requests an unmasked proc mount",
+                                "Avoid procMount: Unmasked because it exposes additional process filesystem paths.",
+                                str(manifest),
+                                rule_id=f"kubernetes/proc-mount-unmasked/{prefix}",
+                            ))
                         capabilities = security.get("capabilities", {})
                         if isinstance(capabilities, dict):
                             added_capabilities = capabilities.get("add", []) or []
