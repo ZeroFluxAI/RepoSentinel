@@ -51,6 +51,8 @@ The initial release does not perform dynamic application testing, exploit valida
 
 | Slack workflow-failure alerts | Main-branch CI/security failure jobs run only outside pull requests, use read-only repository permissions, send only repository/run links, and skip when the optional secret is absent | A configured Slack webhook receives workflow metadata; maintainers must protect and rotate the secret |
 
+| Dependency vulnerability intelligence | Optional OSV-Scanner v2 integration normalizes structured JSON; CI uses the pinned official reusable workflow and uploads SARIF | OSV matching sends dependency metadata to OSV.dev; lockfile coverage varies by ecosystem and missing scanner execution is not a clean result |
+
 ## Container image scanning boundary
 
 Trivy image scanning runs only when a caller explicitly supplies one or more image references. It does not automatically pull images referenced by Dockerfiles. The scan may access a registry and Trivy's vulnerability database; operators should use approved registries, pinned image digests, and controlled egress in CI.
