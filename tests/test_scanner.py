@@ -3,7 +3,13 @@ import subprocess
 from pathlib import Path
 
 from reposentinel import scanner
-from reposentinel.scanner import _parse_gitleaks, _parse_npm_audit, _parse_pip_audit, _parse_semgrep, scan
+from reposentinel.scanner import (
+    _parse_gitleaks,
+    _parse_npm_audit,
+    _parse_pip_audit,
+    _parse_semgrep,
+    scan,
+)
 
 
 def _write_workflow(tmp_path: Path, content: str) -> None:
