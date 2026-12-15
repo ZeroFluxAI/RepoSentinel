@@ -28,6 +28,8 @@ RepoSentinel is an open-source security gate that combines lightweight Python ch
 
 - **Release automation:** Version tags trigger a test-and-lint gated build of wheel and source distributions. A separate write-scoped job publishes those verified build artifacts to a GitHub Release; the workflow does not publish to PyPI or claim signed provenance. See [release procedure](docs/RELEASING.md).
 
+- **Security evidence export:** `--evidence-output evidence.json` writes a versioned JSON bundle with scan scope, check status, findings, risk summary, explicit limitations, and an SHA-256 integrity digest. It is not signed, does not map controls to a regulatory framework, and is not a compliance certification.
+
 > A clean scan is not proof that a repository is secure. Scanner coverage, rule quality, configuration, and false negatives all matter. Review findings in context.
 
 ## Quick start
