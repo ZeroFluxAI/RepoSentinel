@@ -379,6 +379,66 @@ spec:
     assert "kubernetes/all-capabilities/excessive-capabilities/restricted" not in rule_ids
 
 
+
+def test_kubernetes_policy_detects_host_pid_and_ipc_namespace_sharing(tmp_path: Path):
+    (tmp_path / "k8s_host_namespaces.yaml").write_text(
+        """
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-pid-pod
+spec:
+  hostPID: true
+  containers:
+    - name: app
+      image: example/app:1.0
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: host-ipc-deployment
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: demo
+  template:
+    metadata:
+      labels:
+        app: demo
+    spec:
+      hostIPC: true
+      containers:
+        - name: app
+          image: example/app:1.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: isolated-pod
+spec:
+  hostPID: false
+  hostIPC: false
+  containers:
+    - name: app
+      image: example/app:1.0
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    namespace_findings = [
+        item for item in result.findings
+        if item.rule_id in {
+            "kubernetes/host-namespace/host-pid-pod",
+            "kubernetes/host-namespace/host-ipc-deployment",
+        }
+    ]
+    assert len(namespace_findings) == 2
+    assert not any(
+        item.rule_id == "kubernetes/host-namespace/isolated-pod"
+        for item in result.findings
+    )
+
 def test_kubernetes_policy_reports_host_and_privileged_container_risks(tmp_path: Path):
     manifest_dir = tmp_path / "k8s"
     manifest_dir.mkdir()
