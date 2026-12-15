@@ -1,6 +1,8 @@
 """Self-contained, escaped HTML report rendering."""
 
-from html import escape  # noqa: I001
+from html import escape
+
+from .attack_paths import build_attack_paths
 
 
 _STYLES = """
@@ -14,6 +16,7 @@ h1, h2 { line-height: 1.2; }
 .metric { min-width: 130px; }
 .metric strong { display: block; font-size: 1.5rem; }
 .finding { margin: .8rem 0; }
+.attack-path { border-left: 4px solid #7a9; }
 .finding h3 { margin: .3rem 0 .6rem; }
 .severity { font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .critical, .high { color: #ff8e8e; }
@@ -25,15 +28,18 @@ footer { margin-top: 2rem; color: #a8bac6; font-size: .9rem; }
 """
 
 
-def render_html(result) -> str:
+def render_html(result, attack_paths=None) -> str:
     """Render a static HTML report; all finding-controlled text is HTML-escaped."""
     summary = result.to_dict()
+    if attack_paths is None:
+        attack_paths = build_attack_paths(result.findings)
     metric_cards = [
         ("Observed risk index", f"{summary['observed_risk_index']}/100 · {summary['observed_risk_rating']}"),
         ("Total findings", summary["finding_count"]),
         ("Actionable", summary["actionable_count"]),
         ("Suppressed", summary["suppressed_count"]),
         ("Baseline matches", summary["baselined_count"]),
+        ("Attack-path candidates", attack_paths["candidate_count"]),
     ]
     metrics = "".join(
         f'<div class="metric"><strong>{escape(str(value))}</strong>{escape(label)}</div>'
@@ -44,6 +50,48 @@ def render_html(result) -> str:
         f"<li><code>{escape(str(name))}</code>: {escape(str(status))}</li>"
         for name, status in sorted(result.checks.items())
     )
+    attack_cards = []
+    for candidate in attack_paths["candidates"]:
+        triage = candidate["triage"]
+        evidence = "".join(
+            "<li>"
+            f"<strong>{escape(str(item['title']))}</strong> "
+            f"<span class='muted'>({escape(str(item['check']))})</span>"
+            f"<p class='muted'><code>{escape(str(item['fingerprint']))}</code></p>"
+            f"{('<p><strong>Remediation:</strong> ' + escape(str(item['remediation'])) + '</p>') if item['remediation'] else ''}"
+            "</li>"
+            for item in candidate["evidence"]
+        )
+        guidance = "".join(
+            f"<li>{escape(str(item))}</li>"
+            for item in candidate["remediation_guidance"]
+        )
+        attack_cards.append(
+            '<article class="finding attack-path">'
+            f"<div class='severity'>{escape(str(triage['priority']))} priority · "
+            f"{escape(str(triage['score']))}/100 · {escape(str(candidate['confidence']))} confidence</div>"
+            f"<h3>{escape(str(candidate['title']))}</h3>"
+            f"<p class='muted'>File: {escape(str(candidate['file']))}</p>"
+            f"<p>Finding categories: {escape(', '.join(candidate['categories']))}</p>"
+            f"<p>{escape(str(candidate['correlation_basis']))}</p>"
+            f"<p class='muted'>{escape(str(triage['note']))}</p>"
+            f"<details><summary>Evidence ({len(candidate['evidence'])} findings)</summary><ul>{evidence}</ul></details>"
+            f"{('<details><summary>Consolidated remediation guidance</summary><ul>' + guidance + '</ul></details>') if guidance else ''}"
+            "</article>"
+        )
+    if not attack_cards:
+        attack_cards.append(
+            '<p class="muted">No candidate chains were identified by the current correlation rules. '
+            "This is not proof that the repository is secure.</p>"
+        )
+    attack_section = (
+        '<section aria-label="Candidate attack paths">'
+        f"<h2>Candidate attack paths ({attack_paths['candidate_count']})</h2>"
+        '<p class="muted">Low-confidence co-location correlations, not confirmed exploit paths. '
+        "Triage scores are heuristic prioritization aids, not probabilities.</p>"
+        f"{''.join(attack_cards)}</section>"
+    )
+
     finding_cards = []
     for finding in result.findings:
         severity = finding.severity.lower()
@@ -98,6 +146,7 @@ def render_html(result) -> str:
 <h2>Check status</h2>
 <ul>{checks or "<li>No check status recorded.</li>"}</ul>
 </section>
+{attack_section}
 <section>
 <h2>Findings ({len(result.findings)})</h2>
 {"".join(finding_cards)}
