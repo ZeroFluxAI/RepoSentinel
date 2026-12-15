@@ -666,6 +666,22 @@ def _terraform_policy(root: Path) -> list[Finding]:
                     identity = f"{resource_type}/{resource_name}"
 
                     if resource_type == "azurerm_storage_account":
+                        network_rules = attributes.get("network_rules", []) or []
+                        if isinstance(network_rules, dict):
+                            network_rules = [network_rules]
+                        allows_all_networks = any(
+                            isinstance(rule, dict)
+                            and str(rule.get("default_action", "")).strip().lower() == "allow"
+                            for rule in network_rules
+                        )
+                        if allows_all_networks:
+                            findings.append(Finding(
+                                "terraform-policy", "warning",
+                                f"{identity} allows unrestricted network access",
+                                "The storage account network rule default action is Allow. Use a Deny default and explicitly authorize required virtual networks or IP ranges.",
+                                str(manifest),
+                                rule_id=f"terraform/azure-storage-network-default-allow/{resource_name}",
+                            ))
                         weak_storage_settings = []
                         if attributes.get("https_traffic_only_enabled") is False:
                             weak_storage_settings.append("HTTPS-only traffic is disabled")
