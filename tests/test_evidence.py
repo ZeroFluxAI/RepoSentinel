@@ -14,6 +14,7 @@ def test_evidence_bundle_is_scoped_and_discloses_limitations():
     bundle = generate_evidence(result)
     assert bundle["schema_version"] == 1
     assert bundle["scope"]["target"] == "sample-repository"
+    assert bundle["scope"]["scanned_at"] == result.scanned_at
     assert bundle["summary"]["actionable_count"] == 1
     assert bundle["integrity"]["algorithm"] == "sha256"
     assert bundle["integrity"]["signed"] is False
