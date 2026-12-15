@@ -96,3 +96,39 @@ def test_concurrent_workers_cannot_claim_the_same_scan(tmp_path):
     claimed = [item for item in claims if item is not None]
     assert len(claimed) == 1
     assert claimed[0]["scan_id"] == queued["scan_id"]
+
+
+def test_scan_lifecycle_writes_tenant_scoped_append_only_audit_events(tmp_path):
+    import sqlite3
+
+    store = _store(tmp_path)
+    queued = store.create_scan(
+        "tenant-a", "repo-a", idempotency_key="audit-request", actor_id="reviewer-1"
+    )
+    store.claim_next_scan("worker-9")
+    store.complete_scan("tenant-a", queued["scan_id"], {"finding_count": 3})
+    events = list(reversed(store.get_audit_events("tenant-a")))
+    assert [event["action"] for event in events] == [
+        "repository.registered",
+        "scan.queued",
+        "scan.claimed",
+        "scan.succeeded",
+    ]
+    assert events[1]["actor_id"] == "reviewer-1"
+    assert events[2]["actor_id"] == "worker-9"
+    assert events[3]["details"]["finding_count"] == 3
+    assert store.get_audit_events("tenant-b") == []
+
+    with sqlite3.connect(store.database_path) as connection:
+        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+            connection.execute(
+                "UPDATE audit_events SET action = 'tampered' WHERE event_id = 1"
+            )
+
+
+def test_audit_event_limit_is_bounded(tmp_path):
+    store = _store(tmp_path)
+    with pytest.raises(ValueError):
+        store.get_audit_events("tenant-a", limit=0)
+    with pytest.raises(ValueError):
+        store.get_audit_events("tenant-a", limit=501)
