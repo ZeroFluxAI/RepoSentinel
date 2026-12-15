@@ -172,3 +172,20 @@ def test_npm_audit_parser_handles_invalid_json():
     findings = _parse_npm_audit("{")
     assert len(findings) == 1
     assert findings[0].severity == "warning"
+
+def test_scan_invokes_npm_audit_for_package_lock(tmp_path: Path, monkeypatch):
+    import json
+
+    (tmp_path / "package-lock.json").write_text("{}", encoding="utf-8")
+    payload = {"vulnerabilities": {"demo": {"severity": "moderate", "via": [], "range": "*"}}}
+
+    monkeypatch.setattr(scanner.shutil, "which", lambda name: "/fake/npm" if name == "npm" else None)
+
+    def fake_run(command, cwd):
+        assert command[1] == "audit"
+        return subprocess.CompletedProcess(command, 1, json.dumps(payload), "")
+
+    monkeypatch.setattr(scanner, "_run", fake_run)
+    result = scan(tmp_path)
+    assert result.checks["npm-audit"] == "completed"
+    assert any(item.check == "npm-audit" for item in result.findings)
