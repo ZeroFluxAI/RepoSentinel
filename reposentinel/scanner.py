@@ -1050,6 +1050,17 @@ def _terraform_policy(root: Path) -> list[Finding]:
                             rule_id=f"terraform/aws-ebs-unencrypted/{resource_name}",
                         ))
 
+                    if resource_type == "aws_kms_key" and attributes.get("enable_key_rotation") is False:
+                        key_spec = str(attributes.get("key_spec", "SYMMETRIC_DEFAULT")).strip().upper()
+                        if key_spec in {"SYMMETRIC_DEFAULT", "SYMMETRIC_ENCRYPT_DECRYPT"}:
+                            findings.append(Finding(
+                                "terraform-policy", "warning",
+                                f"{identity} has automatic key rotation disabled",
+                                "Enable automatic annual rotation for eligible symmetric KMS encryption keys, or document the reason rotation is intentionally disabled.",
+                                str(manifest),
+                                rule_id=f"terraform/aws-kms-key-rotation-disabled/{resource_name}",
+                            ))
+
                     if resource_type in {"aws_s3_bucket", "aws_s3_bucket_acl"}:
                         acl = attributes.get("acl")
                         if isinstance(acl, str) and acl.lower() in {
