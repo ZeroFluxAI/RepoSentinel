@@ -206,8 +206,8 @@ def _npm_lockfile_policy(root: Path) -> list[Finding]:
     try:
         lock = json.loads(lockfile.read_text(encoding="utf-8"))
         if not isinstance(lock, dict) or not isinstance(lock.get("packages"), dict):
-            raise ValueError("package-lock.json must contain a packages object (lockfile v2 or v3).")
-    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
+            raise TypeError("package-lock.json must contain a packages object (lockfile v2 or v3).")
+    except (OSError, UnicodeError, json.JSONDecodeError, TypeError) as exc:
         return [Finding(
             "npm-lockfile", "high", "Invalid npm lockfile",
             str(exc) if isinstance(exc, ValueError) else
@@ -227,8 +227,8 @@ def _npm_lockfile_policy(root: Path) -> list[Finding]:
         try:
             manifest = json.loads(package_json.read_text(encoding="utf-8"))
             if not isinstance(manifest, dict):
-                raise ValueError("package.json must contain a JSON object.")
-        except (OSError, UnicodeError, json.JSONDecodeError, ValueError):
+                raise TypeError("package.json must contain a JSON object.")
+        except (OSError, UnicodeError, json.JSONDecodeError, TypeError):
             findings.append(Finding(
                 "npm-lockfile", "warning", "Invalid npm package manifest",
                 "package.json could not be read as a JSON object; lockfile consistency cannot be verified.",
