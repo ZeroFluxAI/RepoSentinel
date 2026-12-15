@@ -42,6 +42,7 @@ def _sarif_report(result) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="reposentinel", description="Scan a repository for common security risks.")
+    parser.add_argument("command", nargs="?", choices=("scan",), default="scan", help="Command to run")
     parser.add_argument("target", nargs="?", default=".", help="Repository directory (default: current directory)")
     parser.add_argument("--local-only", action="store_true", help="Run only RepoSentinel's built-in policy checks")
     parser.add_argument("--format", choices=("text", "json", "sarif"), default="text", help="Output format")
