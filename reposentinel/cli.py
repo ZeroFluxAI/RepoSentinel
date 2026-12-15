@@ -11,6 +11,7 @@ from .baseline import apply_baseline, write_baseline
 from .evidence import write_evidence
 from .fix_preview import write_fix_previews
 from .github_annotations import github_annotations
+from .notifications import send_slack_summary
 from .report_html import render_html
 from .sbom import write_sbom
 from .scanner import scan
@@ -83,6 +84,7 @@ def main() -> int:
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434", help="Loopback Ollama base URL; remote hosts are rejected")
     parser.add_argument("--trend-input", action="append", default=[], help="Previous JSON scan report to include in trend analysis; may be repeated")
     parser.add_argument("--trend-output", help="Write an offline trend summary including the current scan")
+    parser.add_argument("--notify-slack", action="store_true", help="Opt in to a summary-only Slack notification using REPOSENTINEL_SLACK_WEBHOOK")
     parser.add_argument("--fix-preview", help="Write preview-only safe remediation diffs to a separate JSON artifact")
     parser.add_argument("--github-annotations", action="store_true", help="Emit escaped GitHub Actions annotations for new, unsuppressed findings")
     parser.add_argument("--image", action="append", default=[], help="Explicit container image to scan with Trivy; may be repeated")
@@ -121,6 +123,9 @@ def main() -> int:
         if args.explain_with_ollama:
             explained = explain_findings(result, args.ollama_model, args.ollama_url)
             print(f"Local AI explanations added: {explained}", file=sys.stderr)
+        if args.notify_slack:
+            send_slack_summary(result)
+            print("Slack summary notification sent.", file=sys.stderr)
         if args.trend_output:
             snapshots = [load_trend_input(Path(path)) for path in args.trend_input]
             snapshots.append(snapshot_from_report(result.to_dict(), "current"))
