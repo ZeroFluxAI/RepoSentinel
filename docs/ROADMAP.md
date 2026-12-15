@@ -57,6 +57,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 
 - [x] Add a versioned, transparent observed-risk index to JSON and HTML reports; suppressed findings are excluded and baseline findings remain counted.
 - [x] Add escaped GitHub Actions priority annotations for new evidence-backed risk candidates, excluding baseline-only candidates and paths outside the scanned repository.
+- [x] Extend opt-in Slack summaries with aggregate candidate counts and highest priority while keeping candidate paths and evidence private.
 
 ## Phase 4 — Platform architecture
 
