@@ -138,6 +138,11 @@ def build_attack_paths(findings):
             item.check,
             item.rule_id or "",
             item.severity.lower(),
+            item.title,
+            item.path or "",
+            item.line or 0,
+            item.remediation or "",
+            item.baselined,
         ))
 
         fingerprints = sorted({item.fingerprint for item in evidence})
