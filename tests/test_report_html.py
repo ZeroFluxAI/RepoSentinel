@@ -58,3 +58,28 @@ def test_cli_writes_html_report_to_requested_output(tmp_path, monkeypatch):
     ])
     assert cli.main() == 0
     assert "<title>RepoSentinel scan report</title>" in output.read_text(encoding="utf-8")
+
+
+
+def test_html_report_shows_candidate_priority_evidence_and_escapes_text():
+    findings = [
+        Finding(
+            "gitleaks", "high", "<script>bad()</script>", "Secret found.",
+            "<infra>.yaml", 1, "generic-api-key",
+            remediation="Rotate the exposed credential.",
+        ),
+        Finding(
+            "dockerfile-policy", "high", "Runs as root", "Use a non-root user.",
+            "<infra>.yaml", 2, "dockerfile/user-root",
+            remediation="Run as a dedicated non-root user.",
+        ),
+    ]
+    result = ScanResult(target="test", findings=findings)
+    rendered = render_html(result)
+    assert "Candidate attack paths (1)" in rendered
+    assert "high priority" in rendered
+    assert "88/100" in rendered
+    assert "Consolidated remediation guidance" in rendered
+    assert "&lt;infra&gt;.yaml" in rendered
+    assert "&lt;script&gt;bad()&lt;/script&gt;" in rendered
+    assert "<script>bad()</script>" not in rendered
