@@ -13,6 +13,7 @@ def generate_fix_previews(root: Path, result: ScanResult) -> list[dict]:
     """Generate reviewable patches without modifying any repository source file."""
     root = root.resolve()
     previews = []
+    seen_sources = set()
     for finding in result.findings:
         if finding.rule_id != "workflow/missing-permissions" or not finding.path:
             continue
@@ -24,8 +25,9 @@ def generate_fix_previews(root: Path, result: ScanResult) -> list[dict]:
             relative_path = source_path.relative_to(root)
         except (OSError, ValueError):
             continue
-        if not source_path.is_file():
+        if source_path in seen_sources or not source_path.is_file():
             continue
+        seen_sources.add(source_path)
         try:
             original = source_path.read_text(encoding="utf-8")
         except (OSError, UnicodeError):
@@ -34,7 +36,10 @@ def generate_fix_previews(root: Path, result: ScanResult) -> list[dict]:
             document = yaml.safe_load(original)
         except yaml.YAMLError:
             continue
-        if isinstance(document, dict) and "permissions" in document:
+        # GitHub Actions workflow documents must have a mapping at the root.
+        # Inserting a mapping key into a scalar or sequence would create a
+        # misleading preview rather than a valid workflow remediation.
+        if not isinstance(document, dict) or "permissions" in document:
             continue
 
         bom = "\ufeff" if original.startswith("\ufeff") else ""
