@@ -15,13 +15,13 @@ def apply_suppressions(
 ) -> None:
     """Apply exact-fingerprint suppressions with mandatory reasons and expiry dates."""
     if not isinstance(entries, list):
-        raise ValueError("The suppressions setting must be an array of tables.")
+        raise TypeError("The suppressions setting must be an array of tables.")
     current_date = today or date.today()
     findings_by_fingerprint = {item.fingerprint: item for item in result.findings}
 
     for index, entry in enumerate(entries):
         if not isinstance(entry, dict):
-            raise ValueError(f"Suppression entry {index + 1} must be a table.")
+            raise TypeError(f"Suppression entry {index + 1} must be a table.")
         fingerprint = entry.get("fingerprint")
         reason = entry.get("reason")
         expires = entry.get("expires")
@@ -32,7 +32,7 @@ def apply_suppressions(
         if not isinstance(reason, str) or not reason.strip():
             raise ValueError(f"Suppression entry {index + 1} needs a non-empty reason.")
         if not isinstance(expires, str):
-            raise ValueError(
+            raise TypeError(
                 f"Suppression entry {index + 1} needs an ISO date expiry, for example 2027-01-31."
             )
         try:
