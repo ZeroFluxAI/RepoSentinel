@@ -3,7 +3,7 @@
 import json  # noqa: I001
 from urllib.error import URLError
 from urllib.parse import urlsplit, urlunsplit
-from urllib.request import ProxyHandler, Request, build_opener  # noqa: I001
+from urllib.request import ProxyHandler, Request, build_opener
 
 
 _SYSTEM = (
