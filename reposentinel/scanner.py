@@ -566,6 +566,14 @@ def _kubernetes_policy(root: Path) -> list[Finding]:
                     pod_spec = template.get("spec") if isinstance(template, dict) else {}
                 if not isinstance(pod_spec, dict):
                     continue
+                if pod_spec.get("automountServiceAccountToken") is True:
+                    findings.append(Finding(
+                        "kubernetes-policy", "warning",
+                        f"{resource_name} explicitly mounts its service-account token",
+                        "Disable automountServiceAccountToken when the workload does not need Kubernetes API credentials; use a dedicated least-privilege service account when access is required.",
+                        str(manifest),
+                        rule_id=f"kubernetes/service-account-token-automount/{resource_name}",
+                    ))
                 if pod_spec.get("hostNetwork") is True:
                     findings.append(Finding(
                         "kubernetes-policy", "high", f"{resource_name} uses host networking",
