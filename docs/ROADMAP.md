@@ -54,7 +54,8 @@ This roadmap separates shipped capabilities from work that still needs implement
 
 - [x] Define a versioned OpenAPI 3.1 API contract and document the control-plane/worker boundary and security invariants.
 - [x] Add tenant-scoped repository registration metadata and a transactional SQLite scan-job lifecycle with idempotency and worker claims.
-- [x] Add local tenant-scoped append-only audit events for repository and scan lifecycle transitions.\n- [ ] Add authenticated API integration and production storage controls; local actor IDs are not authentication.
+- [x] Add local tenant-scoped append-only audit events for repository and scan lifecycle transitions.
+- [ ] Add authenticated API integration and production storage controls; local actor IDs are not authentication.
 - [ ] Add authenticated dashboard and scan history.
 - [ ] Add role-based authorization and audit logs.
 - [ ] Add multi-repository scheduling and notification integrations.
