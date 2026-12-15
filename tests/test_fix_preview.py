@@ -38,13 +38,14 @@ def test_preview_skips_workflow_that_already_has_top_level_permissions(tmp_path)
     assert generate_fix_previews(tmp_path, _result(workflow)) == []
 
 
-def test_preview_artifact_is_written_separately(tmp_path):
+def test_preview_artifact_is_written_separately_and_can_be_refreshed(tmp_path):
     workflow = tmp_path / "ci.yml"
     workflow.write_text("name: CI\n", encoding="utf-8")
     output = tmp_path / "artifacts" / "fix-preview.json"
     count = write_fix_previews(tmp_path, _result(workflow), output)
+    refreshed_count = write_fix_previews(tmp_path, _result(workflow), output)
     payload = json.loads(output.read_text(encoding="utf-8"))
-    assert count == 1
+    assert count == refreshed_count == 1
     assert payload["preview_only"] is True
     assert payload["previews"][0]["path"] == "ci.yml"
     assert workflow.read_text(encoding="utf-8") == "name: CI\n"
@@ -55,6 +56,20 @@ def test_preview_output_cannot_overwrite_source_file(tmp_path):
     workflow.write_text("name: CI\n", encoding="utf-8")
     with pytest.raises(ValueError, match="must not overwrite"):
         write_fix_previews(tmp_path, _result(workflow), workflow)
+
+
+def test_preview_output_cannot_overwrite_unrelated_repository_file(tmp_path):
+    workflow = tmp_path / ".github" / "workflows" / "ci.yml"
+    workflow.parent.mkdir(parents=True)
+    workflow.write_text("name: CI\n", encoding="utf-8")
+    readme = tmp_path / "README.md"
+    original = "# Keep this file\n"
+    readme.write_text(original, encoding="utf-8")
+
+    with pytest.raises(ValueError, match="must not overwrite"):
+        write_fix_previews(tmp_path, _result(workflow), readme)
+
+    assert readme.read_text(encoding="utf-8") == original
 
 
 def test_preview_deduplicates_multiple_findings_for_same_workflow(tmp_path):
