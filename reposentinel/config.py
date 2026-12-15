@@ -18,6 +18,7 @@ DEFAULTS = {
         "dockerfile_policy": True,
         "kubernetes_policy": True,
         "terraform_policy": True,
+        "trivy_image": True,
     },
     "suppressions": [],
     "policy": {
