@@ -29,3 +29,50 @@ jobs:
         run: pytest
       - name: Check formatting and lint
         run: ruff check .
+
+  notify-failure:
+    name: Notify Slack on main-branch CI failure
+    needs: [test]
+    if: failure() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Send minimal failure notification when configured
+        env:
+          SLACK_WEBHOOK: ${{ secrets.REPOSENTINEL_SLACK_WEBHOOK }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          import sys
+          from urllib.parse import urlsplit
+          from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+          url = os.environ.get("SLACK_WEBHOOK", "")
+          if not url:
+              print("Slack webhook secret is not configured; failure notification skipped.")
+              raise SystemExit(0)
+          parsed = urlsplit(url)
+          if parsed.scheme != "https" or parsed.hostname != "hooks.slack.com" or parsed.username or parsed.password or parsed.query or parsed.fragment or not re.fullmatch(r"/services/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+", parsed.path) or parsed.port not in (None, 443):
+              print("Slack webhook configuration is invalid; URL withheld.", file=sys.stderr)
+              raise SystemExit(1)
+
+          class RejectRedirects(HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+
+          payload = {"text": f"RepoSentinel CI failed for {os.environ['REPOSITORY']}. Review: {os.environ['RUN_URL']}"}
+          request = Request(url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"}, method="POST")
+          try:
+              with build_opener(RejectRedirects()).open(request, timeout=15) as response:
+                  if response.status != 200 or response.read(4096).decode("utf-8", errors="replace").strip() != "ok":
+                      raise RuntimeError("Slack did not confirm the message")
+          except Exception:
+              print("Slack failure notification failed; webhook URL withheld.", file=sys.stderr)
+              raise SystemExit(1)
+          print("Slack failure notification sent.")
+          PY
