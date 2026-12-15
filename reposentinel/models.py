@@ -47,7 +47,7 @@ class ScanResult:
 
     @property
     def has_findings(self) -> bool:
-        return bool(self.findings)
+        return any(item.severity.lower() != "info" for item in self.findings)
 
     def to_dict(self) -> dict[str, Any]:
         return {
