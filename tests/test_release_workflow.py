@@ -63,3 +63,17 @@ def test_release_workflow_attests_built_artifacts_and_verifies_before_publishing
     publish_index = next(i for i, step in enumerate(release_steps) if step.get("name") == "Create release with build artifacts")
     assert verify_index < publish_index
     assert "gh attestation verify" in release_steps[verify_index]["run"]
+
+
+def test_release_workflow_has_non_publishing_dispatch_dry_run():
+    root = Path(__file__).resolve().parents[1]
+    workflow = yaml.safe_load((root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8"))
+    inputs = workflow["on"]["workflow_dispatch"]["inputs"]
+    assert inputs["tag"]["required"] is True
+    assert inputs["ref"]["required"] is False
+    assert inputs["dry_run"]["default"] is True
+    assert inputs["dry_run"]["type"] == "boolean"
+    build_steps = workflow["jobs"]["build"]["steps"]
+    assert any(step.get("name") == "Verify build provenance before publishing" for step in build_steps)
+    release_job = workflow["jobs"]["release"]
+    assert "inputs.dry_run != true" in release_job["if"]
