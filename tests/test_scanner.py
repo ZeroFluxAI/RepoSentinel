@@ -227,12 +227,25 @@ CMD ["python", "-m", "app"]
 """,
         encoding="utf-8",
     )
-    result = scan(tmp_path, local_only=True)
-    assert any(
-        item.rule_id == "dockerfile/missing-user"
-        and item.title == "Final Dockerfile stage has no USER instruction"
-        for item in result.findings
+    (tmp_path / "Dockerfile.secure").write_text(
+        """
+FROM python:3.12 AS builder
+RUN python -m compileall /src
+FROM python:3.12-slim AS runtime
+COPY --from=builder /app /app
+USER 10001
+CMD ["python", "-m", "app"]
+""",
+        encoding="utf-8",
     )
+    result = scan(tmp_path, local_only=True)
+    missing_user = [
+        item for item in result.findings
+        if item.rule_id == "dockerfile/missing-user"
+    ]
+    assert len(missing_user) == 1
+    assert missing_user[0].path.endswith("Dockerfile.multistage")
+    assert missing_user[0].title == "Final Dockerfile stage has no USER instruction"
 
 
 def test_dockerfile_policy_warns_on_mutable_base_image_tags(tmp_path: Path):
