@@ -151,9 +151,13 @@ def _parse_semgrep(result: subprocess.CompletedProcess[str]) -> list[Finding]:
         metadata = extra.get("metadata", {})
         if not isinstance(metadata, dict):
             metadata = {}
+        raw_severity = str(extra.get("severity", "WARNING")).upper()
+        severity = {"ERROR": "high", "WARNING": "warning", "INFO": "info"}.get(
+            raw_severity, "warning"
+        )
         findings.append(Finding(
             "semgrep",
-            str(extra.get("severity", "warning")).lower(),
+            severity,
             str(extra.get("message", "Semgrep finding")),
             str(metadata.get("technology", "")) or str(extra.get("message", "")),
             item.get("path"),
