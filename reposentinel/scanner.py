@@ -667,6 +667,21 @@ def _kubernetes_policy(root: Path) -> list[Finding]:
                                 "Set readOnlyRootFilesystem to true where the workload supports it.",
                                 str(manifest), rule_id=f"kubernetes/read-only-root-filesystem/{prefix}",
                             ))
+                        effective_run_as_user = security.get(
+                            "runAsUser", pod_security.get("runAsUser")
+                        )
+                        if (
+                            isinstance(effective_run_as_user, int)
+                            and not isinstance(effective_run_as_user, bool)
+                            and effective_run_as_user == 0
+                        ):
+                            findings.append(Finding(
+                                "kubernetes-policy", "high",
+                                f"{prefix} explicitly runs as UID 0",
+                                "Use a non-zero runAsUser and enforce runAsNonRoot where compatible.",
+                                str(manifest),
+                                rule_id=f"kubernetes/run-as-root/{prefix}",
+                            ))
                         if security.get("runAsNonRoot", pod_security.get("runAsNonRoot")) is not True:
                             findings.append(Finding(
                                 "kubernetes-policy", "warning", f"{prefix} does not enforce non-root execution",
