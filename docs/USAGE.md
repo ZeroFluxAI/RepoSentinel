@@ -11,7 +11,8 @@ Optional scanners must be installed separately and available on PATH:
 - Gitleaks
 - Semgrep
 - pip-audit (used when the target contains `requirements.txt`)
-- npm (used for `npm audit` when the target contains `package-lock.json`)\n- Terraform HCL parser (bundled; used for `*.tf` files)
+- npm (used for `npm audit` when the target contains `package-lock.json`)
+- Terraform HCL parser (bundled; used for `*.tf` files)
 
 When the target is a Git repository, RepoSentinel also runs Gitleaks against commit history. Shallow clones are reported as partial coverage; fetch the full history for a complete scan. This history check can be disabled with `gitleaks_history = false` under `[checks]` in `.reposentinel.toml`.
 
