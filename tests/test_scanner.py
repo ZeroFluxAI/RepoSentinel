@@ -228,6 +228,36 @@ def test_dockerfile_policy_reports_root_latest_and_remote_add(tmp_path: Path):
     assert "dockerfile/remote-add" in rule_ids
 
 
+def test_kubernetes_policy_detects_all_linux_capabilities(tmp_path: Path):
+    (tmp_path / "k8s_capabilities.yaml").write_text(
+        """
+apiVersion: v1
+kind: Pod
+metadata:
+  name: excessive-capabilities
+spec:
+  containers:
+    - name: app
+      image: example/app:1.0
+      securityContext:
+        capabilities:
+          add:
+            - ALL
+    - name: restricted
+      image: example/worker:1.0
+      securityContext:
+        capabilities:
+          add:
+            - NET_BIND_SERVICE
+""",
+        encoding="utf-8",
+    )
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+    assert "kubernetes/all-capabilities/excessive-capabilities/app" in rule_ids
+    assert "kubernetes/all-capabilities/excessive-capabilities/restricted" not in rule_ids
+
+
 def test_kubernetes_policy_reports_host_and_privileged_container_risks(tmp_path: Path):
     manifest_dir = tmp_path / "k8s"
     manifest_dir.mkdir()
