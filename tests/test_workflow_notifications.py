@@ -26,7 +26,7 @@ def test_ci_failure_notification_is_main_only_read_only_and_secret_gated():
 def test_security_failure_notification_waits_for_all_security_jobs():
     root = Path(__file__).resolve().parents[1]
     job = _workflow(root, "security.yml")["jobs"]["notify-failure"]
-    assert set(job["needs"]) == {"scan", "upload-sarif", "gitleaks"}
+    assert set(job["needs"]) == {"scan", "upload-sarif", "gitleaks", "osv-scan"}
     assert "failure()" in job["if"]
     assert "github.event_name != 'pull_request'" in job["if"]
     assert job["permissions"] == {"contents": "read"}
@@ -41,3 +41,17 @@ def test_ci_builds_and_smoke_tests_distributions_after_the_test_matrix():
     assert build["permissions"] == {"contents": "read"}
     names = {step["name"] for step in build["steps"]}
     assert {"Build wheel and source distribution", "Install built wheel and smoke-test CLI"} <= names
+
+
+def test_security_workflow_uses_pinned_official_osv_scanner_reusable_workflow():
+    root = Path(__file__).resolve().parents[1]
+    workflow = _workflow(root, "security.yml")
+    job = workflow["jobs"]["osv-scan"]
+    assert job["uses"] == (
+        "google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@"
+        "32d3cd482bdadfb38b186c0ad1b031902d55d932"
+    )
+    assert job["with"]["fail-on-vuln"] is True
+    assert job["permissions"] == {
+        "actions": "read", "contents": "read", "security-events": "write"
+    }
