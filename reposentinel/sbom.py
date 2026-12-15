@@ -3,19 +3,19 @@
 import json
 import re
 import uuid
-from pathlib
-from urllib.parse import quote import Path
+from pathlib import Path
+from urllib.parse import quote
 
 from packaging.requirements import InvalidRequirement, Requirement
 
 
 def _component(name: str, version: str | None, ecosystem: str) -> dict:
     normalized = re.sub(r"[-_.]+", "-", name).lower()
-    component = {
-        "type": "library",
-        "name": name,
-        "purl": f"pkg:{ecosystem}/{quote(normalized, safe=\"/\")}" + (f"@{quote(version, safe=\"\")}" if version else ""),
-    }
+    encoded_name = quote(normalized, safe="/")
+    purl = f"pkg:{ecosystem}/{encoded_name}"
+    if version:
+        purl += f"@{quote(version, safe='')}"
+    component = {"type": "library", "name": name, "purl": purl}
     if version:
         component["version"] = version
     return component
@@ -86,5 +86,5 @@ def write_sbom(root: Path, output: Path) -> int:
     """Write an SBOM JSON file and return its component count."""
     bom = generate_sbom(root)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(bom, indent=2) + "\\n", encoding="utf-8")
+    output.write_text(json.dumps(bom, indent=2) + "\n", encoding="utf-8")
     return len(bom["components"])
