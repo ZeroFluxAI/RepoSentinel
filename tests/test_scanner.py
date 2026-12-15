@@ -1290,3 +1290,42 @@ spec:
         "kubernetes/host-port/node-published/web/18080"
     )
     assert host_port_findings[0].severity == "warning"
+
+
+def test_terraform_gcp_firewall_ignores_egress_and_disabled_rules(tmp_path: Path):
+    (tmp_path / "gcp_firewalls.tf").write_text(
+        """
+resource "google_compute_firewall" "public_ingress" {
+  source_ranges = ["0.0.0.0/0"]
+  allow {
+    protocol = "tcp"
+    ports = ["22"]
+  }
+}
+resource "google_compute_firewall" "public_egress" {
+  direction = "EGRESS"
+  source_ranges = ["0.0.0.0/0"]
+  allow {
+    protocol = "tcp"
+    ports = ["22"]
+  }
+}
+resource "google_compute_firewall" "disabled_ingress" {
+  direction = "INGRESS"
+  disabled = true
+  source_ranges = ["0.0.0.0/0"]
+  allow {
+    protocol = "tcp"
+    ports = ["22"]
+  }
+}
+""",
+        encoding="utf-8",
+    )
+
+    result = scan(tmp_path, local_only=True)
+    rule_ids = {item.rule_id for item in result.findings}
+
+    assert "terraform/gcp-public-ingress/public_ingress/0" in rule_ids
+    assert "terraform/gcp-public-ingress/public_egress/0" not in rule_ids
+    assert "terraform/gcp-public-ingress/disabled_ingress/0" not in rule_ids
