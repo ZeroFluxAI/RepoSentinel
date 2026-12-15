@@ -9,6 +9,7 @@ from urllib.parse import quote
 from cyclonedx.exception import MissingOptionalDependencyException
 from cyclonedx.schema import SchemaVersion
 from cyclonedx.validation.json import JsonStrictValidator
+import yaml
 from packaging.requirements import InvalidRequirement, Requirement
 
 try:
@@ -132,10 +133,100 @@ def _npm_components(root: Path) -> list[dict]:
     return components
 
 
+
+def _javascript_components(root: Path) -> list[dict]:
+    components = []
+    pnpm = root / "pnpm-lock.yaml"
+    if pnpm.is_file():
+        data = yaml.safe_load(pnpm.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise TypeError("pnpm-lock.yaml must contain a YAML object.")
+        packages = data.get("packages", {}) or {}
+        if not isinstance(packages, dict):
+            raise TypeError("pnpm-lock.yaml packages section must be an object.")
+        for key, package in packages.items():
+            if not isinstance(key, str) or not isinstance(package, dict):
+                continue
+            name = package.get("name")
+            version = package.get("version")
+            clean_key = key.lstrip("/")
+            if not isinstance(name, str):
+                if "@" in clean_key:
+                    name = clean_key.rsplit("@", 1)[0]
+                else:
+                    parts = clean_key.split("/")
+                    if parts and parts[0].startswith("@") and len(parts) >= 3:
+                        name = "/".join(parts[:2])
+                        version = version or parts[2]
+                    elif len(parts) >= 2:
+                        name = parts[0]
+                        version = version or parts[1]
+            if isinstance(name, str) and isinstance(version, str):
+                version = version.split("(", 1)[0]
+                if version:
+                    components.append(_component(name, version, "npm"))
+
+    yarn = root / "yarn.lock"
+    if yarn.is_file():
+        data = yaml.safe_load(yarn.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise TypeError("yarn.lock must contain a YAML-compatible mapping.")
+        for selector, package in data.items():
+            if selector == "__metadata" or not isinstance(selector, str) or not isinstance(package, dict):
+                continue
+            resolution = package.get("resolution")
+            name = None
+            if isinstance(resolution, str) and "@npm:" in resolution:
+                name = resolution.split("@npm:", 1)[0]
+            if not name:
+                first_selector = selector.split(",", 1)[0].strip().strip('"').strip("'")
+                if "@" in first_selector:
+                    name = first_selector.rsplit("@", 1)[0]
+            version = package.get("version")
+            if isinstance(name, str) and name and isinstance(version, str):
+                components.append(_component(name, version, "npm"))
+    return components
+
+
+def _native_ecosystem_components(root: Path) -> list[dict]:
+    components = []
+    cargo = root / "Cargo.lock"
+    if cargo.is_file():
+        data = tomllib.loads(cargo.read_text(encoding="utf-8"))
+        packages = data.get("package", [])
+        if not isinstance(packages, list):
+            raise TypeError("Cargo.lock must contain a package array.")
+        for package in packages:
+            if isinstance(package, dict):
+                name, version = package.get("name"), package.get("version")
+                if isinstance(name, str) and isinstance(version, str):
+                    components.append(_component(name, version, "cargo"))
+
+    go_sum = root / "go.sum"
+    if go_sum.is_file():
+        seen = set()
+        for raw_line in go_sum.read_text(encoding="utf-8").splitlines():
+            fields = raw_line.split()
+            if len(fields) < 2:
+                continue
+            name, raw_version = fields[0], fields[1]
+            version = raw_version.removesuffix("/go.mod")
+            if not name or not version or any(char.isspace() for char in name):
+                continue
+            identity = (name, version)
+            if identity not in seen:
+                seen.add(identity)
+                components.append(_component(name, version, "golang"))
+    return components
+
+
 def generate_sbom(root: Path) -> dict:
     """Create a CycloneDX 1.5 inventory from supported Python and npm manifests/lockfiles."""
     root = root.resolve()
-    components = _python_components(root) + _npm_components(root)
+    components = (
+        _python_components(root) + _npm_components(root)
+        + _javascript_components(root) + _native_ecosystem_components(root)
+    )
     unique = {(item["purl"], item["name"]): item for item in components}
     ordered = sorted(unique.values(), key=lambda item: (item["purl"], item["name"]))
     return {
