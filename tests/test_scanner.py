@@ -143,6 +143,7 @@ def test_git_history_secret_scan_runs_for_git_repositories(tmp_path: Path, monke
         if command[1] == "-C":
             return subprocess.CompletedProcess(command, 0, "true\n", "")
         if command[1] in {"dir", "git"}:
+            assert command[-1] == str(cwd)
             report_path = Path(command[command.index("--report-path") + 1])
             report_path.write_text("[]", encoding="utf-8")
             return subprocess.CompletedProcess(command, 0, "", "")
