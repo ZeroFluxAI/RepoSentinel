@@ -13,6 +13,17 @@ def test_release_workflow_uses_pinned_actions_and_separated_permissions():
     }
     assert jobs["release"]["permissions"] == {"contents": "write", "attestations": "read"}
     assert jobs["release"]["needs"] == "build"
+    assert jobs["build"]["needs"] == ["dependency-scan"]
+    dependency_scan = jobs["dependency-scan"]
+    assert dependency_scan["uses"] == (
+        "google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@"
+        "32d3cd482bdadfb38b186c0ad1b031902d55d932"
+    )
+    assert dependency_scan["with"]["scan-args"].strip() == "--lockfile=requirements.txt"
+    assert dependency_scan["with"]["fail-on-vuln"] is True
+    assert dependency_scan["permissions"] == {
+        "actions": "read", "contents": "read", "security-events": "write"
+    }
 
     references = []
     for job in jobs.values():
@@ -32,6 +43,12 @@ def test_release_workflow_builds_before_creating_release_without_checkout_in_wri
     assert {"Run test suite", "Run lint", "Build wheel and source distribution"} <= build_names
     assert all("checkout" not in step.get("uses", "") for step in release_steps)
     assert any("gh release create" in step.get("run", "") for step in release_steps)
+    metadata_check = next(step for step in build_steps if step.get("name") == "Verify distribution metadata")
+    assert metadata_check["env"]["RELEASE_TAG"] == "${{ inputs.tag || github.ref_name }}"
+    assert "metadata[\"Version\"]" in metadata_check["run"]
+    assert "RELEASE_TAG" in metadata_check["run"]
+    release_command = next(step["run"] for step in release_steps if step.get("name") == "Create release with build artifacts")
+    assert "v[0-9]+\\.[0-9]+\\.[0-9]+" in release_command
 
 
 def test_release_workflow_attests_built_artifacts_and_verifies_before_publishing():
