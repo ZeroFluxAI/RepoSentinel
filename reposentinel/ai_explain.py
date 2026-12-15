@@ -3,7 +3,7 @@
 import json  # noqa: I001
 from urllib.error import URLError
 from urllib.parse import urlsplit, urlunsplit
-from urllib.request import Request, urlopen
+from urllib.request import ProxyHandler, Request, build_opener
 
 
 _SYSTEM = (
@@ -80,7 +80,8 @@ def explain_findings(result, model: str, base_url: str = "http://127.0.0.1:11434
         method="POST",
     )
     try:
-        with urlopen(request, timeout=90) as response:
+        opener = build_opener(ProxyHandler({}))
+        with opener.open(request, timeout=90) as response:
             raw_response = response.read(2_000_001)
             if len(raw_response) > 2_000_000:
                 raise ValueError("Local Ollama response exceeded the 2 MB safety limit.")
