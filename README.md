@@ -74,7 +74,7 @@ The command returns exit code 1 when actionable findings are reported, 0 when on
 
 ## GitHub Actions
 
-The Python CI workflow tests Python 3.10–3.12, checks lint, builds wheel/source distributions, installs the wheel, and smoke-tests the CLI. The security workflow in .github/workflows/security.yml runs on pushes and pull requests and invokes the official OSV-Scanner reusable workflow for dependency vulnerabilities. Repository analysis runs with contents: read only. SARIF upload and Gitleaks run in separate jobs with security-events: write; those jobs do not install or execute the repository package. Code scanning availability depends on repository plan and settings.
+The Python CI workflow tests Python 3.10–3.12, checks lint, builds wheel/source distributions, installs the wheel, and smoke-tests the CLI. The security workflow in .github/workflows/security.yml runs on pushes and pull requests and invokes the pinned official OSV-Scanner reusable workflow: application runtime dependencies are blocking, while scanner-toolchain advisories remain visible in a separate advisory-only job pending upstream remediation. Repository analysis runs with contents: read only. SARIF upload and Gitleaks run in separate jobs with security-events: write; those jobs do not install or execute the repository package. Code scanning availability depends on repository plan and settings.
 
 ## Configuration
 
