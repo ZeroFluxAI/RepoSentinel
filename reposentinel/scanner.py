@@ -670,9 +670,17 @@ def _terraform_policy(root: Path) -> list[Finding]:
                             ))
 
                     if resource_type == "azurerm_network_security_rule":
-                        public_source = str(attributes.get("source_address_prefix", "")).lower() in {
-                            "*", "internet", "0.0.0.0/0"
-                        }
+                        source_prefixes = attributes.get("source_address_prefixes") or []
+                        if isinstance(source_prefixes, str):
+                            source_prefixes = [source_prefixes]
+                        source_prefix = attributes.get("source_address_prefix")
+                        if isinstance(source_prefix, str):
+                            source_prefixes.append(source_prefix)
+                        public_sources = {"*", "internet", "0.0.0.0/0", "::/0"}
+                        public_source = any(
+                            str(prefix).strip().lower() in public_sources
+                            for prefix in source_prefixes
+                        )
                         allowed_inbound = (
                             str(attributes.get("direction", "")).lower() == "inbound"
                             and str(attributes.get("access", "")).lower() == "allow"
