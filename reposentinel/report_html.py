@@ -1,6 +1,6 @@
 """Self-contained, escaped HTML report rendering."""
 
-from html import escape
+from html import escape  # noqa: I001
 
 
 _STYLES = """
