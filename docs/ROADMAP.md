@@ -62,6 +62,7 @@ This roadmap separates shipped capabilities from work that still needs implement
 - [x] Add deterministic versioned fingerprint baselines and regression-only scans.
 - [x] Add rule-specific remediation guidance to text, JSON, and SARIF output.
 - [x] Add a preview-only, default-deny patch for workflows missing top-level permissions.
+- [x] Deduplicate workflow permission previews and skip non-mapping YAML documents; previews remain separate artifacts and never modify source files.
 - [ ] Expand safe fix previews to other rules only where changes can be generated without guessing application-specific values.
 - [x] Add strict, balanced, and baseline policy profiles with distinct severity and regression-gate behavior.
 - [x] Add actionable/suppressed/baseline scan summary counts and escaped GitHub Actions annotations for new findings.
