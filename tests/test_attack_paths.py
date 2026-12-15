@@ -88,3 +88,14 @@ def test_unknown_and_mismatched_rules_do_not_create_candidates():
         finding("workflow-policy", "workflow/not-a-supported-rule"),
     ]
     assert build_attack_paths(findings)["candidate_count"] == 0
+
+
+
+def test_critical_severity_caps_candidate_triage_at_100():
+    findings = [
+        finding("terraform-policy", "terraform/aws-public-ingress/web/0", severity="critical"),
+        finding("terraform-policy", "terraform/aws-iam-wildcard/admin/0", severity="critical"),
+    ]
+    candidate = build_attack_paths(findings)["candidates"][0]
+    assert candidate["triage"]["score"] == 100
+    assert candidate["triage"]["priority"] == "critical"
