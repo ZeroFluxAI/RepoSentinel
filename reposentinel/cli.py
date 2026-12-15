@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .baseline import apply_baseline, write_baseline
 from .fix_preview import write_fix_previews
+from .github_annotations import github_annotations
 from .sbom import write_sbom
 from .scanner import scan
 
@@ -69,6 +70,7 @@ def main() -> int:
     parser.add_argument("--output", help="Write report to a file instead of stdout")
     parser.add_argument("--sbom-output", help="Write a CycloneDX 1.5 SBOM from requirements.txt and package-lock.json")
     parser.add_argument("--fix-preview", help="Write preview-only safe remediation diffs to a separate JSON artifact")
+    parser.add_argument("--github-annotations", action="store_true", help="Emit escaped GitHub Actions annotations for new, unsuppressed findings")
     parser.add_argument("--baseline", help="Compare findings with a RepoSentinel baseline JSON file")
     parser.add_argument("--update-baseline", help="Write a baseline JSON file from current actionable findings")
     parser.add_argument("--fail-on-new", action="store_true", help="Return exit code 1 only for findings not present in --baseline")
@@ -129,6 +131,10 @@ def main() -> int:
         Path(args.output).write_text(rendered + "\n", encoding="utf-8")
     else:
         print(rendered)
+
+    if args.github_annotations:
+        for annotation in github_annotations(result):
+            print(annotation)
 
     if args.fail_on_new:
         return 1 if any(
