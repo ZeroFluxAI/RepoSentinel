@@ -60,7 +60,7 @@ def test_cli_fail_on_new_returns_zero_for_known_finding(tmp_path, monkeypatch):
     result = _result()
     baseline = tmp_path / "baseline.json"
     write_baseline(result, baseline)
-    monkeypatch.setattr(cli, "scan", lambda target, local_only=False, profile="balanced": _result())
+    monkeypatch.setattr(cli, "scan", lambda target, local_only=False, profile="balanced", images=None: _result())
     monkeypatch.setattr(sys, "argv", [
         "reposentinel", "scan", ".", "--baseline", str(baseline), "--fail-on-new", "--format", "json"
     ])
@@ -79,7 +79,7 @@ def test_cli_fail_on_new_returns_one_for_new_finding(tmp_path, monkeypatch):
     changed.findings.append(Finding(
         "terraform", "high", "New issue", "Fix it.", "other.tf", 9, "terraform/new"
     ))
-    monkeypatch.setattr(cli, "scan", lambda target, local_only=False, profile="balanced": changed)
+    monkeypatch.setattr(cli, "scan", lambda target, local_only=False, profile="balanced", images=None: changed)
     monkeypatch.setattr(sys, "argv", [
         "reposentinel", "scan", ".", "--baseline", str(baseline), "--fail-on-new", "--format", "json"
     ])
