@@ -53,3 +53,17 @@ def test_write_sbom_creates_parent_and_json_file(tmp_path):
     data = json.loads(output.read_text(encoding="utf-8"))
     assert count == 1
     assert data["components"][0]["name"] == "idna"
+
+
+def test_cli_sbom_option_writes_file_without_external_scanners(tmp_path, monkeypatch):
+    import sys
+
+    from reposentinel import cli
+
+    (tmp_path / "requirements.txt").write_text("urllib3==2.2.3\\n", encoding="utf-8")
+    output = tmp_path / "sbom.json"
+    monkeypatch.setattr(sys, "argv", [
+        "reposentinel", "scan", str(tmp_path), "--local-only", "--sbom-output", str(output)
+    ])
+    assert cli.main() == 0
+    assert json.loads(output.read_text(encoding="utf-8"))["bomFormat"] == "CycloneDX"
