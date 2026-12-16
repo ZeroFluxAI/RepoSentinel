@@ -77,6 +77,16 @@ def _run(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(command, cwd=cwd, text=True, capture_output=True, check=False, timeout=180)
 
 
+def _run_optional(
+    command: list[str], cwd: Path
+) -> subprocess.CompletedProcess[str] | None:
+    """Run an optional scanner without allowing one tool timeout to abort the whole scan."""
+    try:
+        return _run(command, cwd)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
 def _workflow_action_references(document):
     """Yield static GitHub Actions uses references from nested workflow structures."""
     if isinstance(document, dict):
