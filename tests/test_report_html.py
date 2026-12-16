@@ -83,3 +83,18 @@ def test_html_report_shows_candidate_priority_evidence_and_escapes_text():
     assert "&lt;infra&gt;.yaml" in rendered
     assert "&lt;script&gt;bad()&lt;/script&gt;" in rendered
     assert "<script>bad()</script>" not in rendered
+
+def test_html_report_prominently_labels_limited_scan_coverage():
+    result = ScanResult(
+        target="repo",
+        checks={
+            "local-policy": "completed",
+            "gitleaks": "skipped: quick scan mode (built-in checks only)",
+        },
+    )
+    rendered = render_html(result)
+    assert "Scan coverage: limited" in rendered
+    assert "1 completed" in rendered
+    assert "1 skipped" in rendered
+    assert "does not establish that the repository is secure" in rendered
+
