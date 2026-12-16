@@ -356,7 +356,7 @@ def _parse_semgrep(
 
 
 def _normalize_repo_path(path: object, root: Path | None) -> str | None:
-    """Store Gitleaks evidence paths relative to the scanned repository."""
+    """Store scanner evidence paths relative to the scanned repository."""
     if not path:
         return None
     candidate = Path(str(path))
@@ -389,7 +389,7 @@ def _parse_gitleaks(report: str, root: Path | None = None) -> list[Finding]:
         findings.append(Finding(
             "gitleaks", "high", f"Potential secret: {description}",
             "A possible secret was detected. The secret value and matched text are intentionally redacted.",
-            _normalize_gitleaks_path(path, root),
+            _normalize_repo_path(path, root),
             line if isinstance(line, int) and line > 0 else None,
             rule_id,
         ))
