@@ -127,11 +127,18 @@ class ScanResult:
         }
 
     def to_dict(self) -> dict[str, Any]:
+        coverage = self.scan_coverage
+        assessment_status = "inconclusive" if coverage["state"] != "complete" else "findings-based"
         return {
             "target": self.target,
             "scanned_at": self.scanned_at,
             "checks": self.checks,
-            "scan_coverage": self.scan_coverage,
+            "scan_coverage": coverage,
+            "risk_assessment_status": assessment_status,
+            "risk_assessment_note": (
+                "The observed-risk rating is based only on detected findings. "
+                "When coverage is incomplete, zero findings cannot establish low risk."
+            ),
             "finding_count": len(self.findings),
             "actionable_count": sum(
                 item.severity.lower() != "info" and not item.suppressed
