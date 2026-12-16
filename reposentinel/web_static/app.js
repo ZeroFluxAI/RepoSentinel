@@ -262,6 +262,7 @@
         })
       });
       state.latestId = job.id;
+      if (sourceMode === "github") $("#github-token").value = "";
       $("#progress-detail").textContent = job.target;
       await pollScan(job.id);
     } catch (error) {
