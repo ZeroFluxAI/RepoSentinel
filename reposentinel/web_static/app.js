@@ -191,7 +191,9 @@
           : (job.stage || "Preparing security checks");
         $("#progress-detail").textContent = job.status === "downloading"
           ? "Retrieving the repository archive. Source files remain on this computer after download."
-          : (job.target || "Analyzing repository files and security configuration.");
+          : (job.downloaded_files
+            ? `${job.downloaded_files.toLocaleString()} files downloaded · ${job.target}`
+            : (job.target || "Analyzing repository files and security configuration."));
         $("#progress-elapsed").textContent = `${Math.floor((Date.now() - start) / 1000)} seconds`;
         if (job.status === "completed") {
           await loadScan(id);
