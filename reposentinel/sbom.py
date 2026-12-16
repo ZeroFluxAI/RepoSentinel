@@ -266,8 +266,11 @@ def generate_sbom(root: Path) -> dict:
     """Create a CycloneDX 1.5 inventory from supported Python and npm manifests/lockfiles."""
     root = root.resolve()
     components = (
-        _python_components(root) + _npm_components(root)
-        + _javascript_components(root) + _native_ecosystem_components(root)
+        _python_components(root)
+        + _npm_components(root)
+        + _javascript_components(root)
+        + _bun_components(root)
+        + _native_ecosystem_components(root)
     )
     unique = {(item["purl"], item["name"]): item for item in components}
     ordered = sorted(unique.values(), key=lambda item: (item["purl"], item["name"]))
