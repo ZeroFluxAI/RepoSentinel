@@ -100,9 +100,14 @@ class ScanResult:
         )
         unclassified = len(statuses) - completed - skipped - partial - failed - not_applicable
         applicable = max(0, len(statuses) - not_applicable)
-        limited = any("quick scan mode" in value for value in statuses)
+        quick_skipped = sum("quick scan mode" in value for value in statuses)
+        other_skipped = skipped - quick_skipped
         if failed or partial or skipped or unclassified:
-            state = "limited" if limited and not (failed or partial or unclassified) else "incomplete"
+            state = (
+                "limited"
+                if quick_skipped and not (other_skipped or failed or partial or unclassified)
+                else "incomplete"
+            )
         else:
             state = "complete"
         return {
