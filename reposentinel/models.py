@@ -102,7 +102,9 @@ class ScanResult:
         applicable = max(0, len(statuses) - not_applicable)
         quick_skipped = sum("quick scan mode" in value for value in statuses)
         other_skipped = skipped - quick_skipped
-        if failed or partial or skipped or unclassified:
+        if not statuses:
+            state = "unknown"
+        elif failed or partial or skipped or unclassified:
             state = (
                 "limited"
                 if quick_skipped and not (other_skipped or failed or partial or unclassified)
@@ -120,7 +122,9 @@ class ScanResult:
             "checks_failed": failed,
             "checks_not_applicable": not_applicable,
             "checks_unclassified": unclassified,
-            "completed_percent": round(completed / applicable * 100) if applicable else 100,
+            "completed_percent": (
+                round(completed / applicable * 100) if applicable else 100 if statuses else 0
+            ),
             "note": (
                 "Coverage describes execution status only; it does not establish that the repository is secure."
             ),
