@@ -2,7 +2,13 @@ import zipfile
 
 import pytest
 
-from reposentinel.github_source import _SafeRedirectHandler, _safe_extract, download_github_repository, parse_github_repository_url, remove_untrusted_scanner_configuration
+from reposentinel.github_source import (
+    _safe_extract,
+    _SafeRedirectHandler,
+    download_github_repository,
+    parse_github_repository_url,
+    remove_untrusted_scanner_configuration,
+)
 
 
 @pytest.mark.parametrize(
@@ -57,9 +63,8 @@ def test_safe_extract_rejects_path_traversal(tmp_path):
         archive.writestr("../escape.txt", "bad")
     destination = tmp_path / "out"
     destination.mkdir()
-    with zipfile.ZipFile(archive_path) as archive:
-        with pytest.raises(ValueError, match="unsafe path"):
-            _safe_extract(archive, destination)
+    with zipfile.ZipFile(archive_path) as archive, pytest.raises(ValueError, match="unsafe path"):
+        _safe_extract(archive, destination)
     assert not (tmp_path / "escape.txt").exists()
 
 
