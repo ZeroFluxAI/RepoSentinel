@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, urlparse
 
 from .attack_paths import build_attack_paths
 from .report_html import render_html
-from .github_source import download_github_repository, parse_github_repository_url
+from .github_source import download_github_repository, parse_github_repository_url, remove_untrusted_scanner_configuration
 from .scanner import scan
 
 STATIC_DIR = Path(__file__).with_name("web_static")
@@ -66,6 +66,7 @@ def _run_job(
                     target = Path(temp_dir) / "repository"
                     target.mkdir()
                     metadata = download_github_repository(github_url, target, github_token)
+                    metadata["ignored_scanner_configs"] = remove_untrusted_scanner_configuration(target)
                     with _JOBS_LOCK:
                         _JOBS[job_id]["status"] = "running"
                         _JOBS[job_id]["downloaded_files"] = metadata["files_downloaded"]
