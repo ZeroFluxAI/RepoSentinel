@@ -125,3 +125,11 @@ def test_scan_with_no_recorded_checks_has_unknown_coverage():
     assert coverage["completed_percent"] == 0
     assert result.to_dict()["risk_assessment_status"] == "inconclusive"
 
+
+
+def test_report_includes_schema_version_for_stale_report_detection():
+    result = ScanResult("repo", checks={"local-policy": "completed"})
+    report = result.to_dict()
+    assert report["report_schema_version"] == 2
+    assert "scan_coverage" in report
+    assert report["risk_assessment_status"] == "findings-based"
