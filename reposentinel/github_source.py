@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import stat
 import tempfile
 import urllib.error
@@ -114,24 +115,33 @@ def _safe_extract(archive: zipfile.ZipFile, destination: Path) -> int:
 
 
 def remove_untrusted_scanner_configuration(root: Path) -> list[str]:
-    """Remove target-controlled files that could suppress results in the temporary snapshot."""
-    names = (
+    """Remove target-controlled scanner overrides throughout a GitHub snapshot."""
+    names = {
         ".reposentinel.toml",
         ".gitleaks.toml",
         ".gitleaksignore",
         ".semgrepignore",
         ".osv-scanner.toml",
-    )
+    }
+    excluded = {
+        ".git", ".hg", ".svn", ".venv", "venv", "node_modules",
+        ".terraform", ".tox", "dist", "build", "vendor", "site-packages",
+    }
     removed = []
-    for name in names:
-        candidate = root / name
-        try:
-            if candidate.is_file() and not candidate.is_symlink():
-                candidate.unlink()
-                removed.append(name)
-        except OSError:
-            continue
-    return removed
+    for current, directories, filenames in os.walk(root):
+        directories[:] = sorted(
+            name for name in directories
+            if name not in excluded and not (Path(current) / name).is_symlink()
+        )
+        for name in sorted(names.intersection(filenames)):
+            candidate = Path(current) / name
+            try:
+                if candidate.is_file() and not candidate.is_symlink():
+                    candidate.unlink()
+                    removed.append(candidate.relative_to(root).as_posix())
+            except OSError:
+                continue
+    return sorted(removed)
 
 
 def download_github_repository(url: str, destination: Path, token: str | None = None) -> dict:
