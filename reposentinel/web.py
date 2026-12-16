@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import subprocess
 import threading
 import uuid
 from datetime import datetime, timezone
@@ -12,6 +13,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .attack_paths import build_attack_paths
+from .report_html import render_html
 from .scanner import scan
 
 STATIC_DIR = Path(__file__).with_name("web_static")
@@ -58,7 +60,7 @@ def _run_job(job_id: str, target: Path, profile: str, local_only: bool) -> None:
                 _result_object=result,
                 _attack_paths=attack_paths,
             )
-    except Exception as exc:  # Keep diagnostics concise; never expose scanner command output.
+    except (OSError, ValueError, TypeError, RuntimeError, TimeoutError, subprocess.TimeoutExpired) as exc:
         with _JOBS_LOCK:
             _JOBS[job_id].update(
                 status="failed",
@@ -123,7 +125,6 @@ def create_handler():
                     self._json(404, {"error": "Completed scan not found."})
                     return
                 if report_format == "html":
-                    from .report_html import render_html
                     body = render_html(result, attack_paths=paths).encode("utf-8")
                     self._send(200, body, "text/html; charset=utf-8",
                                {"Content-Disposition": 'attachment; filename="reposentinel-report.html"'})
@@ -210,15 +211,15 @@ def create_handler():
                     raise ValueError("Request size is invalid.")
                 payload = json.loads(self.rfile.read(length))
                 if not isinstance(payload, dict):
-                    raise ValueError("Invalid scan request.")
+                    raise TypeError("Invalid scan request.")
                 target = _safe_target(payload.get("path"))
                 profile = payload.get("profile", "balanced")
                 if profile not in {"balanced", "strict"}:
                     raise ValueError("Choose the balanced or strict policy profile.")
                 local_only = payload.get("local_only", True)
                 if not isinstance(local_only, bool):
-                    raise ValueError("The local-only option must be true or false.")
-            except (ValueError, OSError, json.JSONDecodeError) as exc:
+                    raise TypeError("The local-only option must be true or false.")
+            except (ValueError, TypeError, OSError, json.JSONDecodeError) as exc:
                 self._json(400, {"error": str(exc)[:300]})
                 return
 
