@@ -73,7 +73,8 @@ def _safe_extract(archive: zipfile.ZipFile, destination: Path) -> int:
             continue
         if member.is_dir():
             continue
-        if not stat.S_ISREG(mode) and mode != 0:
+        file_type = stat.S_IFMT(mode)
+        if file_type not in {0, stat.S_IFREG}:
             continue
         if any(part.lower() == ".git" for part in path.parts):
             continue
