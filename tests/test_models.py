@@ -101,4 +101,3 @@ def test_scan_coverage_does_not_hide_disabled_engines_inside_quick_scan():
         "semgrep": "skipped: disabled in configuration",
     })
     assert result.to_dict()["scan_coverage"]["state"] == "incomplete"
-\n
