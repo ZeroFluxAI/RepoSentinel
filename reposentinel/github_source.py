@@ -141,8 +141,11 @@ def remove_untrusted_scanner_configuration(root: Path) -> list[str]:
                 if candidate.is_file() and not candidate.is_symlink():
                     candidate.unlink()
                     removed.append(candidate.relative_to(root).as_posix())
-            except OSError:
-                continue
+            except OSError as exc:
+                relative = candidate.relative_to(root).as_posix()
+                raise ValueError(
+                    f"Could not remove untrusted scanner configuration: {relative}"
+                ) from exc
     return sorted(removed)
 
 
