@@ -34,6 +34,8 @@ def test_web_assets_are_present_and_local():
     assert 'href="/app.css"' in html
     assert 'href="https://' not in html
     assert 'src="https://' not in html
+    assert 'id="local-only" type="checkbox">' in html
+    assert 'id="local-only" type="checkbox" checked' not in html
 
 
 def test_local_http_server_serves_health_and_blocks_foreign_host():
