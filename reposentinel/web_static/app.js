@@ -30,7 +30,7 @@
   function applyTheme(theme) {
     document.body.classList.toggle("light-theme", theme === "light");
     document.querySelector('meta[name="theme-color"]').setAttribute("content", theme === "light" ? "#f3f6fb" : "#080d18");
-    $("#theme-toggle").textContent = theme === "light" ? "☾" : "☀";
+    $("#theme-toggle").innerHTML = theme === "light" ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>' : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></svg>';
     $("#theme-toggle").setAttribute("aria-label", theme === "light" ? "Switch to dark mode" : "Switch to light mode");
     $("#theme-toggle").title = theme === "light" ? "Switch to dark mode" : "Switch to light mode";
     try { localStorage.setItem("reposentinel-theme", theme); } catch { /* Storage may be disabled. */ }
