@@ -71,10 +71,24 @@
   }
   async function checkHealth() {
     try {
-      await api("/api/health");
+      const health = await api("/api/health");
       $("#connection-label").textContent = "Connected · 127.0.0.1";
+      const labels = {
+        gitleaks: "Gitleaks",
+        semgrep: "Semgrep",
+        pip_audit: "pip-audit",
+        npm: "npm audit",
+        osv_scanner: "OSV-Scanner"
+      };
+      $("#engine-availability").innerHTML = [
+        '<div class="engine-chip available"><i></i> Built-in policies</i><b>Ready</b></div>',
+        ...Object.entries(labels).map(([key, label]) =>
+          `<div class="engine-chip ${health.engines?.[key] ? "available" : "missing"}"><i></i> ${label}<b>${health.engines?.[key] ? "Ready" : "Not installed"}</b></div>`
+        )
+      ].join("");
     } catch {
       $("#connection-label").textContent = "Engine unavailable";
+      $("#engine-availability").textContent = "Could not check optional scanners.";
     }
   }
   function countBySeverity(findings) {
