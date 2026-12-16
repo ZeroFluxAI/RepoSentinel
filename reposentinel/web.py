@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import mimetypes
 import subprocess
+import tempfile
 import threading
 import uuid
 from datetime import datetime, timezone
@@ -14,6 +15,7 @@ from urllib.parse import parse_qs, urlparse
 
 from .attack_paths import build_attack_paths
 from .report_html import render_html
+from .github_source import download_github_repository, parse_github_repository_url
 from .scanner import scan
 
 STATIC_DIR = Path(__file__).with_name("web_static")
@@ -45,13 +47,33 @@ def _safe_target(raw: object) -> Path:
     return resolved
 
 
-def _run_job(job_id: str, target: Path, profile: str, local_only: bool) -> None:
+def _run_job(
+    job_id: str, target: Path | None, profile: str, local_only: bool,
+    github_url: str | None = None, github_token: str | None = None,
+) -> None:
     try:
         with _SCAN_LOCK:
             with _JOBS_LOCK:
-                _JOBS[job_id]["status"] = "running"
+                _JOBS[job_id]["status"] = "downloading" if github_url else "running"
                 _JOBS[job_id]["started_at"] = datetime.now(timezone.utc).isoformat()
-            result = scan(target, local_only=local_only, profile=profile)
+            if github_url:
+                with tempfile.TemporaryDirectory(prefix="reposentinel-github-scan-") as temp_dir:
+                    target = Path(temp_dir) / "repository"
+                    target.mkdir()
+                    metadata = download_github_repository(github_url, target, github_token)
+                    with _JOBS_LOCK:
+                        _JOBS[job_id]["status"] = "running"
+                        _JOBS[job_id]["downloaded_files"] = metadata["files_downloaded"]
+                    result = scan(target, local_only=local_only, profile=profile)
+                    result.target = github_url
+                    for finding in result.findings:
+                        if finding.path:
+                            try:
+                                finding.path = Path(finding.path).resolve().relative_to(target.resolve()).as_posix()
+                            except (OSError, ValueError):
+                                pass
+            else:
+                result = scan(target, local_only=local_only, profile=profile)
         summary = result.to_dict()
         attack_paths = build_attack_paths(result.findings)
         payload = {**summary, "attack_paths": attack_paths}
@@ -212,7 +234,19 @@ def create_handler():
                 payload = json.loads(self.rfile.read(length))
                 if not isinstance(payload, dict):
                     raise TypeError("Invalid scan request.")
-                target = _safe_target(payload.get("path"))
+                github_url = payload.get("github_url")
+                github_token = payload.get("github_token") or None
+                if github_url:
+                    if payload.get("path"):
+                        raise ValueError("Choose either a local folder or a GitHub URL, not both.")
+                    parse_github_repository_url(github_url)
+                    target = None
+                    if github_token is not None and (not isinstance(github_token, str) or len(github_token) > 512):
+                        raise ValueError("The GitHub token is invalid.")
+                else:
+                    if github_token:
+                        raise ValueError("A GitHub token can only be used with a GitHub repository URL.")
+                    target = _safe_target(payload.get("path"))
                 profile = payload.get("profile", "balanced")
                 if profile not in {"balanced", "strict"}:
                     raise ValueError("Choose the balanced or strict policy profile.")
@@ -227,7 +261,8 @@ def create_handler():
             job = {
                 "id": job_id,
                 "status": "queued",
-                "target": str(target),
+                "target": github_url or str(target),
+                "source_type": "github" if github_url else "local",
                 "profile": profile,
                 "local_only": local_only,
                 "created_at": datetime.now(timezone.utc).isoformat(),
@@ -245,7 +280,7 @@ def create_handler():
                     return
                 _JOBS[job_id] = job
             threading.Thread(
-                target=_run_job, args=(job_id, target, profile, local_only), daemon=True
+                target=_run_job, args=(job_id, target, profile, local_only, github_url, github_token), daemon=True
             ).start()
             self._json(202, {key: value for key, value in job.items()})
 
