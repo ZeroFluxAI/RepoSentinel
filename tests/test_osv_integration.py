@@ -53,4 +53,4 @@ def test_osv_scanner_can_be_disabled_in_repository_config(tmp_path, monkeypatch)
     monkeypatch.setattr(scanner.shutil, "which", lambda name: "/usr/bin/osv-scanner" if name == "osv-scanner" else None)
     monkeypatch.setattr(scanner, "_run", lambda *args: (_ for _ in ()).throw(AssertionError("must not run")))
     result = scan(tmp_path)
-    assert "osv-scanner" not in result.checks
+    assert result.checks["osv-scanner"] == "skipped: disabled in configuration"
