@@ -97,6 +97,27 @@ def _safe_extract(archive: zipfile.ZipFile, destination: Path) -> int:
     return count
 
 
+def remove_untrusted_scanner_configuration(root: Path) -> list[str]:
+    """Remove target-controlled files that could suppress results in the temporary snapshot."""
+    names = (
+        ".reposentinel.toml",
+        ".gitleaks.toml",
+        ".gitleaksignore",
+        ".semgrepignore",
+        ".osv-scanner.toml",
+    )
+    removed = []
+    for name in names:
+        candidate = root / name
+        try:
+            if candidate.is_file() and not candidate.is_symlink():
+                candidate.unlink()
+                removed.append(name)
+        except OSError:
+            continue
+    return removed
+
+
 def download_github_repository(url: str, destination: Path, token: str | None = None) -> dict:
     """Download a GitHub ZIP snapshot without invoking Git or executing repository code."""
     owner, repository, ref = parse_github_repository_url(url)
