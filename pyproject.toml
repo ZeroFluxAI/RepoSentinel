@@ -28,7 +28,10 @@ reposentinel-web = "reposentinel.web:main"
 [tool.setuptools.packages.find]
 include = ["reposentinel*"]
 
-[tool.setuptools.package-data]\nreposentinel = ["web_static/*.html", "web_static/*.css", "web_static/*.js"]\n\n[tool.pytest.ini_options]
+[tool.setuptools.package-data]
+reposentinel = ["web_static/*.html", "web_static/*.css", "web_static/*.js"]
+
+[tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
 
