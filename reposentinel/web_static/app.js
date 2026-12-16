@@ -125,6 +125,16 @@
     ).join("") || '<span class="empty-note">No scan data yet.</span>';
     const checks = result?.checks || {};
     const entries = Object.entries(checks);
+    const skippedChecks = entries.filter(([, status]) => String(status).startsWith("skipped"));
+    const failedChecks = entries.filter(([, status]) => String(status).includes("error"));
+    const alert = $("#coverage-alert");
+    if (alert) {
+      const limited = skippedChecks.length + failedChecks.length;
+      alert.classList.toggle("hidden", !limited);
+      alert.innerHTML = limited
+        ? `<strong>Coverage is incomplete — ${limited} check(s) did not complete.</strong><span>${skippedChecks.length} skipped · ${failedChecks.length} errors. A zero-finding result must not be interpreted as a clean bill of health. Review the engine statuses below and install/repair missing scanners.</span>`
+        : "";
+    }
     $("#check-list").innerHTML = entries.length ? entries.map(([name, status]) => {
       const value = String(status);
       const cls = value.startsWith("skipped") ? "skipped" : value.includes("error") ? "error" : "";
