@@ -133,10 +133,13 @@
     });
     const alert = $("#coverage-alert");
     if (alert) {
+      const coverage = result?.scan_coverage || {};
       const limited = skippedChecks.length + partialChecks.length + failedChecks.length;
-      alert.classList.toggle("hidden", !limited);
-      alert.innerHTML = limited
-        ? `<strong>Coverage is incomplete — ${limited} check(s) were skipped, partial, or failed.</strong><span>${skippedChecks.length} skipped · ${partialChecks.length} partial · ${failedChecks.length} errors. A zero-finding result must not be interpreted as a clean bill of health. Review the engine statuses below and install/repair missing scanners.</span>`
+      const coverageState = coverage.state || (limited ? "incomplete" : "unknown");
+      const showCoverageWarning = coverageState !== "complete" || limited > 0;
+      alert.classList.toggle("hidden", !showCoverageWarning);
+      alert.innerHTML = showCoverageWarning
+        ? `<strong>Scan coverage: ${escapeText(coverageState)}.</strong><span>${coverage.checks_completed ?? entries.filter(([, status]) => status === "completed").length} completed · ${coverage.checks_skipped ?? skippedChecks.length} skipped · ${coverage.checks_partial ?? partialChecks.length} partial · ${coverage.checks_failed ?? failedChecks.length} errors. A zero-finding result must not be interpreted as a clean bill of health. Review the engine statuses below and install/repair missing scanners.</span>`
         : "";
     }
     $("#check-list").innerHTML = entries.length ? entries.map(([name, status]) => {
