@@ -100,5 +100,6 @@ def test_html_report_prominently_labels_limited_scan_coverage():
     assert "assessment inconclusive" in rendered
     assert "9/10 applicable checks completed" in rendered
     assert "1 skipped" in rendered
+    assert "Missing statuses: none" in rendered
     assert "does not establish that the repository is secure" in rendered
 
