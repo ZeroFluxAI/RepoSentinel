@@ -28,12 +28,12 @@ The web app currently keeps scan history in memory for the lifetime of the serve
 ## Security boundary
 
 - The HTTP server binds only to `127.0.0.1`; it is not a network-hosted or multi-user service.
-- Requests are restricted to loopback host/origin values and the API accepts absolute existing directory paths.
+- Requests are restricted to loopback host/origin values. Scan requests accept either an absolute existing local directory or a validated GitHub.com repository URL.
 - The browser UI does not upload local repository files. Local scanning runs on the local machine. For GitHub scanning, the application downloads a repository archive to a temporary local directory and deletes it after scanning.
 - Public GitHub repositories can be scanned without credentials. Private repositories require a GitHub token with read-only Contents access. The token is used only for the archive request and is not included in stored scan-job metadata.
-- GitHub scans ignore `.reposentinel.toml` from the downloaded repository so an untrusted target cannot disable checks or add suppressions to its own scan. Local-folder scans continue to respect the local repository's configuration.
+- GitHub scans ignore target-controlled `.reposentinel.toml`, `.gitleaks.toml`, `.gitleaksignore`, `.semgrepignore`, and `.osv-scanner.toml` files so an untrusted target cannot disable checks or add suppressions to its own scan. Local-folder scans continue to respect the local repository's configuration.
 - Built-in checks are the default. Optional external scanners may perform their own network lookups according to their configuration.
-- The web API does not provide authentication, user accounts, remote repository cloning, or multi-tenant isolation. Do not expose the server through a reverse proxy or bind it to a public interface.
+- The web API does not provide user accounts, general API authentication, arbitrary remote Git cloning, or multi-tenant isolation. A supplied GitHub token is used only for the requested archive download. Do not expose the server through a reverse proxy or bind it to a public interface.
 - The scanner is static analysis; it does not prove a repository is secure or establish exploitability.
 - The native Browse action uses the local desktop's folder dialog when Tk is available. If the picker is unavailable (for example, on a headless system), enter the absolute path manually. GitHub snapshots are downloaded from GitHub's archive API, extracted with path-traversal and size limits, scanned locally, and removed when the scan finishes.
 
