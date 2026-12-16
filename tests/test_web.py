@@ -121,3 +121,41 @@ def test_github_scan_request_queues_without_storing_token(monkeypatch):
         server.shutdown()
         server.server_close()
         thread.join(timeout=3)
+
+
+
+def test_github_scan_job_uses_trusted_policy_and_relative_evidence_paths(monkeypatch, tmp_path):
+    from reposentinel.models import Finding, ScanResult
+
+    job_id = "github-integration-test"
+    url = "https://github.com/acme/service/tree/main"
+    monkeypatch.setitem(web._JOBS, job_id, {"id": job_id, "status": "queued"})
+    seen = {}
+
+    def fake_download(source_url, destination, token):
+        (destination / "src").mkdir()
+        (destination / "src" / "app.py").write_text("pass", encoding="utf-8")
+        seen["download"] = (source_url, token)
+        return {"files_downloaded": 1}
+
+    def fake_scan(target, **kwargs):
+        seen["scan"] = kwargs
+        return ScanResult(
+            target=str(target),
+            findings=[Finding("test", "high", "Test finding", "Evidence", str(target / "src" / "app.py"))],
+        )
+
+    monkeypatch.setattr(web, "download_github_repository", fake_download)
+    monkeypatch.setattr(web, "remove_untrusted_scanner_configuration", lambda _root: [])
+    monkeypatch.setattr(web, "scan", fake_scan)
+    web._run_job(job_id, None, "balanced", True, url, None)
+    job = web._JOBS[job_id]
+    try:
+        assert job["status"] == "completed"
+        assert job["result"]["target"] == url
+        assert job["findings"][0]["path"] == "src/app.py"
+        assert seen["download"] == (url, None)
+        assert seen["scan"]["respect_repository_config"] is False
+        assert callable(seen["scan"]["progress_callback"])
+    finally:
+        web._JOBS.pop(job_id, None)
