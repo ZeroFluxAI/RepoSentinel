@@ -96,7 +96,7 @@ def test_github_scan_request_queues_without_storing_token(monkeypatch):
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     base = f"http://127.0.0.1:{server.server_port}"
-    monkeypatch.setattr(web.threading.Thread, "start", lambda self: None)
+    monkeypatch.setattr(web, "_run_job", lambda *args: None)
     request = Request(
         base + "/api/scans",
         data=json.dumps({
