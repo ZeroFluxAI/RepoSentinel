@@ -1,6 +1,6 @@
 # RepoSentinel local web application
 
-RepoSentinel includes an optional browser interface backed by the existing Python scanner.
+RepoSentinel includes an optional browser interface backed by the existing Python scanner. It supports local folders and GitHub repository snapshots.
 
 ## Start
 
@@ -20,7 +20,7 @@ You can also start it with `python -m reposentinel.web`.
 1. Open **Scan repository**.
 2. Click **Browse** to open the native folder picker on supported desktop systems, or enter the absolute path manually, for example `C:\Users\YourName\Projects\sample-app`.
 3. Choose the balanced or strict policy profile.
-4. Keep **Built-in checks only** enabled for an offline-capable scan of RepoSentinel's built-in policies. Turn it off to allow installed optional scanners (such as Gitleaks, Semgrep, pip-audit, npm, and OSV-Scanner) to run.
+4. Keep **Built-in checks only** enabled for a quick, offline-capable policy scan. Turn it off to run installed optional scanners (such as Gitleaks, Semgrep, pip-audit, npm, and OSV-Scanner); these may take longer and some perform network lookups.
 5. Start the scan and review the dashboard, findings, candidate risk correlations, and exported reports.
 
 The web app currently keeps scan history in memory for the lifetime of the server process. It does not persist source files or scan history to a database. Refreshing the browser keeps server-side scan jobs available while the server remains running.
@@ -29,12 +29,13 @@ The web app currently keeps scan history in memory for the lifetime of the serve
 
 - The HTTP server binds only to `127.0.0.1`; it is not a network-hosted or multi-user service.
 - Requests are restricted to loopback host/origin values and the API accepts absolute existing directory paths.
-- The browser UI does not upload repository files. Scanning runs on the local machine.
+- The browser UI does not upload local repository files. Local scanning runs on the local machine. For GitHub scanning, the application downloads a repository archive to a temporary local directory and deletes it after scanning.
+- Public GitHub repositories can be scanned without credentials. Private repositories require a GitHub token with read-only Contents access. The token is used only for the archive request and is not included in stored scan-job metadata.
 - Built-in checks are the default. Optional external scanners may perform their own network lookups according to their configuration.
 - The web API does not provide authentication, user accounts, remote repository cloning, or multi-tenant isolation. Do not expose the server through a reverse proxy or bind it to a public interface.
 - The scanner is static analysis; it does not prove a repository is secure or establish exploitability.
-- The native Browse action uses the local desktop's folder dialog when Tk is available. If the picker is unavailable (for example, on a headless system), enter the absolute path manually.
+- The native Browse action uses the local desktop's folder dialog when Tk is available. If the picker is unavailable (for example, on a headless system), enter the absolute path manually. GitHub snapshots are downloaded from GitHub's archive API, extracted with path-traversal and size limits, scanned locally, and removed when the scan finishes.
 
 ## Current limitations
 
-The first web release provides one local scan at a time, in-memory recent scan history, findings filtering, attack-path candidate review, and JSON/HTML exports. Authentication, persistent scan history, multi-repository management, scheduled scans, and remote deployment are not included.
+The web release provides one scan at a time, in-memory recent scan history, local and GitHub repository sources, findings filtering, attack-path candidate review, and JSON/HTML exports. GitHub archive downloads are limited to 100 MB and extraction to 512 MB / 25,000 files. Archive snapshots do not contain Git history, so history-based secret scanning is not available for GitHub URL scans. Authentication, persistent scan history, multi-repository management, scheduled scans, and remote deployment are not included.
