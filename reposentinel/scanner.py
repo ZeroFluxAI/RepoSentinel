@@ -1401,22 +1401,34 @@ def scan(
                 result.findings.extend(_parse_semgrep(run))
                 result.checks["semgrep"] = "completed"
 
-    if checks.get("pip_audit", True) and (root / "requirements.txt").exists():
+    requirements_files = sorted(root.glob("requirements*.txt"))
+    if checks.get("pip_audit", True) and not requirements_files:
+        result.checks["pip-audit"] = "not applicable: no root requirements*.txt files"
+    elif checks.get("pip_audit", True):
         report_progress("Python dependency audit")
         executable = shutil.which("pip-audit")
         if not executable:
             result.checks["pip-audit"] = "skipped: executable not installed"
         else:
-            run = _run([executable, "-r", "requirements.txt", "--format", "json"], root)
-            if run.returncode not in (0, 1):
-                result.findings.append(Finding("pip-audit", "warning", "pip-audit execution error",
-                                               "pip-audit could not complete the scan; diagnostic output was withheld."))
-                result.checks["pip-audit"] = "error"
-            else:
-                result.findings.extend(_parse_pip_audit(run))
-                result.checks["pip-audit"] = "completed"
+            audit_errors = 0
+            for manifest in requirements_files:
+                run = _run([
+                    executable, "-r", manifest.name, "--format", "json"
+                ], root)
+                if run.returncode not in (0, 1):
+                    audit_errors += 1
+                    result.findings.append(Finding(
+                        "pip-audit", "warning", "pip-audit execution error",
+                        f"pip-audit could not complete the scan for {manifest.name}; diagnostic output was withheld.",
+                        str(manifest.relative_to(root)),
+                    ))
+                else:
+                    result.findings.extend(_parse_pip_audit(run))
+            result.checks["pip-audit"] = "error" if audit_errors else "completed"
 
 
+    if checks.get("npm_audit", True) and not (root / "package-lock.json").is_file():
+        result.checks["npm-audit"] = "not applicable: no package-lock.json"
     if checks.get("npm_audit", True) and (root / "package-lock.json").is_file():
         report_progress("npm dependency audit")
         executable = shutil.which("npm")
