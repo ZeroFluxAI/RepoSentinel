@@ -3,7 +3,7 @@ import zipfile
 
 import pytest
 
-from reposentinel.github_source import _safe_extract, parse_github_repository_url
+from reposentinel.github_source import _safe_extract, parse_github_repository_url, remove_untrusted_scanner_configuration
 
 
 @pytest.mark.parametrize(
@@ -62,3 +62,16 @@ def test_safe_extract_rejects_path_traversal(tmp_path):
         with pytest.raises(ValueError, match="unsafe path"):
             _safe_extract(archive, destination)
     assert not (tmp_path / "escape.txt").exists()
+
+
+
+def test_untrusted_scanner_configuration_is_removed_from_snapshot(tmp_path):
+    names = (".reposentinel.toml", ".gitleaks.toml", ".gitleaksignore", ".semgrepignore", ".osv-scanner.toml")
+    for name in names:
+        (tmp_path / name).write_text("disable = true", encoding="utf-8")
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "main.py").write_text("print('ok')", encoding="utf-8")
+    removed = remove_untrusted_scanner_configuration(tmp_path)
+    assert set(removed) == set(names)
+    assert all(not (tmp_path / name).exists() for name in names)
+    assert (tmp_path / "src" / "main.py").is_file()
