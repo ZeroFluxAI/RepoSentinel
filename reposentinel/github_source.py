@@ -144,7 +144,7 @@ def download_github_repository(url: str, destination: Path, token: str | None = 
         or any(ord(char) < 33 or ord(char) == 127 for char in token)
     ):
         raise ValueError("The GitHub token is invalid.")
-    suffix = f"/{urllib.parse.quote(ref, safe='/')}" if ref else ""
+    suffix = f"/{urllib.parse.quote(ref, safe='')}" if ref else ""
     endpoint = (
         f"https://api.github.com/repos/{urllib.parse.quote(owner, safe='')}/"
         f"{urllib.parse.quote(repository, safe='')}/zipball{suffix}"
