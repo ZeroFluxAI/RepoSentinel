@@ -223,7 +223,14 @@ def _bun_components(root: Path) -> list[dict]:
         if not separator or not name or not version:
             continue
         # Bun package identifiers use name@version, including scoped names.
-        if version.startswith(("npm:", "file:", "workspace:")):
+        # Do not turn aliases or non-registry references into misleading npm PURLs.
+        if (
+            version.startswith(("npm:", "file:", "workspace:"))
+            or "npm:" in name
+            or "file:" in name
+            or "workspace:" in name
+            or (not name.startswith("@") and "@" in name)
+        ):
             continue
         if any(char.isspace() for char in version):
             continue
