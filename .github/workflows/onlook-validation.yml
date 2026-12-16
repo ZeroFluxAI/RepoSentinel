@@ -1,6 +1,10 @@
 name: Onlook external repository validation
 
 on:
+  push:
+    branches: [feature/web-dashboard]
+    paths:
+      - ".github/workflows/onlook-validation.yml"
   workflow_dispatch:
 
 permissions:
@@ -34,23 +38,115 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Set up Go for pinned security scanner versions
-        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
-        with:
-          go-version: "1.27.3"
-          cache: false
-
       - name: Install RepoSentinel and Semgrep / pip-audit
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e "./reposentinel-src[dev]"
           python -m pip install -r reposentinel-src/requirements-security.txt
 
-      - name: Install pinned OSV-Scanner and Gitleaks
+      - name: Install and verify pinned OSV-Scanner and Gitleaks binaries
         run: |
-          go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1
-          go install github.com/zricethezav/gitleaks/v8@v8.30.1
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          curl --fail --location --retry 3 --output osv-scanner_linux_amd64 https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          curl --fail --location --retry 3 --output osv-scanner_SHA256SUMS https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_SHA256SUMS
+          grep 'osv-scanner_linux_amd64
+      - name: Remove target-controlled scanner suppressions
+        run: |
+          python -c "from pathlib import Path; from reposentinel.github_source import remove_untrusted_scanner_configuration; print('Removed target scanner configuration:', remove_untrusted_scanner_configuration(Path('target')))"
+
+      - name: Run full RepoSentinel scan and export evidence
+        id: scan
+        run: |
+          set +e
+          reposentinel scan target --profile strict --format json --output onlook-report.json --sbom-output onlook-sbom.cdx.json
+          result=$?
+          set -e
+          echo "$result" > onlook-scan-exit-code.txt
+          if [ "$result" -gt 1 ]; then
+            echo "RepoSentinel scan failed with execution error (exit $result)." >&2
+            exit "$result"
+          fi
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("onlook-report.json").read_text(encoding="utf-8"))
+          coverage = report.get("scan_coverage", {})
+          print(json.dumps({
+              "target": report.get("target"),
+              "finding_count": report.get("finding_count"),
+              "actionable_count": report.get("actionable_count"),
+              "observed_risk_index": report.get("observed_risk_index"),
+              "scan_coverage": coverage,
+              "checks": report.get("checks"),
+          }, indent=2))
+          if coverage.get("state") != "complete":
+              print("WARNING: Onlook scan coverage is incomplete; zero findings must not be treated as clean.")
+          PY
+
+      - name: Upload Onlook scan evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: onlook-reposentinel-validation
+          path: |
+            onlook-report.json
+            onlook-sbom.cdx.json
+            onlook-scan-exit-code.txt
+          retention-days: 14
+          if-no-files-found: warn
+ osv-scanner_SHA256SUMS | sha256sum --check -
+          sudo install -m 0755 osv-scanner_linux_amd64 /usr/local/bin/osv-scanner
+
+          curl --fail --location --retry 3 --output gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          curl --fail --location --retry 3 --output gitleaks_checksums.txt https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_checksums.txt
+          grep 'gitleaks_8.30.1_linux_x64.tar.gz
+      - name: Remove target-controlled scanner suppressions
+        run: |
+          python -c "from pathlib import Path; from reposentinel.github_source import remove_untrusted_scanner_configuration; print('Removed target scanner configuration:', remove_untrusted_scanner_configuration(Path('target')))"
+
+      - name: Run full RepoSentinel scan and export evidence
+        id: scan
+        run: |
+          set +e
+          reposentinel scan target --profile strict --format json --output onlook-report.json --sbom-output onlook-sbom.cdx.json
+          result=$?
+          set -e
+          echo "$result" > onlook-scan-exit-code.txt
+          if [ "$result" -gt 1 ]; then
+            echo "RepoSentinel scan failed with execution error (exit $result)." >&2
+            exit "$result"
+          fi
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("onlook-report.json").read_text(encoding="utf-8"))
+          coverage = report.get("scan_coverage", {})
+          print(json.dumps({
+              "target": report.get("target"),
+              "finding_count": report.get("finding_count"),
+              "actionable_count": report.get("actionable_count"),
+              "observed_risk_index": report.get("observed_risk_index"),
+              "scan_coverage": coverage,
+              "checks": report.get("checks"),
+          }, indent=2))
+          if coverage.get("state") != "complete":
+              print("WARNING: Onlook scan coverage is incomplete; zero findings must not be treated as clean.")
+          PY
+
+      - name: Upload Onlook scan evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: onlook-reposentinel-validation
+          path: |
+            onlook-report.json
+            onlook-sbom.cdx.json
+            onlook-scan-exit-code.txt
+          retention-days: 14
+          if-no-files-found: warn
+ gitleaks_checksums.txt | sha256sum --check -
+          tar -xzf gitleaks.tar.gz gitleaks
+          sudo install -m 0755 gitleaks /usr/local/bin/gitleaks
+
           osv-scanner --version
           gitleaks version
 
