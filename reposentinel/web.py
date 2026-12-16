@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import mimetypes
 import subprocess
+import shutil
 import tempfile
 import threading
 import uuid
@@ -145,7 +146,17 @@ def create_handler():
                 return
             parsed = urlparse(self.path)
             if parsed.path == "/api/health":
-                self._json(200, {"status": "ok", "application": "RepoSentinel"})
+                self._json(200, {
+                    "status": "ok",
+                    "application": "RepoSentinel",
+                    "engines": {
+                        "gitleaks": bool(shutil.which("gitleaks")),
+                        "semgrep": bool(shutil.which("semgrep")),
+                        "pip_audit": bool(shutil.which("pip-audit")),
+                        "npm": bool(shutil.which("npm")),
+                        "osv_scanner": bool(shutil.which("osv-scanner")),
+                    },
+                })
                 return
             if parsed.path.startswith("/api/scans/") and parsed.path.endswith("/report"):
                 parts = parsed.path.strip("/").split("/")
