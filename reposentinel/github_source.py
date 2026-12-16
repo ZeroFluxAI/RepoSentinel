@@ -36,7 +36,7 @@ class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
             old_host = urllib.parse.urlsplit(req.full_url).hostname
             if old_host != parsed.hostname:
                 redirected.remove_header("Authorization")
-                redirected.remove_unredirected_header("Authorization")
+                redirected.unredirected_hdrs.pop("Authorization", None)
         return redirected
 
 
