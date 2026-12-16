@@ -106,3 +106,20 @@ def test_github_token_rejects_newline_before_network_access(tmp_path):
 def test_github_branch_path_traversal_is_rejected():
     with pytest.raises(ValueError, match="invalid branch"):
         parse_github_repository_url("https://github.com/acme/service/tree/feature/../evil")
+
+
+
+def test_github_archive_redirect_rejects_untrusted_hosts():
+    from urllib.error import HTTPError
+    from urllib.request import Request
+
+    request = Request("https://api.github.com/repos/acme/service/zipball")
+    with pytest.raises(HTTPError, match="redirect host is not allowed"):
+        _SafeRedirectHandler().redirect_request(
+            request,
+            None,
+            302,
+            "Found",
+            {},
+            "http://127.0.0.1/private",
+        )
