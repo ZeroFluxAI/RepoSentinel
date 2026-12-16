@@ -1427,3 +1427,29 @@ def test_local_only_explicitly_reports_external_engines_as_skipped(tmp_path: Pat
         assert result.checks[name].startswith("skipped: quick scan mode")
     assert result.checks["trivy-image"] == "not requested"
 
+def test_scan_audits_all_root_requirements_files(tmp_path: Path, monkeypatch):
+    (tmp_path / "requirements.txt").write_text("requests==2.32.3\\n", encoding="utf-8")
+    (tmp_path / "requirements-dev.txt").write_text("pytest==8.3.4\\n", encoding="utf-8")
+    audited = []
+
+    def fake_which(name):
+        return "/fake/pip-audit" if name == "pip-audit" else None
+
+    def fake_run(command, cwd):
+        audited.append(command[2])
+        return subprocess.CompletedProcess(command, 0, json.dumps({"dependencies": []}), "")
+
+    monkeypatch.setattr(scanner.shutil, "which", fake_which)
+    monkeypatch.setattr(scanner, "_run", fake_run)
+    result = scan(tmp_path)
+
+    assert audited == ["requirements.txt", "requirements-dev.txt"]
+    assert result.checks["pip-audit"] == "completed"
+    assert result.checks["npm-audit"] == "not applicable: no package-lock.json"
+
+
+def test_scan_reports_dependency_audits_as_not_applicable_without_manifests(tmp_path: Path):
+    result = scan(tmp_path)
+    assert result.checks["pip-audit"] == "not applicable: no root requirements*.txt files"
+    assert result.checks["npm-audit"] == "not applicable: no package-lock.json"
+
