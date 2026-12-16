@@ -102,3 +102,17 @@ def test_scan_coverage_does_not_hide_disabled_engines_inside_quick_scan():
         "semgrep": "skipped: disabled in configuration",
     })
     assert result.to_dict()["scan_coverage"]["state"] == "incomplete"
+
+def test_scan_coverage_counts_partial_and_failed_engines():
+    result = ScanResult("repo", checks={
+        "local-policy": "completed",
+        "gitleaks": "error",
+        "gitleaks-history": "partial: shallow repository",
+        "npm-audit": "not applicable: no package-lock.json",
+    })
+    coverage = result.to_dict()["scan_coverage"]
+    assert coverage["state"] == "incomplete"
+    assert coverage["checks_failed"] == 1
+    assert coverage["checks_partial"] == 1
+    assert coverage["completed_percent"] == 33
+
