@@ -64,7 +64,7 @@ def _run_job(
                     with _JOBS_LOCK:
                         _JOBS[job_id]["status"] = "running"
                         _JOBS[job_id]["downloaded_files"] = metadata["files_downloaded"]
-                    result = scan(target, local_only=local_only, profile=profile)
+                    result = scan(target, local_only=local_only, profile=profile, respect_repository_config=False)
                     result.target = github_url
                     for finding in result.findings:
                         if finding.path:
