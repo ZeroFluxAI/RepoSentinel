@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <title>RepoSentinel — Security Command Center</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="RepoSentinel home">
+        <span class="brand-mark">R<span>·</span></span>
+        <span class="brand-copy"><strong>RepoSentinel</strong><small>SECURITY COMMAND CENTER</small></span>
+      </a>
+      <div class="workspace-label">WORKSPACE</div>
+      <nav class="nav" aria-label="Main navigation">
+        <button class="nav-link active" data-view="overview"><span class="nav-icon">◫</span> Overview</button>
+        <button class="nav-link" data-view="scans"><span class="nav-icon">⌕</span> Scan repository</button>
+        <button class="nav-link" data-view="findings"><span class="nav-icon">◈</span> Findings <span class="nav-count" id="nav-findings">0</span></button>
+        <button class="nav-link" data-view="attack"><span class="nav-icon">⌁</span> Attack paths</button>
+        <button class="nav-link" data-view="reports"><span class="nav-icon">▤</span> Reports</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="connection"><span class="pulse"></span><span><strong>Local engine</strong><small id="connection-label">Checking connection…</small></span></div>
+        <div class="sidebar-foot">REPOSENTINEL <span>v0.1.0</span></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="mobile-brand"><span class="brand-mark">R<span>·</span></span><strong>RepoSentinel</strong></div>
+        <div class="breadcrumb"><span>Workspace</span><b>/</b><strong id="page-name">Overview</strong></div>
+        <div class="top-actions">
+          <span class="local-pill"><i></i> Running locally</span>
+          <button class="icon-button" id="theme-toggle" title="Toggle appearance" aria-label="Toggle appearance">◐</button>
+        </div>
+      </header>
+
+      <section class="view active" id="view-overview">
+        <div class="page-heading">
+          <div><div class="eyebrow">SECURITY POSTURE</div><h1>Overview</h1><p class="subheading">Understand the security health of your codebase.</p></div>
+          <button class="button button-primary" data-go="scans"><span>＋</span> New scan</button>
+        </div>
+        <div class="welcome-strip">
+          <div class="welcome-symbol">⌘</div>
+          <div><strong>Your local security command center</strong><p>Scan a repository, investigate findings, and review risk candidates — all from your browser.</p></div>
+          <span class="strip-tag">PRIVATE · LOOPBACK</span>
+        </div>
+        <div class="metric-grid">
+          <article class="metric-card risk-card"><div class="metric-top"><span>OBSERVED RISK INDEX</span><span class="metric-icon">◉</span></div><div class="metric-value" id="metric-risk">—<small>/100</small></div><div class="metric-foot" id="metric-rating">Run a scan to calculate</div><div class="risk-track"><span id="risk-bar"></span></div></article>
+          <article class="metric-card"><div class="metric-top"><span>TOTAL FINDINGS</span><span class="metric-icon">◈</span></div><div class="metric-value" id="metric-total">0</div><div class="metric-foot">Across latest completed scan</div></article>
+          <article class="metric-card"><div class="metric-top"><span>ACTIONABLE</span><span class="metric-icon red">⚑</span></div><div class="metric-value" id="metric-actionable">0</div><div class="metric-foot">Unsuppressed, non-informational</div></article>
+          <article class="metric-card"><div class="metric-top"><span>ATTACK PATH CANDIDATES</span><span class="metric-icon purple">⌁</span></div><div class="metric-value" id="metric-paths">0</div><div class="metric-foot">Low-confidence correlations</div></article>
+        </div>
+        <div class="content-grid">
+          <section class="panel severity-panel">
+            <div class="panel-heading"><div><h2>Finding severity</h2><p>Distribution from the latest scan</p></div><span class="panel-kicker">LATEST SCAN</span></div>
+            <div class="severity-layout"><div class="donut" id="severity-donut"><div><strong id="severity-total">0</strong><small>FINDINGS</small></div></div><div class="legend" id="severity-legend"><span class="empty-note">No scan data yet.</span></div></div>
+          </section>
+          <section class="panel checks-panel">
+            <div class="panel-heading"><div><h2>Security checks</h2><p>Scanner execution status</p></div><span class="panel-kicker">ENGINE</span></div>
+            <div class="check-list" id="check-list"><div class="empty-state compact">Complete your first scan to see check results.</div></div>
+          </section>
+        </div>
+        <section class="panel recent-panel">
+          <div class="panel-heading"><div><h2>Recent scans</h2><p>Your latest scan activity in this session</p></div><button class="text-button" data-go="scans">Start a scan <span>→</span></button></div>
+          <div class="table-wrap"><table><thead><tr><th>REPOSITORY</th><th>STATUS</th><th>FINDINGS</th><th>RISK INDEX</th><th>SCANNED</th></tr></thead><tbody id="recent-scans"><tr><td colspan="5" class="empty-cell">No scans yet. Start by selecting a local repository.</td></tr></tbody></table></div>
+        </section>
+        <p class="disclaimer">The observed-risk index is a heuristic triage aid, not a probability or security certification. A clean scan is not proof that a repository is secure.</p>
+      </section>
+
+      <section class="view" id="view-scans">
+        <div class="page-heading"><div><div class="eyebrow">ANALYSIS</div><h1>Scan repository</h1><p class="subheading">Run RepoSentinel against a project folder on this computer.</p></div></div>
+        <div class="scan-layout">
+          <section class="panel scan-form-panel">
+            <div class="panel-heading"><div><h2>New security scan</h2><p>Configure the repository and scan profile.</p></div><span class="step-number">01</span></div>
+            <form id="scan-form">
+              <label for="repo-path">Repository folder path</label>
+              <div class="path-input-wrap"><span class="path-prefix">⌁</span><input id="repo-path" name="path" type="text" placeholder="C:\Users\you\Projects\my-repository" required autocomplete="off"><button class="clear-path" type="button" id="clear-path" aria-label="Clear path">×</button></div>
+              <p class="field-help">Enter the absolute Windows folder path. Example: C:\Users\YourName\Documents\Project</p>
+              <div class="form-row"><div class="field"><label for="profile">Policy profile</label><select id="profile" name="profile"><option value="balanced">Balanced — recommended</option><option value="strict">Strict — stronger policy thresholds</option></select></div></div>
+              <div class="option-card"><div><strong>Built-in checks only</strong><p>Use RepoSentinel's local policy engine without invoking optional external scanners.</p></div><label class="switch"><input id="local-only" type="checkbox" checked><span></span></label></div>
+              <div class="scan-scope"><span class="scope-dot"></span><span>Scan runs locally on this computer. Repository source files are not uploaded by this web interface.</span></div>
+              <button class="button button-primary button-wide" id="start-scan" type="submit"><span>⌕</span> Start security scan</button>
+            </form>
+          </section>
+          <aside class="scan-side">
+            <section class="panel info-panel"><div class="info-icon">⌘</div><h3>What gets analyzed?</h3><ul><li>GitHub Actions workflow permissions</li><li>Kubernetes manifest security</li><li>Terraform cloud configuration</li><li>Dockerfile build practices</li><li>Repository configuration and policies</li></ul><p>Full scans can also use installed Gitleaks, Semgrep, pip-audit, npm and OSV-Scanner tools.</p></section>
+            <section class="panel safety-panel"><span class="safety-icon">⛨</span><div><strong>Safe by design</strong><p>RepoSentinel performs static analysis. It does not exploit vulnerabilities or execute scanned project code.</p></div></section>
+          </aside>
+        </div>
+        <section class="panel progress-panel hidden" id="progress-panel"><div class="progress-heading"><div><span class="eyebrow">SCAN IN PROGRESS</span><h2 id="progress-title">Preparing scan…</h2><p id="progress-detail">Connecting to the local engine.</p></div><span class="spinner"></span></div><div class="progress-track"><span></span></div><div class="progress-meta"><span id="progress-status">QUEUED</span><span id="progress-elapsed">Please wait</span></div></section>
+      </section>
+
+      <section class="view" id="view-findings">
+        <div class="page-heading"><div><div class="eyebrow">INVESTIGATION</div><h1>Security findings</h1><p class="subheading">Review detected issues, evidence, and remediation guidance.</p></div><span class="result-count" id="findings-count">0 findings</span></div>
+        <section class="panel findings-panel"><div class="filter-bar"><div class="search-box"><span>⌕</span><input id="finding-search" type="search" placeholder="Search findings, files, rules…"></div><select id="severity-filter" aria-label="Filter by severity"><option value="all">All severities</option><option value="critical">Critical</option><option value="high">High</option><option value="warning">Warning</option><option value="low">Low</option><option value="info">Info</option></select><select id="state-filter" aria-label="Filter by status"><option value="all">All statuses</option><option value="active">Active</option><option value="suppressed">Suppressed</option><option value="baselined">Baseline matched</option></select></div><div id="findings-list" class="findings-list"><div class="empty-state">Run a repository scan to see security findings here.</div></div></section>
+      </section>
+
+      <section class="view" id="view-attack">
+        <div class="page-heading"><div><div class="eyebrow">RISK INTELLIGENCE</div><h1>Attack path candidates</h1><p class="subheading">Explore evidence-backed risk correlations that deserve human review.</p></div><span class="result-count" id="attack-count">0 candidates</span></div>
+        <div class="notice"><span>ⓘ</span><p>These are low-confidence co-location correlations. Shared file paths do not prove connectivity, reachability, or exploitability. Scores are heuristic triage aids, not probabilities.</p></div>
+        <div class="candidate-list" id="candidate-list"><div class="panel empty-state">No candidate data yet. Complete a scan to view risk correlations.</div></div>
+      </section>
+
+      <section class="view" id="view-reports">
+        <div class="page-heading"><div><div class="eyebrow">EXPORT CENTER</div><h1>Reports</h1><p class="subheading">Download and retain scan results for further analysis.</p></div></div>
+        <section class="panel report-panel"><div class="panel-heading"><div><h2>Latest scan report</h2><p id="report-target">No completed scan available.</p></div><span class="report-icon">▤</span></div><div class="report-options"><button class="report-option" id="download-json"><span class="report-file json-file">JSON</span><span><strong>JSON report</strong><small>Machine-readable findings and risk summary</small></span><b>↓</b></button><button class="report-option" id="download-html"><span class="report-file html-file">HTML</span><span><strong>HTML report</strong><small>Self-contained report for browser viewing</small></span><b>↓</b></button></div><p class="field-help">Reports are generated from the latest completed scan in this browser session.</p></section>
+      </section>
+      <footer class="main-footer"><span>RepoSentinel · Defensive security tooling</span><span>LOCAL-FIRST · HUMAN REVIEW REQUIRED</span></footer>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>
