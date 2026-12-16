@@ -35,3 +35,54 @@ def test_web_assets_are_present_and_local():
     assert 'src="/app.js"' in html
     assert 'href="/app.css"' in html
     assert "https://" not in html
+
+
+def test_local_http_server_serves_health_and_blocks_foreign_host():
+    import json
+    import threading
+    from urllib.error import HTTPError
+    from urllib.request import Request, urlopen
+
+    server = web.ThreadingHTTPServer(("127.0.0.1", 0), web.create_handler())
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    try:
+        with urlopen(base + "/api/health", timeout=3) as response:
+            assert response.status == 200
+            assert json.loads(response.read())["status"] == "ok"
+        request = Request(base + "/api/health", headers={"Host": "attacker.example"})
+        with pytest.raises(HTTPError) as error:
+            urlopen(request, timeout=3)
+        assert error.value.code == 403
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=3)
+
+
+def test_scan_api_rejects_relative_path_without_starting_job():
+    import json
+    import threading
+    from urllib.error import HTTPError
+    from urllib.request import Request, urlopen
+
+    server = web.ThreadingHTTPServer(("127.0.0.1", 0), web.create_handler())
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    request = Request(
+        base + "/api/scans",
+        data=json.dumps({"path": "relative/path"}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with pytest.raises(HTTPError) as error:
+            urlopen(request, timeout=3)
+        assert error.value.code == 400
+        assert "absolute" in json.loads(error.value.read())["error"]
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=3)
