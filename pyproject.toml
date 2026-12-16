@@ -23,6 +23,7 @@ dev = ["pytest>=8.0", "ruff>=0.6"]
 
 [project.scripts]
 reposentinel = "reposentinel.cli:main"
+reposentinel-web = "reposentinel.web:main"
 
 [tool.setuptools.packages.find]
 include = ["reposentinel*"]
