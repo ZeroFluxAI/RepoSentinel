@@ -142,12 +142,8 @@ def create_handler():
                     if not job:
                         self._json(404, {"error": "Scan not found."})
                         return
-                    if job["status"] == "completed":
-                        public = {key: value for key, value in job.items()
-                                  if not key.startswith("_")}
-                    else:
-                        public = {key: value for key, value in job.items()
-                                  if not key.startswith("_")}
+                    public = {key: value for key, value in job.items()
+                              if not key.startswith("_")}
                 self._json(200, public)
                 return
             if parsed.path == "/api/scans":
@@ -199,7 +195,7 @@ def create_handler():
                     selected = filedialog.askdirectory(title="Select a repository folder")
                     root.destroy()
                     self._json(200, {"path": selected or None, "cancelled": not bool(selected)})
-                except Exception:
+                except Exception:  # noqa: BLE001 - platform Tk errors vary by desktop environment.
                     self._json(501, {"error": "The native folder picker is unavailable. Enter the folder path manually."})
                 return
             if request_path != "/api/scans":
