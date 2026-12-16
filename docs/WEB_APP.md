@@ -18,7 +18,7 @@ You can also start it with `python -m reposentinel.web`.
 ## Use
 
 1. Open **Scan repository**.
-2. Click **Browse** to open the native folder picker on supported desktop systems, or enter the absolute path manually, for example `C:\Users\YourName\Projects\sample-app`.
+2. Choose **This computer** and click **Browse** (or enter an absolute path), or choose **GitHub repository** and paste a repository URL. Use `/tree/branch` to select a branch. For a private repository, supply a fine-grained token with read-only Contents permission.
 3. Choose the balanced or strict policy profile.
 4. Keep **Built-in checks only** enabled for a quick, offline-capable policy scan. Turn it off to run installed optional scanners (such as Gitleaks, Semgrep, pip-audit, npm, and OSV-Scanner); these may take longer and some perform network lookups.
 5. Start the scan and review the dashboard, findings, candidate risk correlations, and exported reports.
@@ -39,4 +39,4 @@ The web app currently keeps scan history in memory for the lifetime of the serve
 
 ## Current limitations
 
-The web release provides one scan at a time, in-memory recent scan history, local and GitHub repository sources, findings filtering, attack-path candidate review, and JSON/HTML exports. GitHub archive downloads are limited to 100 MB and extraction to 512 MB / 25,000 files. Archive snapshots do not contain Git history, so history-based secret scanning is not available for GitHub URL scans. Authentication, persistent scan history, multi-repository management, scheduled scans, and remote deployment are not included.
+The web release provides one scan at a time, in-memory recent scan history, local and GitHub repository sources, findings filtering, attack-path candidate review, JSON/HTML exports, live scanner availability, and live scanner-stage reporting. GitHub archive downloads are limited to 100 MB and extraction to 512 MB / 25,000 files. Archive snapshots do not contain Git history, so history-based secret scanning is not available for GitHub URL scans. Authentication, persistent scan history, multi-repository management, scheduled scans, and remote deployment are not included.
