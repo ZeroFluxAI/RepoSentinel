@@ -69,9 +69,12 @@ def _run_job(
                     for finding in result.findings:
                         if finding.path:
                             try:
-                                finding.path = Path(finding.path).resolve().relative_to(target.resolve()).as_posix()
+                                finding_path = Path(finding.path)
+                                if not finding_path.is_absolute():
+                                    finding_path = target / finding_path
+                                finding.path = finding_path.resolve().relative_to(target.resolve()).as_posix()
                             except (OSError, ValueError):
-                                pass
+                                finding.path = None
             else:
                 result = scan(target, local_only=local_only, profile=profile)
         summary = result.to_dict()
