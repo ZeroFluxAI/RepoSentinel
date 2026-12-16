@@ -29,6 +29,12 @@
   document.querySelectorAll("[data-go]").forEach((button) => button.addEventListener("click", () => setView(button.dataset.go)));
   $("#theme-toggle").addEventListener("click", () => document.body.classList.toggle("light-theme"));
   $("#clear-path").addEventListener("click", () => { $("#repo-path").value = ""; $("#repo-path").focus(); });
+  $("#browse-path").addEventListener("click", async () => {
+    try {
+      const selected = await api("/api/select-folder", { method: "POST" });
+      if (selected.path) $("#repo-path").value = selected.path;
+    } catch (error) { toast(error.message); }
+  });
 
   async function api(url, options) {
     const response = await fetch(url, options);
