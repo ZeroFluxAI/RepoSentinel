@@ -1,6 +1,20 @@
 from reposentinel.models import Finding, ScanResult
 
 
+_EXPECTED_CHECKS = (
+    "local-policy", "dockerfile-policy", "kubernetes-policy", "terraform-policy",
+    "gitleaks", "gitleaks-history", "semgrep", "pip-audit", "npm-audit",
+    "osv-scanner", "trivy-image",
+)
+
+
+def _all_checks(**overrides):
+    checks = {name: "completed" for name in _EXPECTED_CHECKS}
+    checks["trivy-image"] = "not requested"
+    checks.update(overrides)
+    return checks
+
+
 def test_finding_fingerprint_is_stable_and_serialized():
     first = Finding("gitleaks", "high", "Potential secret", "Redacted.", "src/app.py", 9, "generic-api-key")
     second = Finding("gitleaks", "high", "Potential secret", "Different safe explanation.", "src/app.py", 9, "generic-api-key")
@@ -59,38 +73,28 @@ def test_observed_risk_index_is_bounded_and_unknown_severity_is_not_weighted():
     assert result.observed_risk_index == 100
 
 def test_scan_coverage_marks_quick_scan_as_limited():
-    result = ScanResult("repo", checks={
-        "local-policy": "completed",
-        "dockerfile-policy": "completed",
-        "gitleaks": "skipped: quick scan mode (built-in checks only)",
-        "semgrep": "skipped: quick scan mode (built-in checks only)",
-        "trivy-image": "not requested",
-    })
+    result = ScanResult("repo", checks=_all_checks(**{
+        name: "skipped: quick scan mode (built-in checks only)"
+        for name in ("gitleaks", "gitleaks-history", "semgrep", "pip-audit", "npm-audit", "osv-scanner")
+    }))
     coverage = result.to_dict()["scan_coverage"]
     assert coverage["state"] == "limited"
     assert coverage["checks_completed"] == 2
     assert coverage["checks_skipped"] == 2
     assert coverage["checks_not_applicable"] == 1
-    assert coverage["completed_percent"] == 50
+    assert coverage["completed_percent"] == 40
     assert result.to_dict()["risk_assessment_status"] == "inconclusive"
 
 
 def test_scan_coverage_marks_missing_engine_as_incomplete():
-    result = ScanResult("repo", checks={
-        "local-policy": "completed",
-        "osv-scanner": "skipped: executable not installed",
-    })
+    result = ScanResult("repo", checks=_all_checks(**{"osv-scanner": "skipped: executable not installed"}))
     coverage = result.to_dict()["scan_coverage"]
     assert coverage["state"] == "incomplete"
     assert coverage["completed_percent"] == 50
 
 
 def test_scan_coverage_is_complete_when_all_applicable_checks_complete():
-    result = ScanResult("repo", checks={
-        "local-policy": "completed",
-        "osv-scanner": "completed",
-        "trivy-image": "not requested",
-    })
+    result = ScanResult("repo", checks=_all_checks())
     coverage = result.to_dict()["scan_coverage"]
     assert coverage["state"] == "complete"
     assert coverage["completed_percent"] == 100
@@ -98,25 +102,23 @@ def test_scan_coverage_is_complete_when_all_applicable_checks_complete():
 
 
 def test_scan_coverage_does_not_hide_disabled_engines_inside_quick_scan():
-    result = ScanResult("repo", checks={
-        "local-policy": "completed",
+    result = ScanResult("repo", checks=_all_checks(**{
         "gitleaks": "skipped: quick scan mode (built-in checks only)",
         "semgrep": "skipped: disabled in configuration",
-    })
+    }))
     assert result.to_dict()["scan_coverage"]["state"] == "incomplete"
 
 def test_scan_coverage_counts_partial_and_failed_engines():
-    result = ScanResult("repo", checks={
-        "local-policy": "completed",
+    result = ScanResult("repo", checks=_all_checks(**{
         "gitleaks": "error",
         "gitleaks-history": "partial: shallow repository",
         "npm-audit": "not applicable: no package-lock.json",
-    })
+    }))
     coverage = result.to_dict()["scan_coverage"]
     assert coverage["state"] == "incomplete"
     assert coverage["checks_failed"] == 1
     assert coverage["checks_partial"] == 1
-    assert coverage["completed_percent"] == 33
+    assert coverage["completed_percent"] == 80
 
 def test_scan_with_no_recorded_checks_has_unknown_coverage():
     result = ScanResult("repo")
@@ -132,4 +134,19 @@ def test_report_includes_schema_version_for_stale_report_detection():
     report = result.to_dict()
     assert report["report_schema_version"] == 2
     assert "scan_coverage" in report
-    assert report["risk_assessment_status"] == "findings-based"
+    assert report["risk_assessment_status"] == "inconclusive"
+
+
+def test_four_completed_checks_cannot_claim_complete_repository_coverage():
+    result = ScanResult("repo", checks={
+        "local-policy": "completed",
+        "dockerfile-policy": "completed",
+        "kubernetes-policy": "completed",
+        "terraform-policy": "completed",
+    })
+    coverage = result.to_dict()["scan_coverage"]
+    assert coverage["state"] == "incomplete"
+    assert coverage["checks_unclassified"] == 7
+    assert coverage["checks_applicable"] == 11
+    assert coverage["completed_percent"] == 36
+    assert result.to_dict()["risk_assessment_status"] == "inconclusive"
