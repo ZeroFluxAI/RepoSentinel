@@ -197,6 +197,7 @@ def test_sbom_includes_bun_lock_packages_and_scoped_names(tmp_path):
                 "react": ["react@19.2.8", "", {}, "sha512-example"],
                 "@scope/tool": ["@scope/tool@2.1.0", "", {}, "sha512-example"],
                 "left-pad": ["left-pad@1.3.0", "", {}, "sha512-example"],
+                "alias": ["alias@npm:real-package@1.0.0", "", {}, "sha512-example"],
             },
         }),
         encoding="utf-8",
@@ -206,6 +207,7 @@ def test_sbom_includes_bun_lock_packages_and_scoped_names(tmp_path):
     assert by_name["react"]["purl"] == "pkg:npm/react@19.2.8"
     assert by_name["@scope/tool"]["purl"] == "pkg:npm/%40scope/tool@2.1.0"
     assert by_name["left-pad"]["version"] == "1.3.0"
+    assert "alias@npm:real-package" not in by_name
     validate_sbom(bom)
 
 
