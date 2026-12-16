@@ -84,3 +84,40 @@ def test_scan_api_rejects_relative_path_without_starting_job():
         server.shutdown()
         server.server_close()
         thread.join(timeout=3)
+
+
+
+def test_github_scan_request_queues_without_storing_token(monkeypatch):
+    import json
+    import threading
+    from urllib.request import Request, urlopen
+
+    server = web.ThreadingHTTPServer(("127.0.0.1", 0), web.create_handler())
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    monkeypatch.setattr(web.threading.Thread, "start", lambda self: None)
+    request = Request(
+        base + "/api/scans",
+        data=json.dumps({
+            "github_url": "https://github.com/acme/service/tree/main",
+            "github_token": "temporary-test-token",
+            "profile": "balanced",
+            "local_only": True,
+        }).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=3) as response:
+            assert response.status == 202
+            job = json.loads(response.read())
+        assert job["source_type"] == "github"
+        assert job["target"] == "https://github.com/acme/service/tree/main"
+        assert "github_token" not in job
+        assert "temporary-test-token" not in json.dumps(job)
+        web._JOBS.pop(job["id"], None)
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=3)
