@@ -203,7 +203,9 @@
         $("#progress-status").textContent = String(job.status).toUpperCase();
         $("#progress-title").textContent = job.status === "downloading"
           ? "Downloading GitHub snapshot…"
-          : (job.stage || "Preparing security checks");
+          : job.status === "queued"
+            ? "Waiting for another scan to finish…"
+            : (job.stage || "Preparing security checks");
         $("#progress-detail").textContent = job.status === "downloading"
           ? "Retrieving the repository archive. Source files remain on this computer after download."
           : (job.downloaded_files
