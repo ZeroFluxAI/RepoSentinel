@@ -1,8 +1,7 @@
 name: Onlook external repository validation
 
 on:
-  push:
-    branches: [feature/web-dashboard]
+  pull_request:
     paths:
       - ".github/workflows/onlook-validation.yml"
   workflow_dispatch:
