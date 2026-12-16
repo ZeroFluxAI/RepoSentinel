@@ -75,10 +75,12 @@
       $("#connection-label").textContent = "Connected · 127.0.0.1";
       const labels = {
         gitleaks: "Gitleaks",
+        git: "Git history",
         semgrep: "Semgrep",
         pip_audit: "pip-audit",
         npm: "npm audit",
-        osv_scanner: "OSV-Scanner"
+        osv_scanner: "OSV-Scanner",
+        trivy: "Trivy"
       };
       $("#engine-availability").innerHTML = [
         '<div class="engine-chip available"><i></i> Built-in policies<b>Ready</b></div>',
