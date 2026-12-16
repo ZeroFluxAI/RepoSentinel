@@ -122,9 +122,11 @@ class ScanResult:
             )
         else:
             state = "complete"
+        missing_checks = [name for name in _EXPECTED_CHECKS if name not in self.checks]
         return {
             "state": state,
             "checks_total": len(statuses),
+            "checks_missing": missing_checks,
             "checks_applicable": applicable,
             "checks_completed": completed,
             "checks_skipped": skipped,
