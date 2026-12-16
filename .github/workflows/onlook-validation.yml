@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - ".github/workflows/onlook-validation.yml"
+      - "reposentinel/scanner.py"
+      - "tests/test_scanner.py"
   workflow_dispatch:
 
 permissions:
@@ -80,12 +82,31 @@ jobs:
           fi
           python - <<'PY'
           import json
+          import subprocess
           from pathlib import Path
 
-          report = json.loads(Path("onlook-report.json").read_text(encoding="utf-8"))
+          report_path = Path("onlook-report.json")
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          source_revision = subprocess.check_output(
+              ["git", "-C", "target", "rev-parse", "HEAD"], text=True
+          ).strip()
+          report["target"] = "https://github.com/onlook-dev/onlook"
+          report["scan_metadata"] = {
+              "source_url": report["target"],
+              "source_ref": "main",
+              "source_revision": source_revision,
+              "scanner_versions": {
+                  "osv-scanner": subprocess.check_output(["osv-scanner", "--version"], text=True).strip(),
+                  "gitleaks": subprocess.check_output(["gitleaks", "version"], text=True).strip(),
+                  "semgrep": subprocess.check_output(["semgrep", "--version"], text=True).strip(),
+                  "pip-audit": subprocess.check_output(["pip-audit", "--version"], text=True).strip(),
+              },
+          }
+          report_path.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
           coverage = report.get("scan_coverage", {})
           print(json.dumps({
               "target": report.get("target"),
+              "scan_metadata": report.get("scan_metadata"),
               "finding_count": report.get("finding_count"),
               "actionable_count": report.get("actionable_count"),
               "observed_risk_index": report.get("observed_risk_index"),
