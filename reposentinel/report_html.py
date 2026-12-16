@@ -55,9 +55,10 @@ def render_html(result, attack_paths=None) -> str:
     coverage_banner = (
         f'<section class="coverage {coverage_state}" aria-label="Scan coverage">'
         f'<h2>Scan coverage: {coverage_state}</h2>'
-        f'<p>{coverage["checks_completed"]} completed · {coverage["checks_skipped"]} skipped · '
-        f'{coverage["checks_partial"]} partial · {coverage["checks_failed"]} errors · '
-        f'{coverage["checks_not_applicable"]} not applicable. '
+        f'<p>{coverage["completed_percent"]}% coverage · '
+        f'{coverage["checks_completed"]}/{coverage["checks_applicable"]} applicable checks completed. '
+        f'{coverage["checks_skipped"]} skipped · {coverage["checks_partial"]} partial · '
+        f'{coverage["checks_failed"]} errors · {coverage["checks_not_applicable"]} not applicable. '
         f'{escape(str(coverage["note"]))}</p></section>'
     )
 
