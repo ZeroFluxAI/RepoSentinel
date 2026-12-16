@@ -63,7 +63,11 @@ def _safe_extract(archive: zipfile.ZipFile, destination: Path) -> int:
     for member in members:
         name = member.filename.replace("\\", "/")
         path = Path(name)
-        if path.is_absolute() or any(part in {"", ".", ".."} for part in path.parts):
+        if (
+            path.is_absolute()
+            or any(part in {"", ".", ".."} for part in path.parts)
+            or (path.parts and ":" in path.parts[0])
+        ):
             raise ValueError("GitHub archive contains an unsafe path; extraction was stopped.")
         mode = member.external_attr >> 16
         if stat.S_ISLNK(mode):
@@ -72,7 +76,7 @@ def _safe_extract(archive: zipfile.ZipFile, destination: Path) -> int:
             continue
         if not stat.S_ISREG(mode) and mode != 0:
             continue
-        if path.parts[0].lower() == ".git":
+        if any(part.lower() == ".git" for part in path.parts):
             continue
         count += 1
         total += member.file_size
