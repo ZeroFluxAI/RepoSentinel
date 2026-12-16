@@ -9,6 +9,12 @@ from typing import Any
 
 _RISK_WEIGHTS = {"critical": 40, "high": 25, "warning": 10, "low": 3}
 
+_EXPECTED_CHECKS = (
+    "local-policy", "dockerfile-policy", "kubernetes-policy", "terraform-policy",
+    "gitleaks", "gitleaks-history", "semgrep", "pip-audit", "npm-audit",
+    "osv-scanner", "trivy-image",
+)
+
 
 @dataclass
 class Finding:
@@ -90,7 +96,11 @@ class ScanResult:
     @property
     def scan_coverage(self) -> dict[str, Any]:
         """Summarize execution coverage without treating skipped checks as clean."""
-        statuses = [str(value).lower() for value in self.checks.values()]
+        statuses = [str(self.checks.get(name, "missing status")).lower() for name in _EXPECTED_CHECKS]
+        statuses.extend(
+            str(value).lower() for name, value in self.checks.items()
+            if name not in _EXPECTED_CHECKS
+        )
         completed = sum(value == "completed" for value in statuses)
         skipped = sum(value.startswith("skipped") for value in statuses)
         partial = sum(value.startswith("partial") for value in statuses)
