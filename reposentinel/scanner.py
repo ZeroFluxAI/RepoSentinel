@@ -1268,6 +1268,25 @@ def scan(
         result.checks["terraform-policy"] = "completed"
 
     if local_only:
+        # Make the deliberately limited scan scope explicit in every report.
+        for name in ("gitleaks", "semgrep", "osv-scanner"):
+            if checks.get(name.replace("-", "_"), True):
+                result.checks[name] = "skipped: quick scan mode (built-in checks only)"
+            else:
+                result.checks[name] = "skipped: disabled in configuration"
+        if checks.get("gitleaks_history", True):
+            result.checks["gitleaks-history"] = "skipped: quick scan mode (built-in checks only)"
+        else:
+            result.checks["gitleaks-history"] = "skipped: disabled in configuration"
+        if checks.get("pip_audit", True):
+            result.checks["pip-audit"] = "skipped: quick scan mode (built-in checks only)"
+        else:
+            result.checks["pip-audit"] = "skipped: disabled in configuration"
+        if checks.get("npm_audit", True):
+            result.checks["npm-audit"] = "skipped: quick scan mode (built-in checks only)"
+        else:
+            result.checks["npm-audit"] = "skipped: disabled in configuration"
+        result.checks["trivy-image"] = "not requested"
         report_progress("Finalizing findings and risk correlations")
         add_remediation_guidance(result)
         apply_suppressions(result, config.get("suppressions", []))
