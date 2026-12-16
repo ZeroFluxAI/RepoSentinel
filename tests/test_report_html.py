@@ -85,13 +85,16 @@ def test_html_report_shows_candidate_priority_evidence_and_escapes_text():
     assert "<script>bad()</script>" not in rendered
 
 def test_html_report_prominently_labels_limited_scan_coverage():
-    result = ScanResult(
-        target="repo",
-        checks={
-            "local-policy": "completed",
-            "gitleaks": "skipped: quick scan mode (built-in checks only)",
-        },
-    )
+    checks = {
+        name: "completed"
+        for name in (
+            "local-policy", "dockerfile-policy", "kubernetes-policy", "terraform-policy",
+            "gitleaks", "gitleaks-history", "semgrep", "pip-audit", "npm-audit", "osv-scanner",
+        )
+    }
+    checks["trivy-image"] = "not requested"
+    checks["gitleaks"] = "skipped: quick scan mode (built-in checks only)"
+    result = ScanResult(target="repo", checks=checks)
     rendered = render_html(result)
     assert "Scan coverage: limited" in rendered
     assert "assessment inconclusive" in rendered
