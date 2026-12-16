@@ -1,4 +1,5 @@
 import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -132,3 +133,19 @@ def test_github_archive_redirect_rejects_untrusted_hosts():
             {},
             "http://127.0.0.1/private",
         )
+
+def test_untrusted_scanner_configuration_removal_fails_closed(tmp_path, monkeypatch):
+    config = tmp_path / ".semgrepignore"
+    config.write_text("*", encoding="utf-8")
+    original_unlink = Path.unlink
+
+    def deny_config_unlink(path, *args, **kwargs):
+        if path.name == ".semgrepignore":
+            raise PermissionError("simulated locked file")
+        return original_unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", deny_config_unlink)
+    with pytest.raises(ValueError, match="Could not remove untrusted scanner configuration"):
+        remove_untrusted_scanner_configuration(tmp_path)
+    assert config.is_file()
+
