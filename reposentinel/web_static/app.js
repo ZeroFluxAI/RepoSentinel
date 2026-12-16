@@ -29,6 +29,7 @@
   document.querySelectorAll("[data-go]").forEach((button) => button.addEventListener("click", () => setView(button.dataset.go)));
   function applyTheme(theme) {
     document.body.classList.toggle("light-theme", theme === "light");
+    document.querySelector('meta[name="theme-color"]').setAttribute("content", theme === "light" ? "#f3f6fb" : "#080d18");
     $("#theme-toggle").textContent = theme === "light" ? "☾" : "☀";
     $("#theme-toggle").setAttribute("aria-label", theme === "light" ? "Switch to dark mode" : "Switch to light mode");
     $("#theme-toggle").title = theme === "light" ? "Switch to dark mode" : "Switch to light mode";
