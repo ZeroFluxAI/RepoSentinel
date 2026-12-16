@@ -239,6 +239,9 @@ def create_handler():
                 )
                 while len(_JOBS) >= 20 and finished:
                     _JOBS.pop(finished.pop(0), None)
+                if len(_JOBS) >= 20:
+                    self._json(429, {"error": "The local scan queue is full. Wait for an existing scan to finish."})
+                    return
                 _JOBS[job_id] = job
             threading.Thread(
                 target=_run_job, args=(job_id, target, profile, local_only), daemon=True
