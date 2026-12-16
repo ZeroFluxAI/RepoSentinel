@@ -41,10 +41,10 @@ def parse_github_repository_url(value: str) -> tuple[str, str, str | None]:
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError("Remove credentials, query parameters, and fragments from the repository URL.")
     parts = [urllib.parse.unquote(part) for part in parsed.path.strip("/").split("/") if part]
-    if len(parts) not in {2, 4} or (len(parts) == 4 and parts[2] != "tree"):
+    if len(parts) < 2 or (len(parts) > 2 and (len(parts) < 4 or parts[2] != "tree")):
         raise ValueError("Use a repository URL or a branch URL ending in /tree/BRANCH.")
     owner, repository = parts[:2]
-    ref = parts[3] if len(parts) == 4 else None
+    ref = "/".join(parts[3:]) if len(parts) > 2 else None
     for item in (owner, repository, ref or ""):
         if item and (item in {".", ".."} or any(char in item for char in "\\x00\\r\\n")):
             raise ValueError("The GitHub repository URL contains an invalid path segment.")
@@ -131,13 +131,27 @@ def download_github_repository(url: str, destination: Path, token: str | None = 
                     if downloaded > _MAX_ARCHIVE_BYTES:
                         raise ValueError("GitHub repository archive exceeded the 100 MB download limit.")
                     stream.write(chunk)
+    except ValueError:
+        try:
+            archive_path.unlink(missing_ok=True)
+        except (OSError, UnboundLocalError):
+            pass
+        raise
     except urllib.error.HTTPError as exc:
+        try:
+            archive_path.unlink(missing_ok=True)
+        except (OSError, UnboundLocalError):
+            pass
         if exc.code in {401, 403}:
             raise ValueError("GitHub access was denied. Check that the repository is accessible and the token has read-only Contents access.") from exc
         if exc.code == 404:
             raise ValueError("GitHub repository or selected branch was not found, or private-repository access is missing.") from exc
         raise ValueError(f"GitHub archive download failed with HTTP {exc.code}.") from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        try:
+            archive_path.unlink(missing_ok=True)
+        except (OSError, UnboundLocalError):
+            pass
         raise ValueError("Could not download the GitHub repository. Check the network connection and try again.") from exc
 
     try:
