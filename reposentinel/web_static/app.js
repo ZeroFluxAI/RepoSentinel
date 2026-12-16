@@ -27,7 +27,33 @@
   }
   document.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", () => setView(button.dataset.view)));
   document.querySelectorAll("[data-go]").forEach((button) => button.addEventListener("click", () => setView(button.dataset.go)));
-  $("#theme-toggle").addEventListener("click", () => document.body.classList.toggle("light-theme"));
+  function applyTheme(theme) {
+    document.body.classList.toggle("light-theme", theme === "light");
+    $("#theme-toggle").textContent = theme === "light" ? "☾" : "☀";
+    $("#theme-toggle").setAttribute("aria-label", theme === "light" ? "Switch to dark mode" : "Switch to light mode");
+    $("#theme-toggle").title = theme === "light" ? "Switch to dark mode" : "Switch to light mode";
+    try { localStorage.setItem("reposentinel-theme", theme); } catch { /* Storage may be disabled. */ }
+  }
+  let initialTheme = "dark";
+  try {
+    initialTheme = localStorage.getItem("reposentinel-theme")
+      || (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  } catch { /* Keep the dark default when storage is unavailable. */ }
+  applyTheme(initialTheme);
+  $("#theme-toggle").addEventListener("click", () => {
+    applyTheme(document.body.classList.contains("light-theme") ? "dark" : "light");
+  });
+  let sourceMode = "local";
+  function setSource(mode) {
+    sourceMode = mode;
+    document.querySelectorAll(".source-tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.source === mode));
+    $("#local-source").classList.toggle("hidden", mode !== "local");
+    $("#github-source").classList.toggle("hidden", mode !== "github");
+    $("#repo-path").required = mode === "local";
+    $("#github-url").required = mode === "github";
+  }
+  document.querySelectorAll(".source-tab").forEach((tab) => tab.addEventListener("click", () => setSource(tab.dataset.source)));
+  setSource("local");
   $("#clear-path").addEventListener("click", () => { $("#repo-path").value = ""; $("#repo-path").focus(); });
   $("#browse-path").addEventListener("click", async () => {
     try {
@@ -160,6 +186,10 @@
       while (Date.now() - start < 15 * 60 * 1000) {
         const job = await api(`/api/scans/${encodeURIComponent(id)}`);
         $("#progress-status").textContent = String(job.status).toUpperCase();
+        $("#progress-title").textContent = job.status === "downloading" ? "Downloading GitHub snapshot…" : "Scanning repository…";
+        $("#progress-detail").textContent = job.status === "downloading"
+          ? "Retrieving the repository archive. Source files remain on this computer after download."
+          : (job.target || "Analyzing repository files and security configuration.");
         $("#progress-elapsed").textContent = `${Math.floor((Date.now() - start) / 1000)} seconds`;
         if (job.status === "completed") {
           await loadScan(id);
@@ -177,7 +207,7 @@
           return;
         }
         if (job.status === "failed") throw new Error(job.error || "The scan failed.");
-        await new Promise((resolve) => setTimeout(resolve, 900));
+        await new Promise((resolve) => setTimeout(resolve, 1200));
       }
       throw new Error("The scan is taking longer than expected. Check the scan history shortly.");
     } catch (error) {
@@ -205,7 +235,9 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          path: $("#repo-path").value.trim(),
+          ...(sourceMode === "github"
+            ? { github_url: $("#github-url").value.trim(), github_token: $("#github-token").value }
+            : { path: $("#repo-path").value.trim() }),
           profile: $("#profile").value,
           local_only: $("#local-only").checked
         })
