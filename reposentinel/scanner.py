@@ -1230,11 +1230,12 @@ def scan(
     local_only: bool = False,
     profile: str = "balanced",
     images: list[str] | None = None,
+    respect_repository_config: bool = True,
 ) -> ScanResult:
     root = root.resolve()
     if not root.is_dir():
         raise ValueError(f"Target is not a directory: {root}")
-    config = load_config(root, profile=profile)
+    config = load_config(root, profile=profile, respect_repository_config=respect_repository_config)
     image_references = [validate_image_reference(item) for item in (images or [])]
     if local_only and image_references:
         raise ValueError("Container image scanning requires external scanners; remove --local-only.")
