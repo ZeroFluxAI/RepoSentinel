@@ -31,6 +31,7 @@ The web app currently keeps scan history in memory for the lifetime of the serve
 - Requests are restricted to loopback host/origin values and the API accepts absolute existing directory paths.
 - The browser UI does not upload local repository files. Local scanning runs on the local machine. For GitHub scanning, the application downloads a repository archive to a temporary local directory and deletes it after scanning.
 - Public GitHub repositories can be scanned without credentials. Private repositories require a GitHub token with read-only Contents access. The token is used only for the archive request and is not included in stored scan-job metadata.
+- GitHub scans ignore `.reposentinel.toml` from the downloaded repository so an untrusted target cannot disable checks or add suppressions to its own scan. Local-folder scans continue to respect the local repository's configuration.
 - Built-in checks are the default. Optional external scanners may perform their own network lookups according to their configuration.
 - The web API does not provide authentication, user accounts, remote repository cloning, or multi-tenant isolation. Do not expose the server through a reverse proxy or bind it to a public interface.
 - The scanner is static analysis; it does not prove a repository is secure or establish exploitability.
