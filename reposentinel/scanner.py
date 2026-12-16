@@ -1231,6 +1231,7 @@ def scan(
     profile: str = "balanced",
     images: list[str] | None = None,
     respect_repository_config: bool = True,
+    progress_callback=None,
 ) -> ScanResult:
     root = root.resolve()
     if not root.is_dir():
@@ -1242,19 +1243,27 @@ def scan(
     result = ScanResult(target=str(root))
     checks = config["checks"]
 
+    def report_progress(stage: str) -> None:
+        if progress_callback is not None:
+            progress_callback(stage)
+
     if checks.get("local_policy", True):
+        report_progress("Repository policy and workflow checks")
         result.findings.extend(_local_policy(root, config))
         result.checks["local-policy"] = "completed"
 
     if checks.get("dockerfile_policy", True):
+        report_progress("Dockerfile security checks")
         result.findings.extend(_dockerfile_policy(root, strict=config["policy"].get("strict_mode", False)))
         result.checks["dockerfile-policy"] = "completed"
 
     if checks.get("kubernetes_policy", True):
+        report_progress("Kubernetes manifest checks")
         result.findings.extend(_kubernetes_policy(root))
         result.checks["kubernetes-policy"] = "completed"
 
     if checks.get("terraform_policy", True):
+        report_progress("Terraform infrastructure checks")
         result.findings.extend(_terraform_policy(root))
         result.checks["terraform-policy"] = "completed"
 
@@ -1265,6 +1274,7 @@ def scan(
         return result
 
     if checks.get("gitleaks", True):
+        report_progress("Secret detection")
         executable = shutil.which("gitleaks")
         if not executable:
             result.checks["gitleaks"] = "skipped: executable not installed"
@@ -1338,6 +1348,7 @@ def scan(
         result.checks["gitleaks-history"] = "skipped: Gitleaks check is disabled"
 
     if checks.get("semgrep", True):
+        report_progress("Semgrep code analysis")
         executable = shutil.which("semgrep")
         if not executable:
             result.checks["semgrep"] = "skipped: executable not installed"
@@ -1356,6 +1367,7 @@ def scan(
                 result.checks["semgrep"] = "completed"
 
     if checks.get("pip_audit", True) and (root / "requirements.txt").exists():
+        report_progress("Python dependency audit")
         executable = shutil.which("pip-audit")
         if not executable:
             result.checks["pip-audit"] = "skipped: executable not installed"
@@ -1371,6 +1383,7 @@ def scan(
 
 
     if checks.get("npm_audit", True) and (root / "package-lock.json").is_file():
+        report_progress("npm dependency audit")
         executable = shutil.which("npm")
         if not executable:
             result.checks["npm-audit"] = "skipped: npm executable not installed"
@@ -1391,6 +1404,7 @@ def scan(
 
 
     if checks.get("osv_scanner", True):
+        report_progress("OSV vulnerability analysis")
         executable = shutil.which("osv-scanner")
         if not executable:
             result.checks["osv-scanner"] = "skipped: executable not installed"
@@ -1431,6 +1445,7 @@ def scan(
                         result.checks["osv-scanner"] = "error" if inconsistent else "completed"
 
     if image_references and checks.get("trivy_image", True):
+        report_progress("Container image vulnerability analysis")
         executable = shutil.which("trivy")
         if not executable:
             result.checks["trivy-image"] = "skipped: Trivy executable not installed"
@@ -1465,6 +1480,7 @@ def scan(
     else:
         result.checks["trivy-image"] = "not requested"
 
+    report_progress("Finalizing findings and risk correlations")
     add_remediation_guidance(result)
     apply_suppressions(result, config.get("suppressions", []))
     result.deduplicate_findings()
