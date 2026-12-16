@@ -33,9 +33,13 @@ def _safe_target(raw: object) -> Path:
     if len(raw) > 4096 or "\x00" in raw:
         raise ValueError("The repository path is invalid.")
     target = Path(raw.strip()).expanduser()
+    if target.drive.startswith("\\\\"):
+        raise ValueError("Network share paths are not supported by the local dashboard.")
     if not target.is_absolute():
         raise ValueError("Enter an absolute folder path.")
     resolved = target.resolve(strict=True)
+    if resolved.drive.startswith("\\\\"):
+        raise ValueError("Network share paths are not supported by the local dashboard.")
     if not resolved.is_dir():
         raise ValueError("The selected path is not a directory.")
     return resolved
@@ -83,7 +87,7 @@ def create_handler():
             self.send_header("Content-Length", str(len(body)))
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'")
+            self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'")
             if extra_headers:
                 for key, value in extra_headers.items():
                     self.send_header(key, value)
