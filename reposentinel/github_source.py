@@ -121,7 +121,7 @@ def remove_untrusted_scanner_configuration(root: Path) -> list[str]:
 def download_github_repository(url: str, destination: Path, token: str | None = None) -> dict:
     """Download a GitHub ZIP snapshot without invoking Git or executing repository code."""
     owner, repository, ref = parse_github_repository_url(url)
-    if token is not None and (not isinstance(token, str) or len(token) > 512 or any(c in token for c in "\\r\\n")):
+    if token is not None and (not isinstance(token, str) or len(token) > 512 or any(c in token for c in "\r\n")):
         raise ValueError("The GitHub token is invalid.")
     suffix = f"/{urllib.parse.quote(ref, safe='/')}" if ref else ""
     endpoint = (
