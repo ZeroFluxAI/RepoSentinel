@@ -72,6 +72,7 @@ def test_scan_coverage_marks_quick_scan_as_limited():
     assert coverage["checks_skipped"] == 2
     assert coverage["checks_not_applicable"] == 1
     assert coverage["completed_percent"] == 50
+    assert result.to_dict()["risk_assessment_status"] == "inconclusive"
 
 
 def test_scan_coverage_marks_missing_engine_as_incomplete():
@@ -93,6 +94,7 @@ def test_scan_coverage_is_complete_when_all_applicable_checks_complete():
     coverage = result.to_dict()["scan_coverage"]
     assert coverage["state"] == "complete"
     assert coverage["completed_percent"] == 100
+    assert result.to_dict()["risk_assessment_status"] == "findings-based"
 
 
 def test_scan_coverage_does_not_hide_disabled_engines_inside_quick_scan():
