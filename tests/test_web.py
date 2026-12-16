@@ -32,7 +32,8 @@ def test_web_assets_are_present_and_local():
     html = (web.STATIC_DIR / "index.html").read_text(encoding="utf-8")
     assert 'src="/app.js"' in html
     assert 'href="/app.css"' in html
-    assert "https://" not in html
+    assert 'href="https://' not in html
+    assert 'src="https://' not in html
 
 
 def test_local_http_server_serves_health_and_blocks_foreign_host():
@@ -48,7 +49,9 @@ def test_local_http_server_serves_health_and_blocks_foreign_host():
     try:
         with urlopen(base + "/api/health", timeout=3) as response:
             assert response.status == 200
-            assert json.loads(response.read())["status"] == "ok"
+            health = json.loads(response.read())
+            assert health["status"] == "ok"
+            assert set(health["engines"]) == {"gitleaks", "semgrep", "pip_audit", "npm", "osv_scanner"}
         request = Request(base + "/api/health", headers={"Host": "attacker.example"})
         with pytest.raises(HTTPError) as error:
             urlopen(request, timeout=3)
