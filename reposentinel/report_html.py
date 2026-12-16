@@ -38,8 +38,12 @@ def render_html(result, attack_paths=None) -> str:
     summary = result.to_dict()
     if attack_paths is None:
         attack_paths = build_attack_paths(result.findings)
+    coverage = summary["scan_coverage"]
+    risk_label = f"{summary['observed_risk_index']}/100 · {summary['observed_risk_rating']}"
+    if coverage["state"] != "complete":
+        risk_label += " · assessment inconclusive"
     metric_cards = [
-        ("Observed risk index", f"{summary['observed_risk_index']}/100 · {summary['observed_risk_rating']}"),
+        ("Observed risk index", risk_label),
         ("Total findings", summary["finding_count"]),
         ("Actionable", summary["actionable_count"]),
         ("Suppressed", summary["suppressed_count"]),
@@ -50,7 +54,6 @@ def render_html(result, attack_paths=None) -> str:
         f'<div class="metric"><strong>{escape(str(value))}</strong>{escape(label)}</div>'
         for label, value in metric_cards
     )
-    coverage = summary["scan_coverage"]
     coverage_state = escape(str(coverage["state"]))
     coverage_banner = (
         f'<section class="coverage {coverage_state}" aria-label="Scan coverage">'
