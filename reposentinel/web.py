@@ -111,6 +111,30 @@ def create_handler():
             if parsed.path == "/api/health":
                 self._json(200, {"status": "ok", "application": "RepoSentinel"})
                 return
+            if parsed.path.startswith("/api/scans/") and parsed.path.endswith("/report"):
+                parts = parsed.path.strip("/").split("/")
+                job_id = parts[2] if len(parts) == 4 else ""
+                query = parse_qs(parsed.query)
+                report_format = query.get("format", ["html"])[0]
+                with _JOBS_LOCK:
+                    job = _JOBS.get(job_id)
+                    result = job.get("_result_object") if job else None
+                    paths = job.get("_attack_paths") if job else None
+                if result is None:
+                    self._json(404, {"error": "Completed scan not found."})
+                    return
+                if report_format == "html":
+                    from .report_html import render_html
+                    body = render_html(result, attack_paths=paths).encode("utf-8")
+                    self._send(200, body, "text/html; charset=utf-8",
+                               {"Content-Disposition": 'attachment; filename="reposentinel-report.html"'})
+                elif report_format == "json":
+                    payload = {**result.to_dict(), "attack_paths": paths}
+                    self._send(200, _json_bytes(payload), "application/json; charset=utf-8",
+                               {"Content-Disposition": 'attachment; filename="reposentinel-report.json"'})
+                else:
+                    self._json(400, {"error": "Supported report formats are html and json."})
+                return
             if parsed.path.startswith("/api/scans/"):
                 job_id = parsed.path.rsplit("/", 1)[-1]
                 with _JOBS_LOCK:
