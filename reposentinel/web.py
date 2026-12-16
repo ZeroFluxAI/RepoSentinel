@@ -51,6 +51,11 @@ def _run_job(
     job_id: str, target: Path | None, profile: str, local_only: bool,
     github_url: str | None = None, github_token: str | None = None,
 ) -> None:
+    def report_progress(stage: str) -> None:
+        with _JOBS_LOCK:
+            if job_id in _JOBS:
+                _JOBS[job_id]["stage"] = stage
+
     try:
         with _SCAN_LOCK:
             with _JOBS_LOCK:
@@ -64,7 +69,7 @@ def _run_job(
                     with _JOBS_LOCK:
                         _JOBS[job_id]["status"] = "running"
                         _JOBS[job_id]["downloaded_files"] = metadata["files_downloaded"]
-                    result = scan(target, local_only=local_only, profile=profile, respect_repository_config=False)
+                    result = scan(target, local_only=local_only, profile=profile, respect_repository_config=False, progress_callback=report_progress)
                     result.target = github_url
                     for finding in result.findings:
                         if finding.path:
@@ -76,7 +81,7 @@ def _run_job(
                             except (OSError, ValueError):
                                 finding.path = None
             else:
-                result = scan(target, local_only=local_only, profile=profile)
+                result = scan(target, local_only=local_only, profile=profile, progress_callback=report_progress)
         summary = result.to_dict()
         attack_paths = build_attack_paths(result.findings)
         payload = {**summary, "attack_paths": attack_paths}
