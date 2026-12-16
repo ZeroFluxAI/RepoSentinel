@@ -316,7 +316,9 @@ def _local_policy(root: Path, config: dict) -> list[Finding]:
     return findings
 
 
-def _parse_semgrep(result: subprocess.CompletedProcess[str]) -> list[Finding]:
+def _parse_semgrep(
+    result: subprocess.CompletedProcess[str], root: Path | None = None
+) -> list[Finding]:
     try:
         data = json.loads(result.stdout or "{}")
     except json.JSONDecodeError:
@@ -346,14 +348,14 @@ def _parse_semgrep(result: subprocess.CompletedProcess[str]) -> list[Finding]:
             severity,
             str(extra.get("message", "Semgrep finding")),
             str(metadata.get("technology", "")) or str(extra.get("message", "")),
-            item.get("path"),
+            _normalize_repo_path(item.get("path"), root),
             start.get("line"),
             item.get("check_id"),
         ))
     return findings
 
 
-def _normalize_gitleaks_path(path: object, root: Path | None) -> str | None:
+def _normalize_repo_path(path: object, root: Path | None) -> str | None:
     """Store Gitleaks evidence paths relative to the scanned repository."""
     if not path:
         return None
@@ -1433,7 +1435,7 @@ def scan(
                                                "Semgrep could not complete the scan; diagnostic output was withheld."))
                 result.checks["semgrep"] = "error"
             else:
-                result.findings.extend(_parse_semgrep(run))
+                result.findings.extend(_parse_semgrep(run, root))
                 result.checks["semgrep"] = "completed"
 
     requirements_files = sorted(root.glob("requirements*.txt"))
