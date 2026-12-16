@@ -1454,3 +1454,18 @@ def test_scan_reports_dependency_audits_as_not_applicable_without_manifests(tmp_
     assert result.checks["pip-audit"] == "not applicable: no root requirements*.txt files"
     assert result.checks["npm-audit"] == "not applicable: no package-lock.json"
 
+def test_optional_scanner_timeout_is_reported_without_aborting_scan(tmp_path: Path, monkeypatch):
+    def fake_which(name):
+        return "/fake/semgrep" if name == "semgrep" else None
+
+    def timeout(command, cwd):
+        raise subprocess.TimeoutExpired(command, 180)
+
+    monkeypatch.setattr(scanner.shutil, "which", fake_which)
+    monkeypatch.setattr(scanner, "_run", timeout)
+    result = scan(tmp_path)
+
+    assert result.checks["semgrep"] == "error"
+    assert any(item.title == "Semgrep execution error" for item in result.findings)
+    assert result.checks["osv-scanner"] == "skipped: executable not installed"
+
