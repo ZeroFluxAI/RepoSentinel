@@ -57,3 +57,39 @@ def test_observed_risk_index_is_bounded_and_unknown_severity_is_not_weighted():
         Finding(str(i), "critical", "Critical", "x") for i in range(4)
     ] + [Finding("unknown", "unexpected", "Unknown", "x")])
     assert result.observed_risk_index == 100
+
+def test_scan_coverage_marks_quick_scan_as_limited():
+    result = ScanResult("repo", checks={
+        "local-policy": "completed",
+        "dockerfile-policy": "completed",
+        "gitleaks": "skipped: quick scan mode (built-in checks only)",
+        "semgrep": "skipped: quick scan mode (built-in checks only)",
+        "trivy-image": "not requested",
+    })
+    coverage = result.to_dict()["scan_coverage"]
+    assert coverage["state"] == "limited"
+    assert coverage["checks_completed"] == 2
+    assert coverage["checks_skipped"] == 2
+    assert coverage["checks_not_applicable"] == 1
+    assert coverage["completed_percent"] == 50
+
+
+def test_scan_coverage_marks_missing_engine_as_incomplete():
+    result = ScanResult("repo", checks={
+        "local-policy": "completed",
+        "osv-scanner": "skipped: executable not installed",
+    })
+    coverage = result.to_dict()["scan_coverage"]
+    assert coverage["state"] == "incomplete"
+    assert coverage["completed_percent"] == 50
+
+
+def test_scan_coverage_is_complete_when_all_applicable_checks_complete():
+    result = ScanResult("repo", checks={
+        "local-policy": "completed",
+        "osv-scanner": "completed",
+        "trivy-image": "not requested",
+    })
+    coverage = result.to_dict()["scan_coverage"]
+    assert coverage["state"] == "complete"
+    assert coverage["completed_percent"] == 100
