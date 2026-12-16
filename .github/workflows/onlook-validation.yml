@@ -1,8 +1,6 @@
 name: Onlook external repository validation
 
 on:
-  push:
-    branches: [feature/web-dashboard]
   workflow_dispatch:
 
 permissions:
