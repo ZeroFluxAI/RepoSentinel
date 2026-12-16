@@ -96,7 +96,7 @@ RepoSentinel uses .reposentinel.toml at the repository root. Missing configurati
 
 A local SQLite metadata layer now supports tenant-scoped repository registration, idempotent scan requests, atomic worker claims, and guarded scan lifecycle transitions. It stores scan metadata and summaries only; it does not store source code or execute scans.
 
-A versioned OpenAPI 3.1 contract is defined in `openapi.yaml`. The HTTP service, authentication, repository registration, worker isolation, and storage are not implemented yet; see `docs/ARCHITECTURE.md` for security boundaries and deferred controls.
+A versioned OpenAPI 3.1 contract is defined in `openapi.yaml`. The optional loopback-only browser interface is implemented and invokes the existing scanner locally; remote API authentication, repository registration, isolated workers, and production storage remain deferred. See `docs/ARCHITECTURE.md` and `docs/WEB_APP.md` for architecture and security boundaries.
 
 ## Project status
 
