@@ -1412,3 +1412,18 @@ resource "aws_kms_key" "asymmetric_key" {
     assert findings[0].rule_id == (
         "terraform/aws-kms-key-rotation-disabled/rotation_disabled"
     )
+
+def test_local_only_explicitly_reports_external_engines_as_skipped(tmp_path: Path):
+    result = scan(tmp_path, local_only=True)
+
+    for name in (
+        "gitleaks",
+        "gitleaks-history",
+        "semgrep",
+        "pip-audit",
+        "npm-audit",
+        "osv-scanner",
+    ):
+        assert result.checks[name].startswith("skipped: quick scan mode")
+    assert result.checks["trivy-image"] == "not requested"
+
