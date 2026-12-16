@@ -20,11 +20,15 @@ class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
     """Never forward a GitHub token when an archive request redirects off api.github.com."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parsed = urllib.parse.urlsplit(newurl)
+        if parsed.scheme != "https" or parsed.hostname not in _ALLOWED_REDIRECT_HOSTS:
+            raise urllib.error.HTTPError(
+                req.full_url, code, "GitHub archive redirect host is not allowed.", headers, fp
+            )
         redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
         if redirected is not None:
             old_host = urllib.parse.urlsplit(req.full_url).hostname
-            new_host = urllib.parse.urlsplit(newurl).hostname
-            if old_host != new_host:
+            if old_host != parsed.hostname:
                 redirected.remove_header("Authorization")
                 redirected.remove_unredirected_header("Authorization")
         return redirected
