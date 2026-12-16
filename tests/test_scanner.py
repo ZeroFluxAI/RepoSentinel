@@ -1443,7 +1443,7 @@ def test_scan_audits_all_root_requirements_files(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(scanner, "_run", fake_run)
     result = scan(tmp_path)
 
-    assert audited == ["requirements.txt", "requirements-dev.txt"]
+    assert audited == ["requirements-dev.txt", "requirements.txt"]
     assert result.checks["pip-audit"] == "completed"
     assert result.checks["npm-audit"] == "not applicable: no package-lock.json"
 
