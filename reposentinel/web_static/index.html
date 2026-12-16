@@ -72,17 +72,31 @@
       </section>
 
       <section class="view" id="view-scans">
-        <div class="page-heading"><div><div class="eyebrow">ANALYSIS</div><h1>Scan repository</h1><p class="subheading">Run RepoSentinel against a project folder on this computer.</p></div></div>
+        <div class="page-heading"><div><div class="eyebrow">ANALYSIS</div><h1>Scan repository</h1><p class="subheading">Scan a local folder or download a GitHub repository snapshot for local analysis.</p></div></div>
         <div class="scan-layout">
           <section class="panel scan-form-panel">
             <div class="panel-heading"><div><h2>New security scan</h2><p>Configure the repository and scan profile.</p></div><span class="step-number">01</span></div>
             <form id="scan-form">
-              <label for="repo-path">Repository folder path</label>
-              <div class="path-input-wrap"><span class="path-prefix">⌁</span><input id="repo-path" name="path" type="text" placeholder="C:\Users\you\Projects\my-repository" required autocomplete="off"><button class="clear-path" type="button" id="clear-path" aria-label="Clear path">×</button><button class="browse-path" type="button" id="browse-path">Browse</button></div>
-              <p class="field-help">Enter the absolute Windows folder path. Example: C:\Users\YourName\Documents\Project</p>
+              <div class="source-tabs" role="group" aria-label="Repository source">
+                <button type="button" class="source-tab active" data-source="local">This computer</button>
+                <button type="button" class="source-tab" data-source="github">GitHub repository</button>
+              </div>
+              <div id="local-source" class="source-fields">
+                <label for="repo-path">Repository folder</label>
+                <div class="path-input-wrap"><span class="path-prefix">⌁</span><input id="repo-path" name="path" type="text" placeholder="C:\Users\you\Projects\my-repository" autocomplete="off"><button class="clear-path" type="button" id="clear-path" aria-label="Clear path">×</button><button class="browse-path" type="button" id="browse-path">Browse</button></div>
+                <p class="field-help">Choose a project folder or enter its absolute Windows path.</p>
+              </div>
+              <div id="github-source" class="source-fields hidden">
+                <label for="github-url">GitHub repository URL</label>
+                <input class="text-input" id="github-url" type="url" placeholder="https://github.com/owner/repository" autocomplete="url">
+                <p class="field-help">Public repositories work without a token. Add /tree/branch to scan a specific branch.</p>
+                <label for="github-token">Private repository token <span class="optional-label">OPTIONAL</span></label>
+                <input class="text-input" id="github-token" type="password" placeholder="GitHub fine-grained token" autocomplete="off">
+                <p class="field-help">For private repositories, use a fine-grained token with read-only Contents permission. It is used only for this download and is not saved in scan history.</p>
+              </div>
               <div class="form-row"><div class="field"><label for="profile">Policy profile</label><select id="profile" name="profile"><option value="balanced">Balanced — recommended</option><option value="strict">Strict — stronger policy thresholds</option></select></div></div>
-              <div class="option-card"><div><strong>Built-in checks only</strong><p>Use RepoSentinel's local policy engine without invoking optional external scanners.</p></div><label class="switch"><input id="local-only" type="checkbox" checked><span></span></label></div>
-              <div class="scan-scope"><span class="scope-dot"></span><span>Scan runs locally on this computer. Repository source files are not uploaded by this web interface.</span></div>
+              <div class="option-card"><div><strong>Built-in checks only</strong><p>Fast local policy checks. Turn off to run installed external scanners too.</p></div><label class="switch"><input id="local-only" type="checkbox" checked><span></span></label></div>
+              <div class="scan-scope"><span class="scope-dot"></span><span id="scan-privacy-note">Local scans stay on this computer. GitHub snapshots are downloaded to a temporary folder, scanned locally, and removed afterwards.</span></div>
               <button class="button button-primary button-wide" id="start-scan" type="submit"><span>⌕</span> Start security scan</button>
             </form>
           </section>
