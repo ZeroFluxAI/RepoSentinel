@@ -84,7 +84,7 @@
       return `<div class="check-row"><i class="check-dot"></i><span>${escapeText(name.replaceAll("-", " "))}</span><span class="check-status ${cls}">${escapeText(value)}</span></div>`;
     }).join("") : '<div class="empty-state compact">Complete your first scan to see check results.</div>';
     $("#recent-scans").innerHTML = state.scans.length ? state.scans.slice(0, 6).map((item) => {
-      const summary = item.result || {};
+      const summary = item.summary || {};
       return `<tr><td class="repo-cell">${escapeText(item.target || "Repository")}</td><td><span class="status-tag ${escapeText(item.status)}">${escapeText(item.status)}</span></td><td>${summary.finding_count ?? "—"}</td><td>${summary.observed_risk_index ?? "—"}</td><td>${escapeText(formatDate(item.finished_at || item.created_at))}</td></tr>`;
     }).join("") : '<tr><td colspan="5" class="empty-cell">No scans yet. Start by selecting a local repository.</td></tr>';
     $("#findings-count").textContent = `${count} findings`;
