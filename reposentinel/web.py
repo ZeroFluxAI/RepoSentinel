@@ -12,7 +12,6 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .attack_paths import build_attack_paths
-from .report_html import render_html
 from .scanner import scan
 
 STATIC_DIR = Path(__file__).with_name("web_static")
@@ -41,11 +40,11 @@ def _safe_target(raw: object) -> Path:
 
 
 def _run_job(job_id: str, target: Path, profile: str, local_only: bool) -> None:
-    with _JOBS_LOCK:
-        _JOBS[job_id]["status"] = "running"
-        _JOBS[job_id]["started_at"] = datetime.now(timezone.utc).isoformat()
     try:
         with _SCAN_LOCK:
+            with _JOBS_LOCK:
+                _JOBS[job_id]["status"] = "running"
+                _JOBS[job_id]["started_at"] = datetime.now(timezone.utc).isoformat()
             result = scan(target, local_only=local_only, profile=profile)
         summary = result.to_dict()
         attack_paths = build_attack_paths(result.findings)
@@ -187,7 +186,22 @@ def create_handler():
             if not self._local_request():
                 self._json(403, {"error": "Local browser access only."})
                 return
-            if urlparse(self.path).path != "/api/scans":
+            request_path = urlparse(self.path).path
+            if request_path == "/api/select-folder":
+                try:
+                    import tkinter
+                    from tkinter import filedialog
+
+                    root = tkinter.Tk()
+                    root.withdraw()
+                    root.attributes("-topmost", True)
+                    selected = filedialog.askdirectory(title="Select a repository folder")
+                    root.destroy()
+                    self._json(200, {"path": selected or None, "cancelled": not bool(selected)})
+                except Exception:
+                    self._json(501, {"error": "The native folder picker is unavailable. Enter the folder path manually."})
+                return
+            if request_path != "/api/scans":
                 self._json(404, {"error": "Not found."})
                 return
             try:
@@ -218,6 +232,13 @@ def create_handler():
                 "created_at": datetime.now(timezone.utc).isoformat(),
             }
             with _JOBS_LOCK:
+                finished = sorted(
+                    (key for key, value in _JOBS.items()
+                     if value["status"] in {"completed", "failed"}),
+                    key=lambda key: _JOBS[key]["created_at"],
+                )
+                while len(_JOBS) >= 20 and finished:
+                    _JOBS.pop(finished.pop(0), None)
                 _JOBS[job_id] = job
             threading.Thread(
                 target=_run_job, args=(job_id, target, profile, local_only), daemon=True
