@@ -78,7 +78,7 @@
             <div class="panel-heading"><div><h2>New security scan</h2><p>Configure the repository and scan profile.</p></div><span class="step-number">01</span></div>
             <form id="scan-form">
               <label for="repo-path">Repository folder path</label>
-              <div class="path-input-wrap"><span class="path-prefix">⌁</span><input id="repo-path" name="path" type="text" placeholder="C:\Users\you\Projects\my-repository" required autocomplete="off"><button class="clear-path" type="button" id="clear-path" aria-label="Clear path">×</button></div>
+              <div class="path-input-wrap"><span class="path-prefix">⌁</span><input id="repo-path" name="path" type="text" placeholder="C:\Users\you\Projects\my-repository" required autocomplete="off"><button class="clear-path" type="button" id="clear-path" aria-label="Clear path">×</button><button class="browse-path" type="button" id="browse-path">Browse</button></div>
               <p class="field-help">Enter the absolute Windows folder path. Example: C:\Users\YourName\Documents\Project</p>
               <div class="form-row"><div class="field"><label for="profile">Policy profile</label><select id="profile" name="profile"><option value="balanced">Balanced — recommended</option><option value="strict">Strict — stronger policy thresholds</option></select></div></div>
               <div class="option-card"><div><strong>Built-in checks only</strong><p>Use RepoSentinel's local policy engine without invoking optional external scanners.</p></div><label class="switch"><input id="local-only" type="checkbox" checked><span></span></label></div>
