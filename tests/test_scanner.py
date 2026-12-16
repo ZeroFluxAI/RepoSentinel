@@ -79,6 +79,24 @@ def test_gitleaks_parser_never_exposes_secret_material():
     assert "token=" not in findings[0].message
 
 
+def test_gitleaks_parser_normalizes_absolute_paths_to_repository_relative(tmp_path: Path):
+    root = tmp_path / "repository"
+    root.mkdir()
+    report = json.dumps([{
+        "RuleID": "generic-api-key",
+        "Description": "API key",
+        "File": str(root / "src" / "app.py"),
+        "StartLine": 7,
+        "Secret": "never-copy-this-secret",
+    }])
+
+    findings = _parse_gitleaks(report, root)
+
+    assert len(findings) == 1
+    assert findings[0].path == "src/app.py"
+    assert "never-copy-this-secret" not in findings[0].message
+
+
 def test_gitleaks_parser_handles_invalid_json():
     findings = _parse_gitleaks("{")
     assert len(findings) == 1
