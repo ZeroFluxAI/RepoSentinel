@@ -1328,11 +1328,11 @@ def scan(
         else:
             with tempfile.TemporaryDirectory(prefix="reposentinel-gitleaks-") as temp_dir:
                 report_path = Path(temp_dir) / "gitleaks-report.json"
-                run = _run([
+                run = _run_optional([
                     executable, "dir", "--no-banner", "--redact",
                     "--report-format", "json", "--report-path", str(report_path), str(root),
                 ], root)
-                if run.returncode not in (0, 1):
+                if run is None or run.returncode not in (0, 1):
                     result.findings.append(Finding(
                         "gitleaks", "warning", "Gitleaks execution error",
                         "Gitleaks could not complete the scan; command output was withheld to prevent secret disclosure.",
@@ -1368,11 +1368,11 @@ def scan(
                             ))
                         with tempfile.TemporaryDirectory(prefix="reposentinel-git-history-") as temp_dir:
                             report_path = Path(temp_dir) / "gitleaks-history.json"
-                            history_run = _run([
+                            history_run = _run_optional([
                                 executable, "git", "--no-banner", "--redact",
                                 "--report-format", "json", "--report-path", str(report_path), str(root),
                             ], root)
-                            if history_run.returncode not in (0, 1):
+                            if history_run is None or history_run.returncode not in (0, 1):
                                 result.findings.append(Finding(
                                     "gitleaks-history", "warning", "Gitleaks history scan error",
                                     "Gitleaks could not complete the history scan; command output was withheld.",
