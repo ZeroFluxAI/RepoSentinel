@@ -1402,8 +1402,8 @@ def scan(
             for excluded in sorted(_SCAN_EXCLUDED_DIRS):
                 command.extend(["--exclude", f"**/{excluded}/**"])
             command.append(str(root))
-            run = _run(command, root)
-            if run.returncode not in (0, 1):
+            run = _run_optional(command, root)
+            if run is None or run.returncode not in (0, 1):
                 result.findings.append(Finding("semgrep", "warning", "Semgrep execution error",
                                                "Semgrep could not complete the scan; diagnostic output was withheld."))
                 result.checks["semgrep"] = "error"
@@ -1422,10 +1422,10 @@ def scan(
         else:
             audit_errors = 0
             for manifest in requirements_files:
-                run = _run([
+                run = _run_optional([
                     executable, "-r", manifest.name, "--format", "json"
                 ], root)
-                if run.returncode not in (0, 1):
+                if run is None or run.returncode not in (0, 1):
                     audit_errors += 1
                     result.findings.append(Finding(
                         "pip-audit", "warning", "pip-audit execution error",
@@ -1445,11 +1445,11 @@ def scan(
         if not executable:
             result.checks["npm-audit"] = "skipped: npm executable not installed"
         else:
-            run = _run([
+            run = _run_optional([
                 executable, "audit", "--json", "--package-lock-only",
                 "--registry=https://registry.npmjs.org",
             ], root)
-            if run.returncode not in (0, 1):
+            if run is None or run.returncode not in (0, 1):
                 result.findings.append(Finding(
                     "npm-audit", "warning", "npm audit execution error",
                     "npm audit could not complete; diagnostic output was withheld.",
