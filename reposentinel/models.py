@@ -112,7 +112,7 @@ class ScanResult:
         applicable = max(0, len(statuses) - not_applicable)
         quick_skipped = sum("quick scan mode" in value for value in statuses)
         other_skipped = skipped - quick_skipped
-        if not statuses:
+        if not self.checks:
             state = "unknown"
         elif failed or partial or skipped or unclassified:
             state = (
