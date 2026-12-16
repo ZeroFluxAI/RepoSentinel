@@ -95,7 +95,7 @@
                 <p class="field-help">For private repositories, use a fine-grained token with read-only Contents permission. It is used only for this download and is not saved in scan history.</p>
               </div>
               <div class="form-row"><div class="field"><label for="profile">Policy profile</label><select id="profile" name="profile"><option value="balanced">Balanced — recommended</option><option value="strict">Strict — stronger policy thresholds</option></select></div></div>
-              <div class="option-card"><div><strong>Built-in checks only</strong><p>Fast local policy checks. Turn off to run installed external scanners too.</p></div><label class="switch"><input id="local-only" type="checkbox" checked><span></span></label></div>
+              <div class="option-card"><div><strong>Quick scan — built-in checks only</strong><p>Fast local policy checks. Turn off to run installed external scanners too.</p></div><label class="switch"><input id="local-only" type="checkbox" checked><span></span></label></div>
               <div class="scan-scope"><span class="scope-dot"></span><span id="scan-privacy-note">Local scans stay on this computer. GitHub snapshots are downloaded to a temporary folder, scanned locally, and removed afterwards.</span></div>
               <button class="button button-primary button-wide" id="start-scan" type="submit"><span>⌕</span> Start security scan</button>
             </form>
