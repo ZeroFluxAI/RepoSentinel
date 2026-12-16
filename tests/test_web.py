@@ -51,7 +51,9 @@ def test_local_http_server_serves_health_and_blocks_foreign_host():
             assert response.status == 200
             health = json.loads(response.read())
             assert health["status"] == "ok"
-            assert set(health["engines"]) == {"gitleaks", "semgrep", "pip_audit", "npm", "osv_scanner"}
+            assert set(health["engines"]) == {
+                "gitleaks", "git", "semgrep", "pip_audit", "npm", "osv_scanner", "trivy"
+            }
         request = Request(base + "/api/health", headers={"Host": "attacker.example"})
         with pytest.raises(HTTPError) as error:
             urlopen(request, timeout=3)
