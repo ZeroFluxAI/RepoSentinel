@@ -353,7 +353,20 @@ def _parse_semgrep(result: subprocess.CompletedProcess[str]) -> list[Finding]:
     return findings
 
 
-def _parse_gitleaks(report: str) -> list[Finding]:
+def _normalize_gitleaks_path(path: object, root: Path | None) -> str | None:
+    """Store Gitleaks evidence paths relative to the scanned repository."""
+    if not path:
+        return None
+    candidate = Path(str(path))
+    if root is not None and candidate.is_absolute():
+        try:
+            return candidate.resolve().relative_to(root.resolve()).as_posix()
+        except (OSError, RuntimeError, ValueError):
+            pass
+    return candidate.as_posix()
+
+
+def _parse_gitleaks(report: str, root: Path | None = None) -> list[Finding]:
     """Normalize Gitleaks JSON without ever copying secret or match values."""
     try:
         data = json.loads(report)
@@ -374,7 +387,7 @@ def _parse_gitleaks(report: str) -> list[Finding]:
         findings.append(Finding(
             "gitleaks", "high", f"Potential secret: {description}",
             "A possible secret was detected. The secret value and matched text are intentionally redacted.",
-            str(path) if path else None,
+            _normalize_gitleaks_path(path, root),
             line if isinstance(line, int) and line > 0 else None,
             rule_id,
         ))
@@ -1217,7 +1230,9 @@ def _terraform_policy(root: Path) -> list[Finding]:
                                     ))
     return findings
 
-def _load_gitleaks_report(report_path: Path, check: str) -> tuple[list[Finding], bool]:
+def _load_gitleaks_report(
+    report_path: Path, check: str, root: Path | None = None
+) -> tuple[list[Finding], bool]:
     """Load a Gitleaks report and fail closed when it is missing or malformed."""
     try:
         report = report_path.read_text(encoding="utf-8")
@@ -1226,7 +1241,7 @@ def _load_gitleaks_report(report_path: Path, check: str) -> tuple[list[Finding],
             check, "warning", "Gitleaks report unavailable",
             "The scanner did not produce a readable report; this check cannot be treated as clean.",
         )], False
-    findings = _parse_gitleaks(report)
+    findings = _parse_gitleaks(report, root)
     parse_failed = bool(findings) and findings[0].title in {
         "Could not parse Gitleaks report", "Invalid Gitleaks report"
     }
@@ -1339,7 +1354,7 @@ def scan(
                     ))
                     result.checks["gitleaks"] = "error"
                 else:
-                    parsed, report_ok = _load_gitleaks_report(report_path, "gitleaks")
+                    parsed, report_ok = _load_gitleaks_report(report_path, "gitleaks", root)
                     result.findings.extend(parsed)
                     result.checks["gitleaks"] = "completed" if report_ok else "error"
 
@@ -1390,7 +1405,7 @@ def scan(
                                     result.checks["gitleaks-history"] = "error"
                                 else:
                                     parsed, report_ok = _load_gitleaks_report(
-                                        report_path, "gitleaks-history"
+                                        report_path, "gitleaks-history", root
                                     )
                                     result.findings.extend(parsed)
                                     result.checks["gitleaks-history"] = (
