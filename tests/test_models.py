@@ -1,6 +1,5 @@
 from reposentinel.models import Finding, ScanResult
 
-
 _EXPECTED_CHECKS = (
     "local-policy", "dockerfile-policy", "kubernetes-policy", "terraform-policy",
     "gitleaks", "gitleaks-history", "semgrep", "pip-audit", "npm-audit",
@@ -102,10 +101,10 @@ def test_scan_coverage_is_complete_when_all_applicable_checks_complete():
 
 
 def test_scan_coverage_does_not_hide_disabled_engines_inside_quick_scan():
-    result = ScanResult("repo", checks=_all_checks(**{
-        "gitleaks": "skipped: quick scan mode (built-in checks only)",
-        "semgrep": "skipped: disabled in configuration",
-    }))
+    result = ScanResult("repo", checks=_all_checks(
+        gitleaks="skipped: quick scan mode (built-in checks only)",
+        semgrep="skipped: disabled in configuration",
+    ))
     assert result.to_dict()["scan_coverage"]["state"] == "incomplete"
 
 def test_scan_coverage_counts_partial_and_failed_engines():
