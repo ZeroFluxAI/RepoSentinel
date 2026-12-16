@@ -81,7 +81,7 @@
         osv_scanner: "OSV-Scanner"
       };
       $("#engine-availability").innerHTML = [
-        '<div class="engine-chip available"><i></i> Built-in policies</i><b>Ready</b></div>',
+        '<div class="engine-chip available"><i></i> Built-in policies<b>Ready</b></div>',
         ...Object.entries(labels).map(([key, label]) =>
           `<div class="engine-chip ${health.engines?.[key] ? "available" : "missing"}"><i></i> ${label}<b>${health.engines?.[key] ? "Ready" : "Not installed"}</b></div>`
         )
