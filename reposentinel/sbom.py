@@ -201,12 +201,93 @@ def _javascript_components(root: Path) -> list[dict]:
 
 
 
+def _parse_jsonc(text: str) -> object:
+    """Parse Bun's JSONC lockfile syntax without altering quoted string contents."""
+    without_comments = []
+    index = 0
+    in_string = False
+    escaped = False
+    while index < len(text):
+        char = text[index]
+        if in_string:
+            without_comments.append(char)
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            index += 1
+            continue
+        if char == '"':
+            in_string = True
+            without_comments.append(char)
+            index += 1
+            continue
+        if char == "/" and index + 1 < len(text):
+            if text[index + 1] == "/":
+                index += 2
+                while index < len(text) and text[index] not in "\r\n":
+                    index += 1
+                continue
+            if text[index + 1] == "*":
+                index += 2
+                while index + 1 < len(text) and text[index:index + 2] != "*/":
+                    if text[index] in "\r\n":
+                        without_comments.append(text[index])
+                    index += 1
+                if index + 1 >= len(text):
+                    raise ValueError("bun.lock contains an unterminated block comment.")
+                index += 2
+                continue
+        without_comments.append(char)
+        index += 1
+
+    source = "".join(without_comments)
+    normalized = []
+    index = 0
+    in_string = False
+    escaped = False
+    while index < len(source):
+        char = source[index]
+        if in_string:
+            normalized.append(char)
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            index += 1
+            continue
+        if char == '"':
+            in_string = True
+            normalized.append(char)
+            index += 1
+            continue
+        if char == ",":
+            lookahead = index + 1
+            while lookahead < len(source) and source[lookahead].isspace():
+                lookahead += 1
+            if lookahead < len(source) and source[lookahead] in "}]":
+                index += 1
+                continue
+        normalized.append(char)
+        index += 1
+    try:
+        return json.loads("".join(normalized))
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f"bun.lock contains invalid JSONC at line {exc.lineno}, column {exc.colno}."
+        ) from exc
+
+
 def _bun_components(root: Path) -> list[dict]:
-    """Read exact npm package versions from Bun's JSON bun.lock format."""
+    """Read exact npm package versions from Bun's JSONC bun.lock format."""
     lockfile = root / "bun.lock"
     if not lockfile.is_file():
         return []
-    data = json.loads(lockfile.read_text(encoding="utf-8"))
+    data = _parse_jsonc(lockfile.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise TypeError("bun.lock must contain a JSON object.")
     packages = data.get("packages", {})
