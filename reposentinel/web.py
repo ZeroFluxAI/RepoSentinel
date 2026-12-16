@@ -152,11 +152,18 @@ def create_handler():
                 return
             if parsed.path == "/api/scans":
                 with _JOBS_LOCK:
-                    jobs = [
-                        {key: value for key, value in job.items()
-                         if not key.startswith("_") and key not in {"result", "findings"}}
-                        for job in sorted(_JOBS.values(), key=lambda item: item["created_at"], reverse=True)[:20]
-                    ]
+                    jobs = []
+                    for job in sorted(_JOBS.values(), key=lambda item: item["created_at"], reverse=True)[:20]:
+                        item = {key: value for key, value in job.items()
+                                if not key.startswith("_") and key not in {"result", "findings"}}
+                        if job.get("result"):
+                            result = job["result"]
+                            item["summary"] = {
+                                "finding_count": result.get("finding_count", 0),
+                                "observed_risk_index": result.get("observed_risk_index", 0),
+                                "observed_risk_rating": result.get("observed_risk_rating", "unknown"),
+                            }
+                        jobs.append(item)
                 self._json(200, {"scans": jobs})
                 return
             if parsed.path == "/":
