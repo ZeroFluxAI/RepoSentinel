@@ -93,3 +93,12 @@ def test_scan_coverage_is_complete_when_all_applicable_checks_complete():
     coverage = result.to_dict()["scan_coverage"]
     assert coverage["state"] == "complete"
     assert coverage["completed_percent"] == 100
+
+def test_scan_coverage_does_not_hide_disabled_engines_inside_quick_scan():
+    result = ScanResult("repo", checks={
+        "local-policy": "completed",
+        "gitleaks": "skipped: quick scan mode (built-in checks only)",
+        "semgrep": "skipped: disabled in configuration",
+    })
+    assert result.to_dict()["scan_coverage"]["state"] == "incomplete"
+\n
