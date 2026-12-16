@@ -94,6 +94,7 @@ def test_scan_coverage_is_complete_when_all_applicable_checks_complete():
     assert coverage["state"] == "complete"
     assert coverage["completed_percent"] == 100
 
+
 def test_scan_coverage_does_not_hide_disabled_engines_inside_quick_scan():
     result = ScanResult("repo", checks={
         "local-policy": "completed",
