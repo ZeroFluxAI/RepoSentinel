@@ -62,6 +62,7 @@ def render_html(result, attack_paths=None) -> str:
         f'{coverage["checks_completed"]}/{coverage["checks_applicable"]} applicable checks completed. '
         f'{coverage["checks_skipped"]} skipped · {coverage["checks_partial"]} partial · '
         f'{coverage["checks_failed"]} errors · {coverage["checks_not_applicable"]} not applicable. '
+        f'Missing statuses: {escape(", ".join(coverage["checks_missing"]) or "none")}. '
         f'{escape(str(coverage["note"]))}</p></section>'
     )
 
