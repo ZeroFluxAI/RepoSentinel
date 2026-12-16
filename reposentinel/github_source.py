@@ -21,7 +21,13 @@ class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         parsed = urllib.parse.urlsplit(newurl)
-        if parsed.scheme != "https" or parsed.hostname not in _ALLOWED_REDIRECT_HOSTS:
+        if (
+            parsed.scheme != "https"
+            or parsed.hostname not in _ALLOWED_REDIRECT_HOSTS
+            or parsed.port not in (None, 443)
+            or parsed.username
+            or parsed.password
+        ):
             raise urllib.error.HTTPError(
                 req.full_url, code, "GitHub archive redirect host is not allowed.", headers, fp
             )
@@ -149,8 +155,9 @@ def download_github_repository(url: str, destination: Path, token: str | None = 
     request = urllib.request.Request(endpoint, headers=headers)
     try:
         with opener.open(request, timeout=45) as response:
-            final_host = urllib.parse.urlsplit(response.geturl()).hostname
-            if final_host not in _ALLOWED_REDIRECT_HOSTS:
+            final_url = urllib.parse.urlsplit(response.geturl())
+            final_host = final_url.hostname
+            if final_url.scheme != "https" or final_host not in _ALLOWED_REDIRECT_HOSTS:
                 raise ValueError("GitHub redirected the archive request to an unexpected host.")
             length = response.headers.get("Content-Length")
             if length and int(length) > _MAX_ARCHIVE_BYTES:
