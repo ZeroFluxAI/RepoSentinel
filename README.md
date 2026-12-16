@@ -42,6 +42,17 @@ RepoSentinel is an open-source security gate that combines lightweight Python ch
 
 > A clean scan is not proof that a repository is secure. Scanner coverage, rule quality, configuration, and false negatives all matter. Review findings in context.
 
+## Browser dashboard
+
+RepoSentinel includes an optional local web dashboard. Install the package and start it with:
+
+```bash
+python -m pip install -e ".[dev]"
+reposentinel-web
+```
+
+Then open http://127.0.0.1:8765. The interface runs on your computer and calls the existing Python scanner; it does not upload repository source files. The server binds to loopback only. See [the web application guide](docs/WEB_APP.md) for usage and security boundaries.
+
 ## Quick start
 
 Requirements: Python 3.10+ and (optionally) Gitleaks, Semgrep, pip-audit, npm, and OSV-Scanner v2.
