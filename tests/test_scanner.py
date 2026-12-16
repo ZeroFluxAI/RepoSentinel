@@ -154,6 +154,26 @@ def test_semgrep_severity_is_normalized_for_repo_sentinel():
     assert findings[0].line == 3
 
 
+def test_semgrep_parser_normalizes_absolute_paths_to_repository_relative(tmp_path: Path):
+    root = tmp_path / "repository"
+    root.mkdir()
+    payload = {
+        "results": [{
+            "extra": {"severity": "ERROR", "message": "Unsafe call"},
+            "path": str(root / "src" / "app.ts"),
+            "start": {"line": 9},
+            "check_id": "javascript.test",
+        }]
+    }
+    findings = _parse_semgrep(subprocess.CompletedProcess(
+        [], 1, json.dumps(payload), ""
+    ), root)
+
+    assert len(findings) == 1
+    assert findings[0].path == "src/app.ts"
+    assert findings[0].line == 9
+
+
 def test_git_history_secret_scan_runs_for_git_repositories(tmp_path: Path, monkeypatch):
     def fake_which(name):
         return f"/fake/{name}" if name in {"git", "gitleaks"} else None
