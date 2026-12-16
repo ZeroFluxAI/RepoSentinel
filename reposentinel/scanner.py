@@ -1348,46 +1348,56 @@ def scan(
                 if not git:
                     result.checks["gitleaks-history"] = "skipped: git executable not installed"
                 else:
-                    git_check = _run(
+                    git_check = _run_optional(
                         [git, "-C", str(root), "rev-parse", "--is-inside-work-tree"], root
                     )
-                    if git_check.returncode != 0 or git_check.stdout.strip() != "true":
+                    if git_check is None:
+                        result.findings.append(Finding(
+                            "gitleaks-history", "warning", "Git history inspection error",
+                            "Git could not inspect repository metadata within the execution boundary.",
+                        ))
+                        result.checks["gitleaks-history"] = "error"
+                    elif git_check.returncode != 0 or git_check.stdout.strip() != "true":
                         result.checks["gitleaks-history"] = "skipped: target is not a Git repository"
                     else:
-                        shallow_check = _run(
+                        shallow_check = _run_optional(
                             [git, "-C", str(root), "rev-parse", "--is-shallow-repository"], root
                         )
-                        is_shallow = (
-                            shallow_check.returncode == 0
-                            and shallow_check.stdout.strip() == "true"
-                        )
-                        if is_shallow:
+                        if shallow_check is None or shallow_check.returncode != 0:
                             result.findings.append(Finding(
-                                "gitleaks-history", "warning", "Git history is shallow",
-                                "Only commits available in this shallow clone can be scanned; fetch full history for complete coverage.",
+                                "gitleaks-history", "warning", "Git history inspection error",
+                                "Git could not determine whether repository history is shallow.",
                             ))
-                        with tempfile.TemporaryDirectory(prefix="reposentinel-git-history-") as temp_dir:
-                            report_path = Path(temp_dir) / "gitleaks-history.json"
-                            history_run = _run_optional([
-                                executable, "git", "--no-banner", "--redact",
-                                "--report-format", "json", "--report-path", str(report_path), str(root),
-                            ], root)
-                            if history_run is None or history_run.returncode not in (0, 1):
+                            result.checks["gitleaks-history"] = "error"
+                        else:
+                            is_shallow = shallow_check.stdout.strip() == "true"
+                            if is_shallow:
                                 result.findings.append(Finding(
-                                    "gitleaks-history", "warning", "Gitleaks history scan error",
-                                    "Gitleaks could not complete the history scan; command output was withheld.",
+                                    "gitleaks-history", "warning", "Git history is shallow",
+                                    "Only commits available in this shallow clone can be scanned; fetch full history for complete coverage.",
                                 ))
-                                result.checks["gitleaks-history"] = "error"
-                            else:
-                                parsed, report_ok = _load_gitleaks_report(
-                                    report_path, "gitleaks-history"
-                                )
-                                result.findings.extend(parsed)
-                                result.checks["gitleaks-history"] = (
-                                    "error" if not report_ok
-                                    else "partial: shallow repository" if is_shallow
-                                    else "completed"
-                                )
+                            with tempfile.TemporaryDirectory(prefix="reposentinel-git-history-") as temp_dir:
+                                report_path = Path(temp_dir) / "gitleaks-history.json"
+                                history_run = _run_optional([
+                                    executable, "git", "--no-banner", "--redact",
+                                    "--report-format", "json", "--report-path", str(report_path), str(root),
+                                ], root)
+                                if history_run is None or history_run.returncode not in (0, 1):
+                                    result.findings.append(Finding(
+                                        "gitleaks-history", "warning", "Gitleaks history scan error",
+                                        "Gitleaks could not complete the history scan; command output was withheld.",
+                                    ))
+                                    result.checks["gitleaks-history"] = "error"
+                                else:
+                                    parsed, report_ok = _load_gitleaks_report(
+                                        report_path, "gitleaks-history"
+                                    )
+                                    result.findings.extend(parsed)
+                                    result.checks["gitleaks-history"] = (
+                                        "error" if not report_ok
+                                        else "partial: shallow repository" if is_shallow
+                                        else "completed"
+                                    )
 
     if not checks.get("gitleaks", True) and checks.get("gitleaks_history", True):
         result.checks["gitleaks-history"] = "skipped: Gitleaks check is disabled"
