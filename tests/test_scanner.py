@@ -1427,6 +1427,7 @@ def test_local_only_explicitly_reports_external_engines_as_skipped(tmp_path: Pat
         assert result.checks[name].startswith("skipped: quick scan mode")
     assert result.checks["trivy-image"] == "not requested"
 
+
 def test_scan_audits_all_root_requirements_files(tmp_path: Path, monkeypatch):
     (tmp_path / "requirements.txt").write_text("requests==2.32.3\n", encoding="utf-8")
     (tmp_path / "requirements-dev.txt").write_text("pytest==8.3.4\n", encoding="utf-8")
