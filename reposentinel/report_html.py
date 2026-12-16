@@ -15,6 +15,11 @@ h1, h2 { line-height: 1.2; }
 .metric, .finding, .checks { border: 1px solid #344955; border-radius: .7rem; padding: 1rem; background: #182630; }
 .metric { min-width: 130px; }
 .metric strong { display: block; font-size: 1.5rem; }
+.coverage { border: 1px solid #54758a; border-radius: .7rem; padding: 1rem; margin: 1rem 0; background: #182630; }
+.coverage.incomplete { border-color: #d97777; }
+.coverage.limited { border-color: #d6a64d; }
+.coverage h2 { margin-top: 0; }
+.coverage p { margin-bottom: 0; }
 .finding { margin: .8rem 0; }
 .attack-path { border-left: 4px solid #7a9; }
 .finding h3 { margin: .3rem 0 .6rem; }
@@ -44,6 +49,16 @@ def render_html(result, attack_paths=None) -> str:
     metrics = "".join(
         f'<div class="metric"><strong>{escape(str(value))}</strong>{escape(label)}</div>'
         for label, value in metric_cards
+    )
+    coverage = summary["scan_coverage"]
+    coverage_state = escape(str(coverage["state"]))
+    coverage_banner = (
+        f'<section class="coverage {coverage_state}" aria-label="Scan coverage">'
+        f'<h2>Scan coverage: {coverage_state}</h2>'
+        f'<p>{coverage["checks_completed"]} completed · {coverage["checks_skipped"]} skipped · '
+        f'{coverage["checks_partial"]} partial · {coverage["checks_failed"]} errors · '
+        f'{coverage["checks_not_applicable"]} not applicable. '
+        f'{escape(str(coverage["note"]))}</p></section>'
     )
 
     checks = "".join(
@@ -142,6 +157,7 @@ def render_html(result, attack_paths=None) -> str:
 <p class="muted">Target: {escape(result.target)}</p>
 </header>
 <section class="summary" aria-label="Scan summary">{metrics}</section>
+{coverage_banner}
 <section class="checks">
 <h2>Check status</h2>
 <ul>{checks or "<li>No check status recorded.</li>"}</ul>
