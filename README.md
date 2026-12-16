@@ -51,7 +51,7 @@ python -m pip install -e ".[dev]"
 reposentinel-web
 ```
 
-Then open http://127.0.0.1:8765. The interface runs on your computer and calls the existing Python scanner; it does not upload repository source files. The server binds to loopback only. See [the web application guide](docs/WEB_APP.md) for usage and security boundaries.
+Then open http://127.0.0.1:8765. The interface runs on your computer and calls the existing Python scanner. It can scan local folders or public GitHub repositories; private repositories can be scanned with a fine-grained token limited to read-only Contents access. GitHub archives are downloaded to a temporary local folder and removed after scanning. The server binds to loopback only. See [the web application guide](docs/WEB_APP.md) for usage and security boundaries.
 
 ## Quick start
 
