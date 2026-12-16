@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -734,13 +735,30 @@ def _kubernetes_policy(root: Path) -> list[Finding]:
 
 
 
+_SCAN_EXCLUDED_DIRS = frozenset({
+    ".git", ".hg", ".svn", ".venv", "venv", "__pycache__", "node_modules",
+    ".terraform", ".tox", ".mypy_cache", ".pytest_cache", ".ruff_cache",
+    ".next", ".nuxt", ".turbo", ".cache", "dist", "build", "coverage",
+    "vendor", "site-packages", "target",
+})
+
+
+def _terraform_files(root: Path) -> list[Path]:
+    """Walk once while pruning generated and dependency directories."""
+    candidates = []
+    for current, directories, filenames in os.walk(root):
+        directories[:] = sorted(
+            name for name in directories if name not in _SCAN_EXCLUDED_DIRS
+        )
+        for filename in filenames:
+            if filename.endswith(".tf"):
+                candidates.append(Path(current) / filename)
+    return sorted(candidates)
+
+
 def _terraform_policy(root: Path) -> list[Finding]:
     """Inspect Terraform resources for high-signal public-access and privilege risks."""
-    excluded = {".git", ".venv", "venv", "__pycache__", "node_modules", ".terraform"}
-    candidates = [
-        path for path in root.rglob("*.tf")
-        if not any(part in excluded for part in path.relative_to(root).parts)
-    ]
+    candidates = _terraform_files(root)
     findings = []
     for manifest in sorted(candidates):
         try:
@@ -1323,7 +1341,11 @@ def scan(
         if not executable:
             result.checks["semgrep"] = "skipped: executable not installed"
         else:
-            run = _run([executable, "scan", "--config", "auto", "--json", "--quiet", str(root)], root)
+            command = [executable, "scan", "--config", "auto", "--json", "--quiet"]
+            for excluded in sorted(_SCAN_EXCLUDED_DIRS):
+                command.extend(["--exclude", f"**/{excluded}/**"])
+            command.append(str(root))
+            run = _run(command, root)
             if run.returncode not in (0, 1):
                 result.findings.append(Finding("semgrep", "warning", "Semgrep execution error",
                                                "Semgrep could not complete the scan; diagnostic output was withheld."))
