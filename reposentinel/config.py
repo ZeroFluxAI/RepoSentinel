@@ -29,12 +29,12 @@ DEFAULTS = {
 }
 
 
-def load_config(root: Path, profile: str = "balanced") -> dict:
+def load_config(root: Path, profile: str = "balanced", respect_repository_config: bool = True) -> dict:
     if profile not in {"strict", "balanced", "baseline"}:
         raise ValueError(f"Unknown RepoSentinel policy profile: {profile}")
     config = {section: values.copy() for section, values in DEFAULTS.items()}
     path = root / ".reposentinel.toml"
-    if path.is_file():
+    if respect_repository_config and path.is_file():
         with path.open("rb") as handle:
             supplied = tomllib.load(handle)
         for section, values in supplied.items():
