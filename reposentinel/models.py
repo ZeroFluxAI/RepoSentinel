@@ -134,6 +134,7 @@ class ScanResult:
         coverage = self.scan_coverage
         assessment_status = "inconclusive" if coverage["state"] != "complete" else "findings-based"
         return {
+            "report_schema_version": 2,
             "target": self.target,
             "scanned_at": self.scanned_at,
             "checks": self.checks,
