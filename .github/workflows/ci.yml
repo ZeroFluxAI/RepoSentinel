@@ -55,6 +55,20 @@ jobs:
           python -m pip install --force-reinstall --no-deps dist/*.whl
           python -m pip check
           reposentinel --help
+          reposentinel-web --help || test "$?" -eq 130
+          python - <<'PY'
+          from importlib.metadata import entry_points
+          from importlib.resources import files
+
+          assert any(
+              entry.name == "reposentinel-web"
+              for entry in entry_points(group="console_scripts")
+          )
+          assert files("reposentinel").joinpath("web_static/index.html").is_file()
+          assert files("reposentinel").joinpath("web_static/app.css").is_file()
+          assert files("reposentinel").joinpath("web_static/app.js").is_file()
+          print("RepoSentinel web entry point and packaged assets verified.")
+          PY
       - name: Verify distribution archives
         run: |
           python - <<'PY'
