@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import json
 import mimetypes
-import subprocess
 import shutil
+import subprocess
 import tempfile
 import threading
 import uuid
@@ -15,8 +15,12 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .attack_paths import build_attack_paths
+from .github_source import (
+    download_github_repository,
+    parse_github_repository_url,
+    remove_untrusted_scanner_configuration,
+)
 from .report_html import render_html
-from .github_source import download_github_repository, parse_github_repository_url, remove_untrusted_scanner_configuration
 from .scanner import scan
 
 STATIC_DIR = Path(__file__).with_name("web_static")
