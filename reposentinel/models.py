@@ -87,11 +87,46 @@ class ScanResult:
             return "moderate"
         return "low"
 
+    @property
+    def scan_coverage(self) -> dict[str, Any]:
+        """Summarize execution coverage without treating skipped checks as clean."""
+        statuses = [str(value).lower() for value in self.checks.values()]
+        completed = sum(value == "completed" for value in statuses)
+        skipped = sum(value.startswith("skipped") for value in statuses)
+        partial = sum(value.startswith("partial") for value in statuses)
+        failed = sum("error" in value or "failed" in value for value in statuses)
+        not_applicable = sum(
+            value.startswith(("not applicable", "not requested")) for value in statuses
+        )
+        unclassified = len(statuses) - completed - skipped - partial - failed - not_applicable
+        applicable = max(0, len(statuses) - not_applicable)
+        limited = any("quick scan mode" in value for value in statuses)
+        if failed or partial or skipped or unclassified:
+            state = "limited" if limited and not (failed or partial or unclassified) else "incomplete"
+        else:
+            state = "complete"
+        return {
+            "state": state,
+            "checks_total": len(statuses),
+            "checks_applicable": applicable,
+            "checks_completed": completed,
+            "checks_skipped": skipped,
+            "checks_partial": partial,
+            "checks_failed": failed,
+            "checks_not_applicable": not_applicable,
+            "checks_unclassified": unclassified,
+            "completed_percent": round(completed / applicable * 100) if applicable else 100,
+            "note": (
+                "Coverage describes execution status only; it does not establish that the repository is secure."
+            ),
+        }
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "target": self.target,
             "scanned_at": self.scanned_at,
             "checks": self.checks,
+            "scan_coverage": self.scan_coverage,
             "finding_count": len(self.findings),
             "actionable_count": sum(
                 item.severity.lower() != "info" and not item.suppressed
