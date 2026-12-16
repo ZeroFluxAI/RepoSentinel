@@ -200,6 +200,36 @@ def _javascript_components(root: Path) -> list[dict]:
     return components
 
 
+
+def _bun_components(root: Path) -> list[dict]:
+    """Read exact npm package versions from Bun's JSON bun.lock format."""
+    lockfile = root / "bun.lock"
+    if not lockfile.is_file():
+        return []
+    data = json.loads(lockfile.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise TypeError("bun.lock must contain a JSON object.")
+    packages = data.get("packages", {})
+    if not isinstance(packages, dict):
+        raise TypeError("bun.lock packages section must be an object.")
+    components = []
+    for package_name, entry in packages.items():
+        if not isinstance(package_name, str) or not isinstance(entry, list) or not entry:
+            continue
+        identifier = entry[0]
+        if not isinstance(identifier, str):
+            continue
+        name, separator, version = identifier.rpartition("@")
+        if not separator or not name or not version:
+            continue
+        # Bun package identifiers use name@version, including scoped names.
+        if version.startswith(("npm:", "file:", "workspace:")):
+            continue
+        if any(char.isspace() for char in version):
+            continue
+        components.append(_component(name, version, "npm"))
+    return components
+
 def _native_ecosystem_components(root: Path) -> list[dict]:
     components = []
     cargo = root / "Cargo.lock"
