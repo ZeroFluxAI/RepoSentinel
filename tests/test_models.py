@@ -90,7 +90,7 @@ def test_scan_coverage_marks_missing_engine_as_incomplete():
     result = ScanResult("repo", checks=_all_checks(**{"osv-scanner": "skipped: executable not installed"}))
     coverage = result.to_dict()["scan_coverage"]
     assert coverage["state"] == "incomplete"
-    assert coverage["completed_percent"] == 50
+    assert coverage["completed_percent"] == 90
 
 
 def test_scan_coverage_is_complete_when_all_applicable_checks_complete():
