@@ -1,0 +1,217 @@
+"""Loopback-only web interface for the RepoSentinel scanner."""
+
+from __future__ import annotations
+
+import json
+import mimetypes
+import threading
+import uuid
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from .attack_paths import build_attack_paths
+from .report_html import render_html
+from .scanner import scan
+
+STATIC_DIR = Path(__file__).with_name("web_static")
+_MAX_BODY = 64 * 1024
+_JOBS: dict[str, dict] = {}
+_JOBS_LOCK = threading.Lock()
+_SCAN_LOCK = threading.Lock()
+
+
+def _json_bytes(payload: dict) -> bytes:
+    return json.dumps(payload, ensure_ascii=False).encode("utf-8")
+
+
+def _safe_target(raw: object) -> Path:
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError("Choose a repository folder path.")
+    if len(raw) > 4096 or "\x00" in raw:
+        raise ValueError("The repository path is invalid.")
+    target = Path(raw.strip()).expanduser()
+    if not target.is_absolute():
+        raise ValueError("Enter an absolute folder path.")
+    resolved = target.resolve(strict=True)
+    if not resolved.is_dir():
+        raise ValueError("The selected path is not a directory.")
+    return resolved
+
+
+def _run_job(job_id: str, target: Path, profile: str, local_only: bool) -> None:
+    with _JOBS_LOCK:
+        _JOBS[job_id]["status"] = "running"
+        _JOBS[job_id]["started_at"] = datetime.now(timezone.utc).isoformat()
+    try:
+        with _SCAN_LOCK:
+            result = scan(target, local_only=local_only, profile=profile)
+        summary = result.to_dict()
+        attack_paths = build_attack_paths(result.findings)
+        payload = {**summary, "attack_paths": attack_paths}
+        with _JOBS_LOCK:
+            _JOBS[job_id].update(
+                status="completed",
+                finished_at=datetime.now(timezone.utc).isoformat(),
+                result=payload,
+                findings=[item.to_dict() for item in result.findings],
+                _result_object=result,
+                _attack_paths=attack_paths,
+            )
+    except Exception as exc:  # Keep diagnostics concise; never expose scanner command output.
+        with _JOBS_LOCK:
+            _JOBS[job_id].update(
+                status="failed",
+                finished_at=datetime.now(timezone.utc).isoformat(),
+                error=str(exc)[:500],
+            )
+
+
+def create_handler():
+    class RepoSentinelHandler(BaseHTTPRequestHandler):
+        server_version = "RepoSentinelWeb/0.1"
+
+        def log_message(self, _format, *_args):
+            return
+
+        def _send(self, status: int, body: bytes, content_type: str = "application/json; charset=utf-8",
+                  extra_headers: dict | None = None) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'")
+            if extra_headers:
+                for key, value in extra_headers.items():
+                    self.send_header(key, value)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _json(self, status: int, payload: dict) -> None:
+            self._send(status, _json_bytes(payload))
+
+        def _local_request(self) -> bool:
+            host = self.headers.get("Host", "").split(":", 1)[0].strip("[]").lower()
+            if host not in {"127.0.0.1", "localhost", "::1"}:
+                return False
+            origin = self.headers.get("Origin")
+            if origin:
+                parsed = urlparse(origin)
+                if parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
+                    return False
+            return True
+
+        def do_GET(self):
+            if not self._local_request():
+                self._json(403, {"error": "Local browser access only."})
+                return
+            parsed = urlparse(self.path)
+            if parsed.path == "/api/health":
+                self._json(200, {"status": "ok", "application": "RepoSentinel"})
+                return
+            if parsed.path.startswith("/api/scans/"):
+                job_id = parsed.path.rsplit("/", 1)[-1]
+                with _JOBS_LOCK:
+                    job = _JOBS.get(job_id)
+                    if not job:
+                        self._json(404, {"error": "Scan not found."})
+                        return
+                    if job["status"] == "completed":
+                        public = {key: value for key, value in job.items()
+                                  if not key.startswith("_")}
+                    else:
+                        public = {key: value for key, value in job.items()
+                                  if not key.startswith("_")}
+                self._json(200, public)
+                return
+            if parsed.path == "/api/scans":
+                with _JOBS_LOCK:
+                    jobs = [
+                        {key: value for key, value in job.items()
+                         if not key.startswith("_") and key not in {"result", "findings"}}
+                        for job in sorted(_JOBS.values(), key=lambda item: item["created_at"], reverse=True)[:20]
+                    ]
+                self._json(200, {"scans": jobs})
+                return
+            if parsed.path == "/":
+                asset = STATIC_DIR / "index.html"
+            elif parsed.path in {"/app.css", "/app.js"}:
+                asset = STATIC_DIR / parsed.path.lstrip("/")
+            else:
+                self._json(404, {"error": "Not found."})
+                return
+            try:
+                body = asset.read_bytes()
+            except OSError:
+                self._json(500, {"error": "The web interface assets are missing."})
+                return
+            content_type = mimetypes.guess_type(asset.name)[0] or "application/octet-stream"
+            if content_type.startswith("text/") or content_type in {"application/javascript"}:
+                content_type += "; charset=utf-8"
+            self._send(200, body, content_type)
+
+        def do_POST(self):
+            if not self._local_request():
+                self._json(403, {"error": "Local browser access only."})
+                return
+            if urlparse(self.path).path != "/api/scans":
+                self._json(404, {"error": "Not found."})
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length < 1 or length > _MAX_BODY:
+                    raise ValueError("Request size is invalid.")
+                payload = json.loads(self.rfile.read(length))
+                if not isinstance(payload, dict):
+                    raise ValueError("Invalid scan request.")
+                target = _safe_target(payload.get("path"))
+                profile = payload.get("profile", "balanced")
+                if profile not in {"balanced", "strict"}:
+                    raise ValueError("Choose the balanced or strict policy profile.")
+                local_only = payload.get("local_only", True)
+                if not isinstance(local_only, bool):
+                    raise ValueError("The local-only option must be true or false.")
+            except (ValueError, OSError, json.JSONDecodeError) as exc:
+                self._json(400, {"error": str(exc)[:300]})
+                return
+
+            job_id = uuid.uuid4().hex
+            job = {
+                "id": job_id,
+                "status": "queued",
+                "target": str(target),
+                "profile": profile,
+                "local_only": local_only,
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            }
+            with _JOBS_LOCK:
+                _JOBS[job_id] = job
+            threading.Thread(
+                target=_run_job, args=(job_id, target, profile, local_only), daemon=True
+            ).start()
+            self._json(202, {key: value for key, value in job.items()})
+
+        def do_OPTIONS(self):
+            self._json(405, {"error": "Method not allowed."})
+
+    return RepoSentinelHandler
+
+
+def main() -> int:
+    """Start the local dashboard; it is intentionally bound to loopback only."""
+    server = ThreadingHTTPServer(("127.0.0.1", 8765), create_handler())
+    print("RepoSentinel web dashboard: http://127.0.0.1:8765")
+    print("Local machine access only. Press Ctrl+C to stop.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
