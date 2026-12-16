@@ -102,7 +102,7 @@ jobs:
                   "pip-audit": subprocess.check_output(["pip-audit", "--version"], text=True).strip(),
               },
           }
-          report_path.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+          report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
           coverage = report.get("scan_coverage", {})
           print(json.dumps({
               "target": report.get("target"),
