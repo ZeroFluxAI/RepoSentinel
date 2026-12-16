@@ -126,13 +126,17 @@
     const checks = result?.checks || {};
     const entries = Object.entries(checks);
     const skippedChecks = entries.filter(([, status]) => String(status).startsWith("skipped"));
-    const failedChecks = entries.filter(([, status]) => String(status).includes("error"));
+    const partialChecks = entries.filter(([, status]) => String(status).startsWith("partial"));
+    const failedChecks = entries.filter(([, status]) => {
+      const value = String(status).toLowerCase();
+      return value.includes("error") || value.includes("failed");
+    });
     const alert = $("#coverage-alert");
     if (alert) {
-      const limited = skippedChecks.length + failedChecks.length;
+      const limited = skippedChecks.length + partialChecks.length + failedChecks.length;
       alert.classList.toggle("hidden", !limited);
       alert.innerHTML = limited
-        ? `<strong>Coverage is incomplete — ${limited} check(s) did not complete.</strong><span>${skippedChecks.length} skipped · ${failedChecks.length} errors. A zero-finding result must not be interpreted as a clean bill of health. Review the engine statuses below and install/repair missing scanners.</span>`
+        ? `<strong>Coverage is incomplete — ${limited} check(s) were skipped, partial, or failed.</strong><span>${skippedChecks.length} skipped · ${partialChecks.length} partial · ${failedChecks.length} errors. A zero-finding result must not be interpreted as a clean bill of health. Review the engine statuses below and install/repair missing scanners.</span>`
         : "";
     }
     $("#check-list").innerHTML = entries.length ? entries.map(([name, status]) => {
