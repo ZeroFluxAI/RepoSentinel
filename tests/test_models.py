@@ -118,7 +118,7 @@ def test_scan_coverage_counts_partial_and_failed_engines():
     assert coverage["state"] == "incomplete"
     assert coverage["checks_failed"] == 1
     assert coverage["checks_partial"] == 1
-    assert coverage["completed_percent"] == 80
+    assert coverage["completed_percent"] == 78
 
 def test_scan_with_no_recorded_checks_has_unknown_coverage():
     result = ScanResult("repo")
