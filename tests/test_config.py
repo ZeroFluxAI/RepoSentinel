@@ -22,3 +22,14 @@ def test_policy_profiles_select_expected_strictness(tmp_path: Path):
     assert load_config(tmp_path, "strict")["policy"]["strict_mode"] is True
     assert load_config(tmp_path, "balanced")["policy"]["strict_mode"] is False
     assert load_config(tmp_path, "baseline")["policy"]["strict_mode"] is False
+
+
+
+def test_remote_scan_can_ignore_repository_supplied_overrides(tmp_path: Path):
+    (tmp_path / ".reposentinel.toml").write_text(
+        '[checks]\nlocal_policy = false\n[policy]\nrequire_explicit_workflow_permissions = false\n',
+        encoding="utf-8",
+    )
+    config = load_config(tmp_path, respect_repository_config=False)
+    assert config["checks"]["local_policy"] is True
+    assert config["policy"]["require_explicit_workflow_permissions"] is True
