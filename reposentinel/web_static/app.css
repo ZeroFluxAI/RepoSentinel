@@ -168,3 +168,11 @@ body{background:radial-gradient(ellipse at 75% -20%,rgba(67,104,190,.13),transpa
 @media(max-width:1100px){.main{padding-left:25px;padding-right:25px}}
 @media(max-width:760px){.main{padding-left:15px;padding-right:15px}.brand-mark{width:37px;height:37px}.metric-card{min-height:130px}.panel{padding:15px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+
+
+/* Scan coverage must be visible when optional engines are unavailable. */
+.coverage-alert{display:grid;gap:5px;margin:0 0 14px;padding:13px 15px;border:1px solid rgba(246,198,111,.42);border-left:3px solid var(--amber);border-radius:10px;background:rgba(246,198,111,.09);color:var(--text);font-size:12px;line-height:1.55}
+.coverage-alert strong{color:var(--amber);font-size:12px;letter-spacing:.1px}
+.coverage-alert span{color:var(--muted)}
+.light-theme .coverage-alert{background:#fff7e8;border-color:#e9d4a7;border-left-color:#98620a}
+.light-theme .coverage-alert strong{color:#80520a}
