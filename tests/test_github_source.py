@@ -2,7 +2,7 @@ import zipfile
 
 import pytest
 
-from reposentinel.github_source import _safe_extract, parse_github_repository_url, remove_untrusted_scanner_configuration
+from reposentinel.github_source import _SafeRedirectHandler, _safe_extract, download_github_repository, parse_github_repository_url, remove_untrusted_scanner_configuration
 
 
 @pytest.mark.parametrize(
@@ -74,3 +74,35 @@ def test_untrusted_scanner_configuration_is_removed_from_snapshot(tmp_path):
     assert set(removed) == set(names)
     assert all(not (tmp_path / name).exists() for name in names)
     assert (tmp_path / "src" / "main.py").is_file()
+
+
+
+def test_github_archive_redirect_does_not_forward_private_token():
+    from urllib.request import Request
+
+    request = Request("https://api.github.com/repos/acme/service/zipball")
+    request.add_header("Authorization", "Bearer temporary-secret")
+    redirected = _SafeRedirectHandler().redirect_request(
+        request,
+        None,
+        302,
+        "Found",
+        {},
+        "https://codeload.github.com/acme/service/legacy.zip",
+    )
+    assert redirected is not None
+    assert redirected.get_header("Authorization") is None
+
+
+def test_github_token_rejects_newline_before_network_access(tmp_path):
+    with pytest.raises(ValueError, match="token is invalid"):
+        download_github_repository(
+            "https://github.com/acme/service",
+            tmp_path,
+            "token-with-newline\r\nforbidden",
+        )
+
+
+def test_github_branch_path_traversal_is_rejected():
+    with pytest.raises(ValueError, match="invalid branch"):
+        parse_github_repository_url("https://github.com/acme/service/tree/feature/../evil")
