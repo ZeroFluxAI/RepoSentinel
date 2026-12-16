@@ -1242,6 +1242,21 @@ def scan(
         raise ValueError("Container image scanning requires external scanners; remove --local-only.")
     result = ScanResult(target=str(root))
     checks = config["checks"]
+    check_names = {
+        "local_policy": "local-policy",
+        "dockerfile_policy": "dockerfile-policy",
+        "kubernetes_policy": "kubernetes-policy",
+        "terraform_policy": "terraform-policy",
+        "gitleaks": "gitleaks",
+        "gitleaks_history": "gitleaks-history",
+        "semgrep": "semgrep",
+        "pip_audit": "pip-audit",
+        "npm_audit": "npm-audit",
+        "osv_scanner": "osv-scanner",
+    }
+    for config_name, report_name in check_names.items():
+        if not checks.get(config_name, True):
+            result.checks[report_name] = "skipped: disabled in configuration"
 
     def report_progress(stage: str) -> None:
         if progress_callback is not None:
