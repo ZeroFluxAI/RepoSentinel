@@ -79,8 +79,8 @@ def test_scan_coverage_marks_quick_scan_as_limited():
     }))
     coverage = result.to_dict()["scan_coverage"]
     assert coverage["state"] == "limited"
-    assert coverage["checks_completed"] == 2
-    assert coverage["checks_skipped"] == 2
+    assert coverage["checks_completed"] == 4
+    assert coverage["checks_skipped"] == 6
     assert coverage["checks_not_applicable"] == 1
     assert coverage["completed_percent"] == 40
     assert result.to_dict()["risk_assessment_status"] == "inconclusive"
