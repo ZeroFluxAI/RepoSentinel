@@ -105,7 +105,12 @@
     const count = findings.length;
     const risk = result?.observed_risk_index ?? null;
     $("#metric-risk").innerHTML = risk === null ? "—<small>/100</small>" : `${risk}<small>/100</small>`;
-    $("#metric-rating").textContent = result ? `Observed risk: ${result.observed_risk_rating}` : "Run a scan to calculate";
+    const coverageState = result?.scan_coverage?.state || "unknown";
+    $("#metric-rating").textContent = result
+      ? coverageState === "complete"
+        ? `Observed risk: ${result.observed_risk_rating}`
+        : `Observed risk: ${result.observed_risk_rating} · ${coverageState}; inconclusive`
+      : "Run a scan to calculate";
     $("#risk-bar").style.width = `${risk ?? 0}%`;
     $("#metric-total").textContent = count;
     $("#metric-actionable").textContent = result?.actionable_count ?? 0;
