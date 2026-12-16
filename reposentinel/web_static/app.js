@@ -139,7 +139,7 @@
       const showCoverageWarning = coverageState !== "complete" || limited > 0;
       alert.classList.toggle("hidden", !showCoverageWarning);
       alert.innerHTML = showCoverageWarning
-        ? `<strong>Scan coverage: ${escapeText(coverageState)}.</strong><span>${coverage.checks_completed ?? entries.filter(([, status]) => status === "completed").length} completed · ${coverage.checks_skipped ?? skippedChecks.length} skipped · ${coverage.checks_partial ?? partialChecks.length} partial · ${coverage.checks_failed ?? failedChecks.length} errors. A zero-finding result must not be interpreted as a clean bill of health. Review the engine statuses below and install/repair missing scanners.</span>`
+        ? `<strong>Scan coverage: ${escapeText(coverageState)}.</strong><span>${coverage.completed_percent ?? "—"}% of applicable checks completed · ${coverage.checks_completed ?? entries.filter(([, status]) => status === "completed").length} completed · ${coverage.checks_skipped ?? skippedChecks.length} skipped · ${coverage.checks_partial ?? partialChecks.length} partial · ${coverage.checks_failed ?? failedChecks.length} errors. A zero-finding result must not be interpreted as a clean bill of health. Review the engine statuses below and install/repair missing scanners.</span>`
         : "";
     }
     $("#check-list").innerHTML = entries.length ? entries.map(([name, status]) => {
