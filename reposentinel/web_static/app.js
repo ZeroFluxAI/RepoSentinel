@@ -186,7 +186,9 @@
       while (Date.now() - start < 15 * 60 * 1000) {
         const job = await api(`/api/scans/${encodeURIComponent(id)}`);
         $("#progress-status").textContent = String(job.status).toUpperCase();
-        $("#progress-title").textContent = job.status === "downloading" ? "Downloading GitHub snapshot…" : "Scanning repository…";
+        $("#progress-title").textContent = job.status === "downloading"
+          ? "Downloading GitHub snapshot…"
+          : (job.stage || "Preparing security checks");
         $("#progress-detail").textContent = job.status === "downloading"
           ? "Retrieving the repository archive. Source files remain on this computer after download."
           : (job.target || "Analyzing repository files and security configuration.");
