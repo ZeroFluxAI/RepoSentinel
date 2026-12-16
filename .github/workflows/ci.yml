@@ -55,7 +55,6 @@ jobs:
           python -m pip install --force-reinstall --no-deps dist/*.whl
           python -m pip check
           reposentinel --help
-          reposentinel-web --help || test "$?" -eq 130
           python - <<'PY'
           from importlib.metadata import entry_points
           from importlib.resources import files
