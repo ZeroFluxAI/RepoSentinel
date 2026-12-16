@@ -125,7 +125,9 @@ def remove_untrusted_scanner_configuration(root: Path) -> list[str]:
     }
     excluded = {
         ".git", ".hg", ".svn", ".venv", "venv", "node_modules",
-        ".terraform", ".tox", "dist", "build", "vendor", "site-packages",
+        ".terraform", ".tox", ".next", ".nuxt", ".turbo", ".cache",
+        "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
+        "coverage", "dist", "build", "target", "out", "vendor", "site-packages",
     }
     removed = []
     for current, directories, filenames in os.walk(root):
