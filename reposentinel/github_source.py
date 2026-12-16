@@ -44,9 +44,14 @@ def parse_github_repository_url(value: str) -> tuple[str, str, str | None]:
         raise ValueError("Use a repository URL or a branch URL ending in /tree/BRANCH.")
     owner, repository = parts[:2]
     ref = "/".join(parts[3:]) if len(parts) > 2 else None
-    for item in (owner, repository, ref or ""):
-        if item and (item in {".", ".."} or any(char in item for char in "\x00\r\n")):
-            raise ValueError("The GitHub repository URL contains an invalid path segment.")
+    for item in (owner, repository):
+        if item in {"", ".", ".."} or any(char in item for char in ("\x00", "\r", "\n", "/", "\\")):
+            raise ValueError("The GitHub repository URL contains an invalid owner or repository name.")
+    if ref and (
+        any(part in {"", ".", ".."} for part in ref.split("/"))
+        or any(char in ref for char in ("\x00", "\r", "\n", "\\"))
+    ):
+        raise ValueError("The GitHub repository URL contains an invalid branch name.")
     repository = repository.removesuffix(".git")
     if not owner or not repository:
         raise ValueError("The GitHub repository URL is incomplete.")
@@ -63,7 +68,8 @@ def _safe_extract(archive: zipfile.ZipFile, destination: Path) -> int:
         name = member.filename.replace("\\", "/")
         path = Path(name)
         if (
-            path.is_absolute()
+            not path.parts
+            or path.is_absolute()
             or any(part in {"", ".", ".."} for part in path.parts)
             or (path.parts and ":" in path.parts[0])
         ):
