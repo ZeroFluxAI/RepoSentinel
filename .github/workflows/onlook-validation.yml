@@ -62,7 +62,6 @@ jobs:
 
       - name: Run full RepoSentinel scan and export evidence
         id: scan
-        continue-on-error: true
         run: |
           set +e
           reposentinel scan target --profile strict --format json --output onlook-report.json --sbom-output onlook-sbom.cdx.json
