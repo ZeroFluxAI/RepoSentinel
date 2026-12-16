@@ -75,9 +75,13 @@ def test_untrusted_scanner_configuration_is_removed_from_snapshot(tmp_path):
         (tmp_path / name).write_text("disable = true", encoding="utf-8")
     (tmp_path / "src").mkdir()
     (tmp_path / "src" / "main.py").write_text("print('ok')", encoding="utf-8")
+    (tmp_path / "src" / ".semgrepignore").write_text("*", encoding="utf-8")
+    (tmp_path / "src" / ".gitleaksignore").write_text("*", encoding="utf-8")
     removed = remove_untrusted_scanner_configuration(tmp_path)
-    assert set(removed) == set(names)
+    assert set(removed) == set(names) | {"src/.semgrepignore", "src/.gitleaksignore"}
     assert all(not (tmp_path / name).exists() for name in names)
+    assert not (tmp_path / "src" / ".semgrepignore").exists()
+    assert not (tmp_path / "src" / ".gitleaksignore").exists()
     assert (tmp_path / "src" / "main.py").is_file()
 
 
