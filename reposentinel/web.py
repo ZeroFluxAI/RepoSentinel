@@ -155,10 +155,12 @@ def create_handler():
                     "application": "RepoSentinel",
                     "engines": {
                         "gitleaks": bool(shutil.which("gitleaks")),
+                        "git": bool(shutil.which("git")),
                         "semgrep": bool(shutil.which("semgrep")),
                         "pip_audit": bool(shutil.which("pip-audit")),
                         "npm": bool(shutil.which("npm")),
                         "osv_scanner": bool(shutil.which("osv-scanner")),
+                        "trivy": bool(shutil.which("trivy")),
                     },
                 })
                 return
