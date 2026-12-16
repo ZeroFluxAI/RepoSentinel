@@ -18,7 +18,7 @@ You can also start it with `python -m reposentinel.web`.
 ## Use
 
 1. Open **Scan repository**.
-2. Enter the absolute path to a repository folder, for example `C:\Users\YourName\Projects\sample-app`.
+2. Click **Browse** to open the native folder picker on supported desktop systems, or enter the absolute path manually, for example `C:\Users\YourName\Projects\sample-app`.
 3. Choose the balanced or strict policy profile.
 4. Keep **Built-in checks only** enabled for an offline-capable scan of RepoSentinel's built-in policies. Turn it off to allow installed optional scanners (such as Gitleaks, Semgrep, pip-audit, npm, and OSV-Scanner) to run.
 5. Start the scan and review the dashboard, findings, candidate risk correlations, and exported reports.
@@ -33,7 +33,7 @@ The web app currently keeps scan history in memory for the lifetime of the serve
 - Built-in checks are the default. Optional external scanners may perform their own network lookups according to their configuration.
 - The web API does not provide authentication, user accounts, remote repository cloning, or multi-tenant isolation. Do not expose the server through a reverse proxy or bind it to a public interface.
 - The scanner is static analysis; it does not prove a repository is secure or establish exploitability.
-- The browser cannot silently choose arbitrary local folders. Enter the folder path explicitly; a future desktop wrapper may add a native folder picker.
+- The native Browse action uses the local desktop's folder dialog when Tk is available. If the picker is unavailable (for example, on a headless system), enter the absolute path manually.
 
 ## Current limitations
 
