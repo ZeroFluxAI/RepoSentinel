@@ -1268,6 +1268,7 @@ def scan(
         result.checks["terraform-policy"] = "completed"
 
     if local_only:
+        report_progress("Finalizing findings and risk correlations")
         add_remediation_guidance(result)
         apply_suppressions(result, config.get("suppressions", []))
         result.deduplicate_findings()
@@ -1353,7 +1354,7 @@ def scan(
         if not executable:
             result.checks["semgrep"] = "skipped: executable not installed"
         else:
-            command = [executable, "scan", "--config", "auto", "--json", "--quiet"]
+            command = [executable, "scan", "--config", "auto", "--json", "--quiet", "--no-git-ignore"]
             for excluded in sorted(_SCAN_EXCLUDED_DIRS):
                 command.extend(["--exclude", f"**/{excluded}/**"])
             command.append(str(root))
