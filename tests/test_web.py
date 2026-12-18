@@ -36,6 +36,9 @@ def test_web_assets_are_present_and_local():
     assert 'src="https://' not in html
     assert 'id="local-only" type="checkbox">' in html
     assert 'id="local-only" type="checkbox" checked' not in html
+    assert 'id="scanner-breakdown"' in html
+    app_js = (web.STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    assert 'result?.finding_breakdown' in app_js
 
 
 def test_local_http_server_serves_health_and_blocks_foreign_host():
