@@ -153,6 +153,22 @@ def render_html(result, attack_paths=None) -> str:
             f"<p><strong>Local AI explanation (review before acting)</strong><br>{escape(finding.ai_explanation)}</p>"
             if finding.ai_explanation else ""
         )
+        triage_hint = (
+            f'<p class="muted"><strong>Triage hint:</strong> {escape(finding.triage_classification)}. '
+            f'{escape(finding.triage_note or "")}</p>'
+            if finding.triage_classification else ""
+        )
+        dependency_context = (
+            '<p><strong>Dependency triage context</strong><br>'
+            f'{escape(finding.dependency_ecosystem or "Unknown ecosystem")}: '
+            f'{escape(finding.dependency_name or "Unknown package")}@'
+            f'{escape(finding.dependency_version or "unknown")}. '
+            f'Advisory: {escape(finding.advisory_id or "unknown")}. '
+            f'Relationship: {escape(finding.dependency_relationship)}. '
+            f'Reachability: {escape(finding.reachability_status)}. '
+            f'Fixed versions in advisory: {escape(", ".join(finding.fixed_versions) or "none listed")}.</p>'
+            if finding.dependency_name else ""
+        )
         finding_cards.append(
             '<article class="finding">'
             f'<div class="severity {severity_class}">{escape(severity)} · {escape(state)}</div>'
@@ -161,6 +177,8 @@ def render_html(result, attack_paths=None) -> str:
             f"<p>{escape(finding.message)}</p>"
             f"{remediation}"
             f"{ai_explanation}"
+            f"{triage_hint}"
+            f"{dependency_context}"
             f'<p class="muted"><code>{escape(finding.rule_id or "no-rule-id")}</code></p>'
             "</article>"
         )
