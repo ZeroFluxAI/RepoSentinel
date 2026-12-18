@@ -113,8 +113,9 @@ def scan_api_secrets(root: Path) -> list:
                     ))
                     break
             else:
-                match = _ASSIGNMENT.search(line)
-                if match and not _looks_like_placeholder(match.group(2)):
+                for match in _ASSIGNMENT.finditer(line):
+                    if _looks_like_placeholder(match.group(2)):
+                        continue
                     key_name = re.sub(r"[^a-z0-9]+", "-", match.group(1).lower()).strip("-")
                     findings.append(Finding(
                         "api-secrets", "high", "Potential hard-coded credential",
