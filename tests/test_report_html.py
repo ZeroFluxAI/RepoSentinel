@@ -89,7 +89,7 @@ def test_html_report_prominently_labels_limited_scan_coverage():
         name: "completed"
         for name in (
             "local-policy", "dockerfile-policy", "kubernetes-policy", "terraform-policy",
-            "gitleaks", "gitleaks-history", "semgrep", "pip-audit", "npm-audit", "osv-scanner",
+            "api-secrets", "gitleaks", "gitleaks-history", "semgrep", "pip-audit", "npm-audit", "osv-scanner",
         )
     }
     checks["trivy-image"] = "not requested"
@@ -98,7 +98,7 @@ def test_html_report_prominently_labels_limited_scan_coverage():
     rendered = render_html(result)
     assert "Scan coverage: limited" in rendered
     assert "assessment inconclusive" in rendered
-    assert "9/10 applicable checks completed" in rendered
+    assert "10/11 applicable checks completed" in rendered
     assert "1 skipped" in rendered
     assert "Missing statuses: none" in rendered
     assert "does not establish that the repository is secure" in rendered
