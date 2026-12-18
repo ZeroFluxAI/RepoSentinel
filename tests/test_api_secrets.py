@@ -71,7 +71,7 @@ def test_scans_environment_and_frontend_files(tmp_path: Path):
 
 def test_api_secret_check_runs_in_quick_scan_mode(tmp_path: Path):
     token = "sk-proj-" + "A1b2C3d4E5f6G7h8J9k0LmN1"
-    (tmp_path / "app.js").write_text(f'const key = "{token}";\\n', encoding="utf-8")
+    (tmp_path / "app.js").write_text(f'const key = "{token}";\n', encoding="utf-8")
 
     result = scan(tmp_path, local_only=True)
 
@@ -82,7 +82,7 @@ def test_api_secret_check_runs_in_quick_scan_mode(tmp_path: Path):
 
 def test_detects_anthropic_provider_key_with_provider_specific_rule(tmp_path: Path):
     token = "sk-ant-api03-" + "A1b2C3d4E5f6G7h8J9k0LmN1"
-    (tmp_path / "server.py").write_text(f'ANTHROPIC_API_KEY = "{token}"\\n', encoding="utf-8")
+    (tmp_path / "server.py").write_text(f'ANTHROPIC_API_KEY = "{token}"\n', encoding="utf-8")
 
     findings = scan_api_secrets(tmp_path)
 
@@ -94,7 +94,7 @@ def test_detects_anthropic_provider_key_with_provider_specific_rule(tmp_path: Pa
 def test_detects_jwt_and_service_role_secret_assignments(tmp_path: Path):
     token = "Q7mP9xL2vR8nK4wT6yH3cB5d"
     (tmp_path / "config.ts").write_text(
-        f'JWT_SECRET = "{token}"\\nSUPABASE_SERVICE_ROLE_KEY = "{token}"\\n',
+        f'JWT_SECRET = "{token}"\nSUPABASE_SERVICE_ROLE_KEY = "{token}"\n',
         encoding="utf-8",
     )
 
