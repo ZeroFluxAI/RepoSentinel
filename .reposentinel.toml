@@ -13,3 +13,95 @@ kubernetes_policy = true
 reject_write_all_workflow_permissions = true
 # Warn when a workflow omits an explicit top-level permissions declaration.
 require_explicit_workflow_permissions = true
+
+# Exact, expiring exceptions for reviewed UI templates and intentional vulnerable detector fixtures.
+[[suppressions]]
+fingerprint = "5992429103fe78c5898ec8f351bb95f1b5a37d65ee4ff37b909ab4250847e8d6"
+reason = "Reviewed UI template uses escaped dynamic values; the heuristic scanner cannot model escapeText context."
+expires = "2027-01-31"
+
+[[suppressions]]
+fingerprint = "daa65a3ca358af1d3d06edeb6d392f782c12ce848c3e000ffae674699cbc17e2"
+reason = "Reviewed UI template uses fixed labels and boolean engine state; no untrusted HTML is inserted."
+expires = "2027-01-31"
+
+[[suppressions]]
+fingerprint = "5cade3fa18beaccbdaa8125756c8568fab41b8299c61521376d28699dc8f241f"
+reason = "Reviewed UI template uses fixed severity colors and escaped labels; heuristic sink match."
+expires = "2027-01-31"
+
+[[suppressions]]
+fingerprint = "16829204192a2f3a3ce543f025044f55b5ad64c2653cb0438463ce0c794f62a4"
+reason = "Reviewed UI template escapes dynamic coverage values before HTML insertion."
+expires = "2027-01-31"
+
+[[suppressions]]
+fingerprint = "d371334b9a0628cc2f37583c256a84fd851402ca4d48e695f3cfe5eb6a9f5d90"
+reason = "Reviewed UI template escapes scanner names, severity labels, and text before insertion."
+expires = "2027-01-31"
+
+[[suppressions]]
+fingerprint = "52804c383971b223aa06a94d13a219996c3301ed9d14e8de5bc6417b89007cbd"
+reason = "Reviewed UI template escapes dynamic check names and status strings before insertion."
+expires = "2027-01-31"
+
+[[suppressions]]
+fingerprint = "94113eb03ddd80d900ad2cdb8c24d36c9d33ca70b540b7c0c13b93277a37ea20"
+reason = "Reviewed UI template escapes repository paths and scan metadata before insertion."
+expires = "2027-01-31"
+
+[[suppressions]]
+fingerprint = "df34b7e63b006e6d09f3882dff629223e2ee2d1f5d787cf981f50d0154b02bb1"
+reason = "Reviewed UI template escapes all finding-provided values before insertion."
+expires = "2027-01-31"
+
+[[suppressions]]
+fingerprint = "7cd62b175a8685d630b392327db59a340c6cf0719974cfe41e84824b160a2a48"
+reason = "Reviewed UI template escapes finding details and remediation text before insertion."
+expires = "2027-01-31"
+
+[[suppressions]]
+fingerprint = "2ab3fd2c452fac60948b06e61bd23eb7cc7ed12bb29e8111a7103a0b343e5c3f"
+reason = "Reviewed UI template escapes evidence and candidate metadata before insertion."
+expires = "2027-01-31"
+
+[[suppressions]]
+fingerprint = "4e02d6b5860bf857e94e413c6ad32dbdc985d9ad9f00dfd001cb946082f9a24a"
+reason = "Intentional vulnerable SQL fixture used to verify the SQL injection detector."
+expires = "2027-01-31"
+
+[[suppressions]]
+fingerprint = "84fba713ef8890c5753bc7350f8d90d39930d1efc869619e28faef0fa9fc8770"
+reason = "Intentional unsafe HTML fixture used to verify the XSS sink detector."
+expires = "2027-01-31"
+
+[[suppressions]]
+fingerprint = "983e9c5a64688bbc21e7b97b4995b48ace8ffaf629888dc57ad2dcd563ec90e7"
+reason = "Intentional unsafe HTML fixture used to verify the XSS sink detector."
+expires = "2027-01-31"
+
+[[suppressions]]
+fingerprint = "c509c55a4e219c356c6451d55bda331abf7a7be525734e3d4689a1351d9cbbd4"
+reason = "Intentional shell execution fixture used to verify command injection detection."
+expires = "2027-01-31"
+
+[[suppressions]]
+fingerprint = "41271d39e04a03bddeae751f6f97521cac0364e32d47c373547f58a92ea6d6b4"
+reason = "Intentional request-controlled URL fixture used to verify SSRF pattern detection."
+expires = "2027-01-31"
+
+[[suppressions]]
+fingerprint = "a98795e7f43037408f643142ee57a2ce9db28a06a782dc61d552bf8fe57049b3"
+reason = "Intentional interpolated SQL fixture used to verify SQL injection detection."
+expires = "2027-01-31"
+
+[[suppressions]]
+fingerprint = "ba25e554e5014fd686f4edd6c5567579b5a717348e5a847761bf2223e1f0007c"
+reason = "Intentional interpolated SQL fixture used to verify SQL injection detection."
+expires = "2027-01-31"
+
+[[suppressions]]
+fingerprint = "37d96d82e00bf826f30efab94de5386231e4d7e5136023d5696d9e5b2a506ab4"
+reason = "Intentional shell execution fixture used to verify command injection detection."
+expires = "2027-01-31"
+
