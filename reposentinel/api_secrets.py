@@ -42,7 +42,7 @@ _PROVIDER_PATTERNS = (
     ("webhook-signing-secret", re.compile(r"\bwhsec_[A-Za-z0-9]{20,}\b")),
 )
 _ASSIGNMENT = re.compile(
-    r"""(?i)\b([A-Za-z0-9_-]*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|client[_-]?secret|secret[_-]?key|private[_-]?key|service[_-]?role[_-]?key|database[_-]?url|password|passwd|webhook[_-]?secret|jwt[_-]?secret|session[_-]?secret|credential|token|secret))\b\s*[:=]\s*["']?([A-Za-z0-9_./+=-]{16,})"""
+    r"""(?i)\b([A-Za-z0-9_-]*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|client[_-]?secret|secret[_-]?access[_-]?key|secret[_-]?key|private[_-]?key|service[_-]?role[_-]?key|database[_-]?url|password|passwd|webhook[_-]?secret|jwt[_-]?secret|session[_-]?secret|credential|token|secret))\b\s*[:=]\s*["']?([A-Za-z0-9_./+=-]{16,})"""
 )
 _PLACEHOLDERS = {
     "changeme", "change_me", "your_api_key", "your-api-key", "replace_me",
