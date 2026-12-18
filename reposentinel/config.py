@@ -10,6 +10,7 @@ except ModuleNotFoundError:  # Python 3.10 compatibility
 DEFAULTS = {
     "checks": {
         "local_policy": True,
+        "api_secrets": True,
         "gitleaks": True,
         "gitleaks_history": True,
         "semgrep": True,
