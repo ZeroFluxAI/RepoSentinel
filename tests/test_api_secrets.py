@@ -137,7 +137,7 @@ def test_detects_additional_provider_tokens_and_redacts_values(tmp_path: Path):
         "api-secret/google-oauth-client-secret",
         "api-secret/npm-access-token",
     }
-    assert all(token not in finding.message for token in tokens)
+    assert all(token not in finding.message for token in tokens for finding in findings)
 
 
 def test_detects_compact_jwt_without_disclosing_token(tmp_path: Path):
