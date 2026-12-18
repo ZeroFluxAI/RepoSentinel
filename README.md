@@ -1,12 +1,12 @@
 # RepoSentinel
 
-**Automated DevSecOps security checks for GitHub repositories.**
+**Pre-publish security checks for AI-assisted and vibe-coded projects.**
 
-RepoSentinel is an open-source security gate that combines lightweight Python checks with industry-standard scanners. It is designed to help developers detect risky patterns early and produce machine-readable findings.
+RepoSentinel helps solo builders and development teams check projects before publishing to GitHub, deploying, or sharing them. It combines built-in policy and API credential checks with industry-standard scanners, then explains findings with file locations and safe remediation guidance.
 
 ## What it checks
 
-- **Secrets:** Gitleaks scans the working tree and, when the target is a Git repository, commit history for accidentally committed credentials. Gitleaks JSON is normalized into individual findings with file and line locations. Secret values and matched text are never copied into RepoSentinel findings.
+- **API keys and secrets:** A built-in, offline pattern scanner checks source code, frontend files, configuration, and environment files for provider-shaped API credentials and high-entropy credential assignments. It reports file and line locations without exposing secret values. Gitleaks separately scans the working tree and, when the target is a Git repository, commit history for accidentally committed credentials. Gitleaks JSON is normalized into individual findings with file and line locations. Secret values and matched text are never copied into RepoSentinel findings.
 - **Static analysis:** Semgrep runs configurable community rules against source code and normalizes its JSON findings.
 - **Dependencies:** pip-audit checks every root-level `requirements*.txt` file; npm audit checks JavaScript dependencies when `package-lock.json` is present; optional OSV-Scanner v2 adds cross-ecosystem vulnerability intelligence from supported manifests and lockfiles, including Bun `bun.lock`. Missing tools and non-applicable package managers are reported explicitly. Built-in npm lockfile checks compare direct dependency declarations with `package.json` and flag package tarballs resolved over unencrypted HTTP.
 - **Kubernetes policy:** Built-in checks flag privileged containers, enabled/default privilege escalation, writable root filesystems, host namespaces, hostPath mounts, and containers without an explicit non-root setting.
@@ -55,7 +55,7 @@ Then open http://127.0.0.1:8765. The interface runs on your computer and calls t
 
 ## Quick start
 
-Requirements: Python 3.10+ and (optionally) Gitleaks, Semgrep, pip-audit, npm, and OSV-Scanner v2.
+Requirements: Python 3.10+. Built-in API credential and policy checks work without external scanners. For broader coverage, install Gitleaks, Semgrep, pip-audit, npm, and OSV-Scanner v2.
 
 ```bash
 python -m pip install -e ".[dev]"
