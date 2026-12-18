@@ -14,7 +14,7 @@ RepoSentinel is intended to help builders review AI-generated and manually writt
 
 ## API key and secret detection
 
-The built-in `api-secrets` check works without installing Gitleaks. It scans supported text source/configuration files for selected provider token formats and credential-like assignments. It excludes common generated/dependency directories and avoids putting matched secret values in findings.
+The built-in `api-secrets` check works without installing Gitleaks. It scans supported text source/configuration files (including `.env`, `.pem`, and `.key` files) for selected provider token formats, compact JWTs, private-key PEM markers, and credential-like assignments. Current provider-shaped patterns include OpenAI, Anthropic, Groq, Hugging Face, Pinecone, Stripe, GitHub, GitLab, Shopify, Slack, Google API/OAuth, AWS access-key IDs, SendGrid, Resend, npm, DigitalOcean, and webhook signing secrets. It excludes common generated/dependency directories and avoids putting matched secret values in findings.
 
 Gitleaks adds a broader independently maintained detection engine and can scan Git history. Install and enable it for the recommended pre-publish scan.
 
