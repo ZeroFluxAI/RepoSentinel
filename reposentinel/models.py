@@ -34,6 +34,14 @@ class Finding:
     ai_explanation: str | None = None
     triage_classification: str | None = None
     triage_note: str | None = None
+    dependency_name: str | None = None
+    dependency_version: str | None = None
+    dependency_ecosystem: str | None = None
+    advisory_id: str | None = None
+    advisory_aliases: list[str] = field(default_factory=list)
+    fixed_versions: list[str] = field(default_factory=list)
+    dependency_relationship: str = "unknown"
+    reachability_status: str = "not-assessed"
 
     @property
     def fingerprint(self) -> str:
