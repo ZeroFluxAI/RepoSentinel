@@ -145,13 +145,13 @@ def test_four_completed_checks_cannot_claim_complete_repository_coverage():
     })
     coverage = result.to_dict()["scan_coverage"]
     assert coverage["state"] == "incomplete"
-    assert coverage["checks_unclassified"] == 7
+    assert coverage["checks_unclassified"] == 8
     assert coverage["checks_missing"] == [
-        "gitleaks", "gitleaks-history", "semgrep", "pip-audit",
+        "api-secrets", "gitleaks", "gitleaks-history", "semgrep", "pip-audit",
         "npm-audit", "osv-scanner", "trivy-image",
     ]
-    assert coverage["checks_applicable"] == 11
-    assert coverage["completed_percent"] == 36
+    assert coverage["checks_applicable"] == 12
+    assert coverage["completed_percent"] == 33
     assert result.to_dict()["risk_assessment_status"] == "inconclusive"
 
 
