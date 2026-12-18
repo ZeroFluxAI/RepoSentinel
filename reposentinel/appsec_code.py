@@ -31,7 +31,7 @@ _RULES = (
         "appsec/sql-string-interpolation",
     ),
     (
-        re.compile(r"""(?i)(?:\.innerHTML\s*=\s*(?!["'][^"']*["']\s*;)|dangerouslySetInnerHTML\s*=\s*\{\s*\{\s*__html\s*:)"""),
+        re.compile(r"""(?i)(?:\.innerHTML\s*=\s*(?!["'])|dangerouslySetInnerHTML\s*=\s*\{\s*\{\s*__html\s*:)"""),
         "high", "Potential DOM-based cross-site scripting",
         "HTML is assigned through an unsafe rendering sink. Prefer text rendering or a vetted sanitizer and validate any trusted-HTML boundary.",
         "appsec/unsafe-html-sink",
