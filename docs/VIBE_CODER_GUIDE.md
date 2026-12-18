@@ -9,7 +9,7 @@ RepoSentinel is intended to help builders review AI-generated and manually writt
 3. Review API key and secret findings in source, frontend bundles, configuration, and environment files.
 4. Rotate any credential that may have been committed or exposed. Removing it from the current file does not remove it from Git history or make an exposed key safe.
 5. Confirm that real environment files are excluded from version control. Commit a placeholder-only `.env.example` instead.
-6. Review dependency vulnerabilities, authentication and authorization logic, database access rules, CORS, file uploads, debug endpoints, deployment settings, and cloud permissions.
+6. Review dependency vulnerabilities, authentication and authorization logic, database access rules, CORS, file uploads, debug endpoints, deployment settings, and cloud permissions. RepoSentinel’s built-in appsec-code checks are only a first-pass aid for selected injection patterns.
 7. Re-scan after fixes and inspect the coverage section. Do not publish based on a zero-finding result if important scanners were skipped.
 
 ## API key and secret detection
@@ -35,3 +35,7 @@ Treat every value shipped to browser code as public. A key embedded in JavaScrip
 ## Scope and limitations
 
 RepoSentinel is a defensive pre-publication aid, not a guarantee that code is safe, a penetration test, or a compliance certification. Static pattern checks cannot prove that an application has no vulnerabilities. Full scans depend on external scanner availability, supported file types, network access for advisory data, and the quality of scanner rules. Always review authentication, authorization, business logic, data handling, and deployment behavior before release.
+
+## Application-code checks
+
+The built-in `appsec-code` check is an offline, line-oriented first pass. It currently flags recognizable SQL execution calls using string interpolation or concatenation, unsafe HTML rendering sinks (`innerHTML` and React `dangerouslySetInnerHTML`), shell-enabled or string-based command execution, and outbound HTTP calls that appear to consume request parameters. Findings include a source location and defensive guidance, but do not establish exploitability. The rules can miss multiline data flows, aliases, wrappers, framework-specific behavior, sanitization performed elsewhere, and other vulnerability classes. Use Semgrep and human code review for broader analysis; do not interpret a clean built-in result as proof that application code is safe.
