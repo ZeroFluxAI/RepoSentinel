@@ -535,9 +535,31 @@ def _parse_npm_audit(output: str) -> list[Finding]:
 
 
 
+def _dockerfile_files(root: Path) -> list[Path]:
+    """Find Dockerfiles throughout the repository without traversing generated trees."""
+    candidates = []
+    for current, directories, filenames in os.walk(root):
+        directories[:] = sorted(
+            name for name in directories if name not in _SCAN_EXCLUDED_DIRS
+        )
+        for filename in filenames:
+            if filename.startswith("Dockerfile") or filename.endswith(".Dockerfile"):
+                candidate = Path(current) / filename
+                # Do not follow repository-controlled symlinks outside the scan root.
+                if candidate.is_symlink():
+                    continue
+                try:
+                    candidate.resolve().relative_to(root.resolve())
+                except (OSError, RuntimeError, ValueError):
+                    continue
+                if candidate.is_file():
+                    candidates.append(candidate)
+    return sorted(candidates)
+
+
 def _dockerfile_policy(root: Path, strict: bool = False) -> list[Finding]:
-    """Check high-signal Dockerfile hardening practices."""
-    candidates = sorted(set(root.glob("Dockerfile*")) | set(root.glob("*.Dockerfile")))
+    """Check high-signal Dockerfile hardening practices across the repository."""
+    candidates = _dockerfile_files(root)
     findings = []
     for dockerfile in candidates:
         if not dockerfile.is_file():
