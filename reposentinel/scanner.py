@@ -397,9 +397,12 @@ def _is_generated_i18n_digest(
     )
     if entry is None:
         return False
-    if isinstance(secret, str) and re.fullmatch(r"[0-9a-f]{32}", secret):
-        if entry.group(2) != secret:
-            return False
+    if (
+        isinstance(secret, str)
+        and re.fullmatch(r"[0-9a-f]{32}", secret)
+        and entry.group(2) != secret
+    ):
+        return False
     key_segments = re.split(r"[._-]", entry.group(1).lower())
     sensitive_terms = ("api", "key", "token", "secret", "password", "credential", "auth", "private")
     return not any(term in segment for segment in key_segments for term in sensitive_terms)
