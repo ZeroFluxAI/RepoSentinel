@@ -45,7 +45,7 @@ def test_parameterized_sql_and_static_html_do_not_trigger(tmp_path: Path):
         encoding="utf-8",
     )
     (tmp_path / "safe.js").write_text(
-        'element.textContent = userContent\nelement.innerHTML = "<b>fixed</b>";\n',
+        'element.textContent = userContent\nelement.innerHTML = "<b>fixed</b>"\n',
         encoding="utf-8",
     )
     assert scan_appsec_code(tmp_path) == []
