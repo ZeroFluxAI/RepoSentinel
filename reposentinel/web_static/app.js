@@ -193,7 +193,25 @@
       const statusLabel = item.suppressed ? "Suppressed" : item.baselined ? "Baseline matched" : "Active";
       const location = item.path ? `${item.path}${item.line ? ":" + item.line : ""}` : "Repository-wide";
       return `<article class="finding-card"><div class="finding-top"><span class="severity-tag ${sev}">${sev}</span><span class="finding-state">${statusLabel}</span><span class="finding-state">· ${escapeText(item.check)}</span></div><h3>${escapeText(item.title)}</h3><div class="finding-location">${escapeText(location)} · ${escapeText(item.rule_id || "No rule ID")}</div><p>${escapeText(item.message)}</p>${item.triage_classification ? `<details><summary>Triage hint: ${escapeText(item.triage_classification)}</summary><p>${escapeText(item.triage_note || "Review the finding; no suppression was applied.")}</p></details>` : ""}${item.dependency_name ? `<details><summary>Dependency triage context</summary><p>${escapeText(item.dependency_ecosystem || "Unknown ecosystem")}: ${escapeText(item.dependency_name)}@${escapeText(item.dependency_version || "unknown")} · relationship: ${escapeText(item.dependency_relationship || "unknown")} · reachability: ${escapeText(item.reachability_status || "not-assessed")}</p><p>Advisory: ${escapeText(item.advisory_id || "unknown")} · aliases: ${escapeText((item.advisory_aliases || []).join(", ") || "none")} · fixed versions: ${escapeText((item.fixed_versions || []).join(", ") || "none listed")}</p></details>` : ""}${item.remediation ? `<details><summary>Remediation guidance</summary><p>${escapeText(item.remediation)}</p></details>` : ""}${item.suppression_reason ? `<details><summary>Suppression details</summary><p>${escapeText(item.suppression_reason)} · expires ${escapeText(item.suppression_expires || "not specified")}</p></details>` : ""}</article>`;
-    }).join("") : '<div class="empty-state">No findings match the selected filters.</div>';
+    }).join("") : state.findings.length
+      ? '<div class="empty-state">No findings match the selected filters. Clear or broaden the filters to see all findings.</div>'
+      : !state.latest
+        ? '<div class="empty-state"><strong>No scan results yet.</strong><br>Run a repository scan to populate security findings.</div>'
+        : (() => {
+          const checks = state.latest.checks || {};
+          const skipped = Object.entries(checks)
+            .filter(([, value]) => String(value).toLowerCase().startsWith("skipped"))
+            .map(([name, value]) => name.replaceAll("-", " ") + " (" + String(value) + ")");
+          const coverage = state.latest.scan_coverage || {};
+          const incomplete = coverage.state !== "complete";
+          const skippedText = skipped.length
+            ? "<p><strong>Unavailable checks:</strong> " + escapeText(skipped.join("; ")) + "</p>"
+            : "";
+          const coverageText = incomplete
+            ? "<p><strong>Scan coverage is " + escapeText(coverage.state || "incomplete") + ":</strong> " + escapeText(coverage.completed_percent ?? "—") + "% of applicable checks completed. Install or repair missing scanners, then scan again.</p>"
+            : "<p>All applicable checks completed. Review the scan scope and report before drawing conclusions.</p>";
+          return '<div class="empty-state"><strong>No findings were reported by the checks that ran.</strong><p>This does not establish that the repository is secure.</p>' + coverageText + skippedText + '<p>See the Overview page for the full scanner status and coverage breakdown.</p><button class="button button-primary" type="button" data-go="scans">Run another scan</button></div>';
+        })();
   }
   function renderPaths() {
     $("#candidate-list").innerHTML = state.paths.length ? state.paths.map((item) => {
