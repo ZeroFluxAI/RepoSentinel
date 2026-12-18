@@ -23,7 +23,7 @@ def test_detects_provider_shaped_api_keys_without_exposing_values(tmp_path: Path
 
 
 def test_detects_generic_high_entropy_credential_assignments(tmp_path: Path):
-    token = "Q7mP9xL2vR8nK4wT6yH3cB5d"
+    token = "Q7mP9xL2" + "vR8nK4wT6yH3cB5d"
     (tmp_path / "settings.py").write_text(
         f'PAYMENT_API_KEY = "{token}"\n', encoding="utf-8"
     )
@@ -92,7 +92,7 @@ def test_detects_anthropic_provider_key_with_provider_specific_rule(tmp_path: Pa
 
 
 def test_detects_jwt_and_service_role_secret_assignments(tmp_path: Path):
-    token = "Q7mP9xL2vR8nK4wT6yH3cB5d"
+    token = "Q7mP9xL2" + "vR8nK4wT6yH3cB5d"
     (tmp_path / "config.ts").write_text(
         f'JWT_SECRET = "{token}"\nSUPABASE_SERVICE_ROLE_KEY = "{token}"\n',
         encoding="utf-8",
