@@ -106,14 +106,15 @@ def test_detects_jwt_and_service_role_secret_assignments(tmp_path: Path):
 def test_detects_multiple_credentials_on_one_line(tmp_path: Path):
     token = "Q7mP9xL2" + "vR8nK4wT6yH3cB5d"
     (tmp_path / "config.js").write_text(
-        f'API_KEY = "{token}"; JWT_SECRET = "{token}"', encoding="utf-8"
+        f'API_KEY = "{token}"; JWT_SECRET = "{token}"; AWS_SECRET_ACCESS_KEY = "{token}"', encoding="utf-8"
     )
 
     findings = scan_api_secrets(tmp_path)
 
-    assert len(findings) == 2
+    assert len(findings) == 3
     assert {finding.rule_id for finding in findings} == {
         "api-secret/credential-assignment/api-key",
         "api-secret/credential-assignment/jwt-secret",
+        "api-secret/credential-assignment/aws-secret-access-key",
     }
     assert all(token not in finding.message for finding in findings)
