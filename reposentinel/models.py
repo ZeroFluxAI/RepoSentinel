@@ -142,6 +142,29 @@ class ScanResult:
             ),
         }
 
+    def _finding_breakdown(self) -> dict[str, dict[str, Any]]:
+        """Group findings by scanner and severity for transparent triage."""
+        grouped: dict[str, dict[str, Any]] = {}
+        for finding in self.findings:
+            bucket = grouped.setdefault(
+                finding.check,
+                {"total": 0, "actionable": 0, "suppressed": 0, "by_severity": {}},
+            )
+            bucket["total"] += 1
+            if finding.suppressed:
+                bucket["suppressed"] += 1
+            elif finding.severity.lower() != "info":
+                bucket["actionable"] += 1
+            severity = finding.severity.lower()
+            bucket["by_severity"][severity] = bucket["by_severity"].get(severity, 0) + 1
+        return {
+            check: {
+                **values,
+                "by_severity": dict(sorted(values["by_severity"].items())),
+            }
+            for check, values in sorted(grouped.items())
+        }
+
     def to_dict(self) -> dict[str, Any]:
         coverage = self.scan_coverage
         assessment_status = "inconclusive" if coverage["state"] != "complete" else "findings-based"
