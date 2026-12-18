@@ -126,7 +126,7 @@ def test_detects_additional_provider_tokens_and_redacts_values(tmp_path: Path):
         "GOCSPX-" + "A1b2C3d4E5f6G7h8J9k0LmN1",
         "npm_" + "A1b2C3d4E5f6G7h8J9k0LmN1A2b3C4d5",
     ]
-    (tmp_path / "tokens.txt").write_text("\\n".join(tokens), encoding="utf-8")
+    (tmp_path / "tokens.txt").write_text("\n".join(tokens), encoding="utf-8")
 
     findings = scan_api_secrets(tmp_path)
 
@@ -147,7 +147,7 @@ def test_detects_compact_jwt_without_disclosing_token(tmp_path: Path):
         ".SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
     )
     (tmp_path / "config.json").write_text(
-        '{"session": "' + token + '"}\\n', encoding="utf-8"
+        '{"session": "' + token + '"}\n', encoding="utf-8"
     )
 
     findings = scan_api_secrets(tmp_path)
@@ -160,7 +160,7 @@ def test_detects_compact_jwt_without_disclosing_token(tmp_path: Path):
 def test_detects_private_key_pem_marker_without_reading_key_material(tmp_path: Path):
     marker = "-----BEGIN PRIVATE KEY-----"
     (tmp_path / "private.pem").write_text(
-        marker + "\\nREDACTED_TEST_MATERIAL\\n", encoding="utf-8"
+        marker + "\nREDACTED_TEST_MATERIAL\n", encoding="utf-8"
     )
 
     findings = scan_api_secrets(tmp_path)
