@@ -11,7 +11,7 @@ _RISK_WEIGHTS = {"critical": 40, "high": 25, "warning": 10, "low": 3}
 
 _EXPECTED_CHECKS = (
     "local-policy", "dockerfile-policy", "kubernetes-policy", "terraform-policy",
-    "gitleaks", "gitleaks-history", "semgrep", "pip-audit", "npm-audit",
+    "api-secrets", "gitleaks", "gitleaks-history", "semgrep", "pip-audit", "npm-audit",
     "osv-scanner", "trivy-image",
 )
 
