@@ -153,3 +153,30 @@ def test_four_completed_checks_cannot_claim_complete_repository_coverage():
     assert coverage["checks_applicable"] == 11
     assert coverage["completed_percent"] == 36
     assert result.to_dict()["risk_assessment_status"] == "inconclusive"
+
+
+def test_finding_breakdown_groups_counts_by_scanner_and_severity():
+    result = ScanResult("repo", findings=[
+        Finding("osv-scanner", "high", "A", "x"),
+        Finding("osv-scanner", "warning", "B", "x"),
+        Finding("osv-scanner", "high", "C", "x", suppressed=True),
+        Finding("gitleaks", "info", "D", "x"),
+    ])
+    breakdown = result.to_dict()["finding_breakdown"]
+    assert list(breakdown) == ["gitleaks", "osv-scanner"]
+    assert breakdown["osv-scanner"] == {
+        "total": 3,
+        "actionable": 2,
+        "suppressed": 1,
+        "by_severity": {"high": 2, "warning": 1},
+    }
+    assert breakdown["gitleaks"] == {
+        "total": 1,
+        "actionable": 0,
+        "suppressed": 0,
+        "by_severity": {"info": 1},
+    }
+
+
+def test_finding_breakdown_is_empty_when_no_findings():
+    assert ScanResult("repo").to_dict()["finding_breakdown"] == {}
