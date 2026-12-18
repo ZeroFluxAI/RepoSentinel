@@ -368,6 +368,30 @@ def _normalize_repo_path(path: object, root: Path | None) -> str | None:
     return candidate.as_posix()
 
 
+def _is_generated_i18n_digest(path: str | None, rule_id: str, secret: object, match: object) -> bool:
+    """Recognize only a narrow localization-digest shape; never suppress it.
+
+    The classification is a review hint. It remains a high-severity actionable
+    finding because a digest-shaped value could still be a credential.
+    """
+    if path != "packages/i18n/src/i18n.lock" or rule_id != "generic-api-key":
+        return False
+    if not isinstance(secret, str) or re.fullmatch(r"[0-9a-f]{32}", secret) is None:
+        return False
+    if not isinstance(match, str) or len(match) > 2048:
+        return False
+    line = match.strip()
+    entry = re.fullmatch(
+        r'["\\']([A-Za-z][A-Za-z0-9_-]*(?:\\.[A-Za-z0-9_-]+)+)["\\']\\s*:\\s*["\\']([0-9a-f]{32})["\\'],?',
+        line,
+    )
+    if entry is None or entry.group(2) != secret:
+        return False
+    key_segments = re.split(r"[.\\-_]", entry.group(1).lower())
+    sensitive_terms = ("api", "key", "token", "secret", "password", "credential", "auth", "private")
+    return not any(term in segment for segment in key_segments for term in sensitive_terms)
+
+
 def _parse_gitleaks(report: str, root: Path | None = None) -> list[Finding]:
     """Normalize Gitleaks JSON without ever copying secret or match values."""
     try:
@@ -384,14 +408,23 @@ def _parse_gitleaks(report: str, root: Path | None = None) -> list[Finding]:
             continue
         rule_id = str(item.get("RuleID") or "gitleaks/secret-detected")
         description = str(item.get("Description") or rule_id)
-        path = item.get("File")
+        path = _normalize_repo_path(item.get("File"), root)
         line = item.get("StartLine")
+        digest_hint = _is_generated_i18n_digest(
+            path, rule_id, item.get("Secret"), item.get("Match")
+        )
         findings.append(Finding(
             "gitleaks", "high", f"Potential secret: {description}",
             "A possible secret was detected. The secret value and matched text are intentionally redacted.",
-            _normalize_repo_path(path, root),
+            path,
             line if isinstance(line, int) and line > 0 else None,
             rule_id,
+            triage_classification="likely-generated-i18n-digest" if digest_hint else None,
+            triage_note=(
+                "The finding matches a generated localization digest shape. This is a triage hint only: "
+                "the finding remains actionable and must be reviewed; no suppression was applied."
+                if digest_hint else None
+            ),
         ))
     return findings
 
