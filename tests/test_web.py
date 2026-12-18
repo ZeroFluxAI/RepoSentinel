@@ -169,3 +169,12 @@ def test_github_scan_job_uses_trusted_policy_and_relative_evidence_paths(monkeyp
         assert callable(seen["scan"]["progress_callback"])
     finally:
         web._JOBS.pop(job_id, None)
+
+
+def test_dashboard_renders_dependency_context_and_gitleaks_triage_hints():
+    from pathlib import Path
+
+    script = Path(web.STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    assert "item.triage_classification" in script
+    assert "item.dependency_name" in script
+    assert "item.reachability_status" in script
