@@ -98,7 +98,7 @@ def test_html_report_prominently_labels_limited_scan_coverage():
     rendered = render_html(result)
     assert "Scan coverage: limited" in rendered
     assert "assessment inconclusive" in rendered
-    assert "10/11 applicable checks completed" in rendered
+    assert "11/12 applicable checks completed" in rendered
     assert "1 skipped" in rendered
     assert "Missing statuses: none" in rendered
     assert "does not establish that the repository is secure" in rendered
