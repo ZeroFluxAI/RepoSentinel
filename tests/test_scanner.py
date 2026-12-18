@@ -1507,3 +1507,58 @@ def test_optional_scanner_timeout_is_reported_without_aborting_scan(tmp_path: Pa
     assert any(item.title == "Semgrep execution error" for item in result.findings)
     assert result.checks["osv-scanner"] == "skipped: executable not installed"
 
+
+
+
+def test_gitleaks_i18n_digest_hint_is_narrow_and_never_suppresses():
+    digest = "03a21915504df93cf5dba0636080f62e"
+    report = json.dumps([{
+        "RuleID": "generic-api-key",
+        "Description": "Generic API Key",
+        "File": "packages/i18n/src/i18n.lock",
+        "StartLine": 12,
+        "Secret": digest,
+        "Match": f'"chat.composer.mode.workspace-write": "{digest}",',
+    }])
+
+    finding = _parse_gitleaks(report)[0]
+
+    assert finding.triage_classification == "likely-generated-i18n-digest"
+    assert finding.suppressed is False
+    assert finding.severity == "high"
+    assert "no suppression was applied" in finding.triage_note
+
+
+def test_gitleaks_does_not_classify_credential_named_i18n_entries_as_digests():
+    digest = "03a21915504df93cf5dba0636080f62e"
+    report = json.dumps([{
+        "RuleID": "generic-api-key",
+        "Description": "Generic API Key",
+        "File": "packages/i18n/src/i18n.lock",
+        "StartLine": 13,
+        "Secret": digest,
+        "Match": f'"api.token.value": "{digest}",',
+    }])
+
+    finding = _parse_gitleaks(report)[0]
+
+    assert finding.triage_classification is None
+    assert finding.suppressed is False
+    assert finding.severity == "high"
+
+
+def test_gitleaks_does_not_classify_digest_shape_outside_exact_catalog_path():
+    digest = "03a21915504df93cf5dba0636080f62e"
+    report = json.dumps([{
+        "RuleID": "generic-api-key",
+        "Description": "Generic API Key",
+        "File": "config/i18n.lock",
+        "StartLine": 13,
+        "Secret": digest,
+        "Match": f'"chat.composer.mode": "{digest}",',
+    }])
+
+    finding = _parse_gitleaks(report)[0]
+
+    assert finding.triage_classification is None
+    assert finding.suppressed is False
