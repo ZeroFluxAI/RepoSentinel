@@ -100,7 +100,7 @@ A versioned OpenAPI 3.1 contract is defined in `openapi.yaml`. The optional loop
 
 ## Project status
 
-Initial development release. See [the engineering roadmap](docs/ROADMAP.md) for shipped capabilities and remaining phases. This project is a defensive developer tool, not a complete security audit or compliance certification.
+Pre-1.0 development build. Automated CI, Windows dashboard smoke tests, package-build checks, and external repository validation are passing on the active feature branch. Stable release approval is still pending independent security review, scanner-toolchain advisory remediation, repository governance, end-to-end release validation, and local user acceptance. See [the release readiness checklist](docs/RELEASE_READINESS.md) and [engineering roadmap](docs/ROADMAP.md). This project is a defensive developer tool, not a complete security audit or compliance certification.
 
 ## Security
 
