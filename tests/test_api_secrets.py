@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from reposentinel.api_secrets import scan_api_secrets
+from reposentinel.scanner import scan
 
 
 def test_detects_provider_shaped_api_keys_without_exposing_values(tmp_path: Path):
@@ -65,3 +66,14 @@ def test_scans_environment_and_frontend_files(tmp_path: Path):
     assert len(findings) == 2
     assert {finding.path for finding in findings} == {".env", "public/config.js"}
     assert all(token not in finding.message for finding in findings)
+
+
+
+def test_api_secret_check_runs_in_quick_scan_mode(tmp_path: Path):
+    token = "sk-proj-" + "A1b2C3d4E5f6G7h8J9k0LmN1"
+    (tmp_path / "app.js").write_text(f'const key = "{token}";\\n', encoding="utf-8")
+
+    result = scan(tmp_path, local_only=True)
+
+    assert result.checks["api-secrets"] == "completed"
+    assert any(finding.check == "api-secrets" for finding in result.findings)
