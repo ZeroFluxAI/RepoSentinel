@@ -1631,11 +1631,7 @@ def test_dockerfile_policy_scans_nested_files_and_prunes_generated_directories(t
         encoding="utf-8",
     )
 
-    result = scan(tmp_path, local_only=True)
-    docker_findings = [
-        item for item in result.findings
-        if item.check == "dockerfile-policy"
-    ]
+    docker_findings = scanner._dockerfile_policy(tmp_path)
 
     assert any(item.path and item.path.replace("\\", "/").endswith("services/api/Dockerfile") for item in docker_findings)
     assert not any(item.path and "node_modules" in item.path.replace("\\", "/") for item in docker_findings)
@@ -1650,8 +1646,8 @@ def test_dockerfile_policy_skips_symlinked_dockerfiles(tmp_path: Path):
     except (OSError, NotImplementedError):
         pytest.skip("Symlinks are unavailable in this environment")
 
-    result = scan(tmp_path, local_only=True)
+    docker_findings = scanner._dockerfile_policy(tmp_path)
     assert not any(
-        item.check == "dockerfile-policy" and item.path and item.path.endswith("Dockerfile.external")
-        for item in result.findings
+        item.path and item.path.endswith("Dockerfile.external")
+        for item in docker_findings
     )
