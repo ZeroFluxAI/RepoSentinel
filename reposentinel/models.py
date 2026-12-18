@@ -32,6 +32,8 @@ class Finding:
     suppression_expires: str | None = None
     remediation: str | None = None
     ai_explanation: str | None = None
+    triage_classification: str | None = None
+    triage_note: str | None = None
 
     @property
     def fingerprint(self) -> str:
