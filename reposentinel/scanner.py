@@ -1508,8 +1508,12 @@ def scan(
                                                "Semgrep could not complete the scan; diagnostic output was withheld."))
                 result.checks["semgrep"] = "error"
             else:
-                result.findings.extend(_parse_semgrep(run, root))
-                result.checks["semgrep"] = "completed"
+                parsed = _parse_semgrep(run, root)
+                result.findings.extend(parsed)
+                invalid_report = bool(parsed) and parsed[0].title in {
+                    "Could not parse Semgrep output", "Invalid Semgrep report"
+                }
+                result.checks["semgrep"] = "error" if invalid_report else "completed"
 
     requirements_files = sorted(root.glob("requirements*.txt"))
     if checks.get("pip_audit", True) and not requirements_files:
@@ -1533,7 +1537,12 @@ def scan(
                         str(manifest.relative_to(root)),
                     ))
                 else:
-                    result.findings.extend(_parse_pip_audit(run))
+                    parsed = _parse_pip_audit(run)
+                    result.findings.extend(parsed)
+                    if parsed and parsed[0].title in {
+                        "Could not parse pip-audit output", "Invalid pip-audit report"
+                    }:
+                        audit_errors += 1
             result.checks["pip-audit"] = "error" if audit_errors else "completed"
 
 
@@ -1556,8 +1565,12 @@ def scan(
                 ))
                 result.checks["npm-audit"] = "error"
             else:
-                result.findings.extend(_parse_npm_audit(run.stdout))
-                result.checks["npm-audit"] = "completed"
+                parsed = _parse_npm_audit(run.stdout)
+                result.findings.extend(parsed)
+                invalid_report = bool(parsed) and parsed[0].title in {
+                    "Could not parse npm audit output", "Invalid npm audit report"
+                }
+                result.checks["npm-audit"] = "error" if invalid_report else "completed"
 
 
     if checks.get("osv_scanner", True):
@@ -1630,7 +1643,12 @@ def scan(
                         rule_id=f"trivy/execution-error/{image}",
                     ))
                     continue
-                result.findings.extend(parse_trivy_report(run.stdout, image))
+                parsed = parse_trivy_report(run.stdout, image)
+                result.findings.extend(parsed)
+                if parsed and parsed[0].title in {
+                    "Could not parse Trivy report", "Invalid Trivy report"
+                }:
+                    image_errors += 1
             result.checks["trivy-image"] = "error" if image_errors else "completed"
     elif image_references:
         result.checks["trivy-image"] = "skipped: disabled in configuration"
