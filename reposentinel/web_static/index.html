@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080d19">\n  <meta name="description" content="Local-first repository security scanning and risk analysis.">\n  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cpath fill=%27%230b1728%27 d=%27M0 0h32v32H0z%27/%3E%3Cpath fill=%27none%27 stroke=%27%2345e6d1%27 stroke-width=%272%27 d=%27M16 3 27 7v8c0 7-4.7 11.5-11 14C9.7 26.5 5 22 5 15V7z%27/%3E%3Cpath fill=%27none%27 stroke=%27%2369a9ff%27 stroke-width=%272%27 d=%27m10 16 4 4 8-9%27/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#080d19">\n  <meta name="description" content="Pre-publish security checks for AI-assisted projects, API keys, secrets, dependencies, and risky configuration.">\n  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cpath fill=%27%230b1728%27 d=%27M0 0h32v32H0z%27/%3E%3Cpath fill=%27none%27 stroke=%27%2345e6d1%27 stroke-width=%272%27 d=%27M16 3 27 7v8c0 7-4.7 11.5-11 14C9.7 26.5 5 22 5 15V7z%27/%3E%3Cpath fill=%27none%27 stroke=%27%2369a9ff%27 stroke-width=%272%27 d=%27m10 16 4 4 8-9%27/%3E%3C/svg%3E">
   <title>RepoSentinel — Security Command Center</title>
   <link rel="stylesheet" href="/app.css">
 </head>
@@ -12,7 +12,7 @@
     <aside class="sidebar">
       <a class="brand" href="#" aria-label="RepoSentinel home">
         <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3 27 7v8c0 7-4.7 11.5-11 14C9.7 26.5 5 22 5 15V7l11-4Z"/><path d="m10 16 4 4 8-9" stroke="#69a9ff" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-        <span class="brand-copy"><strong>RepoSentinel</strong><small>SECURITY COMMAND CENTER</small></span>
+        <span class="brand-copy"><strong>RepoSentinel</strong><small>PRE-PUBLISH SECURITY CHECKS</small></span>
       </a>
       <div class="workspace-label">WORKSPACE</div>
       <nav class="nav" aria-label="Main navigation">
@@ -40,12 +40,12 @@
 
       <section class="view active" id="view-overview">
         <div class="page-heading">
-          <div><div class="eyebrow">SECURITY POSTURE</div><h1>Overview</h1><p class="subheading">Understand the security health of your codebase.</p></div>
+          <div><div class="eyebrow">SECURITY POSTURE</div><h1>Overview</h1><p class="subheading">Check AI-generated and manually written code before publishing or deploying.</p></div>
           <button class="button button-primary" data-go="scans"><span>＋</span> New scan</button>
         </div>
         <div class="welcome-strip">
           <div class="welcome-symbol">⌘</div>
-          <div><strong>Your local security command center</strong><p>Scan a repository, investigate findings, and review risk candidates — all from your browser.</p></div>
+          <div><strong>Your pre-publish security check</strong><p>Find exposed API keys, leaked secrets, vulnerable dependencies, and risky configuration before your project goes live.</p></div>
           <span class="strip-tag">PRIVATE · LOOPBACK</span>
         </div>
         <div class="metric-grid">
