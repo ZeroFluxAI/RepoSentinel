@@ -66,6 +66,27 @@ def render_html(result, attack_paths=None) -> str:
         f'{escape(str(coverage["note"]))}</p></section>'
     )
 
+    breakdown_rows = "".join(
+        "<tr>"
+        f"<th scope='row'>{escape(str(check))}</th>"
+        f"<td>{values['total']}</td>"
+        f"<td>{values['actionable']}</td>"
+        f"<td>{values['suppressed']}</td>"
+        f"<td>{escape(', '.join(f'{severity}: {count}' for severity, count in values['by_severity'].items()))}</td>"
+        "</tr>"
+        for check, values in summary["finding_breakdown"].items()
+    )
+    breakdown_section = (
+        '<section class="checks" aria-label="Finding breakdown">'
+        "<h2>Findings by scanner</h2>"
+        "<p class='muted'>Counts show reported findings, not unique vulnerabilities or exploitability.</p>"
+        "<table><thead><tr><th scope='col'>Scanner</th><th scope='col'>Total</th>"
+        "<th scope='col'>Actionable</th><th scope='col'>Suppressed</th>"
+        "<th scope='col'>Severity</th></tr></thead>"
+        f"<tbody>{breakdown_rows or '<tr><td colspan=5>No findings.</td></tr>'}</tbody></table>"
+        "</section>"
+    )
+
     checks = "".join(
         f"<li><code>{escape(str(name))}</code>: {escape(str(status))}</li>"
         for name, status in sorted(result.checks.items())
@@ -163,6 +184,7 @@ def render_html(result, attack_paths=None) -> str:
 </header>
 <section class="summary" aria-label="Scan summary">{metrics}</section>
 {coverage_banner}
+{breakdown_section}
 <section class="checks">
 <h2>Check status</h2>
 <ul>{checks or "<li>No check status recorded.</li>"}</ul>
