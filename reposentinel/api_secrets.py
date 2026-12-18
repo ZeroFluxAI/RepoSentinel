@@ -23,6 +23,7 @@ _TEXT_SUFFIXES = {
     ".ini", ".cfg", ".conf", ".properties", ".xml", ".env", ".sh", ".bash", ".zsh",
     ".ps1", ".bat", ".cmd", ".sql", ".go", ".rs", ".java", ".kt", ".php", ".rb",
     ".swift", ".dart", ".ex", ".exs", ".tf", ".tfvars", ".hcl", ".md", ".txt",
+    ".pem", ".key",
 }
 _SPECIAL_NAMES = {".env", ".npmrc", ".pypirc", ".netrc", "credentials", "config"}
 
