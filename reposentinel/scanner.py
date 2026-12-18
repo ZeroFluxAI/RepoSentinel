@@ -16,6 +16,7 @@ from hcl2 import SerializationOptions
 from lark.exceptions import UnexpectedInput
 
 from .api_secrets import scan_api_secrets
+from .appsec_code import scan_appsec_code
 from .config import load_config
 from .container_scan import parse_trivy_report, validate_image_reference
 from .models import Finding, ScanResult
@@ -1346,6 +1347,7 @@ def scan(
     check_names = {
         "local_policy": "local-policy",
         "api_secrets": "api-secrets",
+        "appsec_code": "appsec-code",
         "dockerfile_policy": "dockerfile-policy",
         "kubernetes_policy": "kubernetes-policy",
         "terraform_policy": "terraform-policy",
@@ -1383,6 +1385,13 @@ def scan(
         report_progress("Terraform infrastructure checks")
         result.findings.extend(_terraform_policy(root))
         result.checks["terraform-policy"] = "completed"
+
+    if checks.get("appsec_code", True):
+        report_progress("Built-in application code security checks")
+        result.findings.extend(scan_appsec_code(root))
+        result.checks["appsec-code"] = "completed"
+    else:
+        result.checks["appsec-code"] = "skipped: disabled in configuration"
 
     if checks.get("api_secrets", True):
         report_progress("Built-in API key and credential detection")
