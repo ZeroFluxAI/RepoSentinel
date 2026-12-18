@@ -186,6 +186,7 @@ class ScanResult:
             ),
             "suppressed_count": sum(item.suppressed for item in self.findings),
             "baselined_count": sum(item.baselined for item in self.findings),
+            "finding_breakdown": self._finding_breakdown(),
             "observed_risk_index": self.observed_risk_index,
             "observed_risk_rating": self.observed_risk_rating,
             "risk_index_method": {
