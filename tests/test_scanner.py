@@ -1553,6 +1553,32 @@ def test_gitleaks_classifies_redacted_digest_from_source_line(tmp_path: Path):
     assert finding.severity == "high"
 
 
+def test_gitleaks_history_does_not_use_current_source_line_for_triage(tmp_path: Path):
+    digest = "03a21915504df93cf5dba0636080f62e"
+    catalog = tmp_path / "packages" / "i18n" / "src" / "i18n.lock"
+    catalog.parent.mkdir(parents=True)
+    catalog.write_text(
+        '{\n  "chat.composer.mode.workspace-write": "' + digest + '",\n}\n',
+        encoding="utf-8",
+    )
+    report_path = tmp_path / "gitleaks-history.json"
+    report_path.write_text(json.dumps([{
+        "RuleID": "generic-api-key",
+        "Description": "Generic API Key",
+        "File": "packages/i18n/src/i18n.lock",
+        "StartLine": 2,
+        "Secret": "REDACTED",
+        "Match": "REDACTED",
+    }]), encoding="utf-8")
+
+    findings, report_ok = scanner._load_gitleaks_report(
+        report_path, "gitleaks-history", tmp_path
+    )
+
+    assert report_ok is True
+    assert findings[0].triage_classification is None
+
+
 def test_gitleaks_does_not_classify_credential_named_i18n_entries_as_digests():
     digest = "03a21915504df93cf5dba0636080f62e"
     report = json.dumps([{
