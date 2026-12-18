@@ -368,7 +368,10 @@ def _normalize_repo_path(path: object, root: Path | None) -> str | None:
     return candidate.as_posix()
 
 
-def _is_generated_i18n_digest(path: str | None, rule_id: str, secret: object, match: object) -> bool:
+def _is_generated_i18n_digest(
+    path: str | None, rule_id: str, secret: object, match: object,
+    root: Path | None = None, line_number: object = None,
+) -> bool:
     """Recognize only a narrow localization-digest shape; never suppress it.
 
     The classification is a review hint. It remains a high-severity actionable
@@ -376,17 +379,27 @@ def _is_generated_i18n_digest(path: str | None, rule_id: str, secret: object, ma
     """
     if path != "packages/i18n/src/i18n.lock" or rule_id != "generic-api-key":
         return False
-    if not isinstance(secret, str) or re.fullmatch(r"[0-9a-f]{32}", secret) is None:
-        return False
-    if not isinstance(match, str) or len(match) > 2048:
-        return False
-    line = match.strip()
+    line = match.strip() if isinstance(match, str) and len(match) <= 2048 else ""
+    # Gitleaks is invoked with --redact, so the JSON Secret/Match fields may
+    # contain redacted text. Re-read only the reported source line instead.
+    if root is not None and isinstance(line_number, int) and line_number > 0:
+        try:
+            target = (root / path).resolve()
+            target.relative_to(root.resolve())
+            source_lines = target.read_text(encoding="utf-8").splitlines()
+            if line_number <= len(source_lines):
+                line = source_lines[line_number - 1].strip()
+        except (OSError, UnicodeError, RuntimeError, ValueError):
+            return False
     entry = re.fullmatch(
         r"""["']([A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)+)["']\s*:\s*["']([0-9a-f]{32})["'],?""",
         line,
     )
-    if entry is None or entry.group(2) != secret:
+    if entry is None:
         return False
+    if isinstance(secret, str) and re.fullmatch(r"[0-9a-f]{32}", secret):
+        if entry.group(2) != secret:
+            return False
     key_segments = re.split(r"[._-]", entry.group(1).lower())
     sensitive_terms = ("api", "key", "token", "secret", "password", "credential", "auth", "private")
     return not any(term in segment for segment in key_segments for term in sensitive_terms)
@@ -411,7 +424,7 @@ def _parse_gitleaks(report: str, root: Path | None = None) -> list[Finding]:
         path = _normalize_repo_path(item.get("File"), root)
         line = item.get("StartLine")
         digest_hint = _is_generated_i18n_digest(
-            path, rule_id, item.get("Secret"), item.get("Match")
+            path, rule_id, item.get("Secret"), item.get("Match"), root, line
         )
         findings.append(Finding(
             "gitleaks", "high", f"Potential secret: {description}",
