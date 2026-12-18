@@ -1388,6 +1388,8 @@ def scan(
         report_progress("Built-in API key and credential detection")
         result.findings.extend(scan_api_secrets(root))
         result.checks["api-secrets"] = "completed"
+    else:
+        result.checks["api-secrets"] = "skipped: disabled in configuration"
 
     if local_only:
         # Make the deliberately limited scan scope explicit in every report.
