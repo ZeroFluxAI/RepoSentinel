@@ -118,3 +118,53 @@ def test_detects_multiple_credentials_on_one_line(tmp_path: Path):
         "api-secret/credential-assignment/aws-secret-access-key",
     }
     assert all(token not in finding.message for finding in findings)
+
+def test_detects_additional_provider_tokens_and_redacts_values(tmp_path: Path):
+    tokens = [
+        "glpat-" + "A1b2C3d4E5f6G7h8J9k0LmN1",
+        "shpat_" + "A1b2C3d4E5f6G7h8J9k0LmN1",
+        "GOCSPX-" + "A1b2C3d4E5f6G7h8J9k0LmN1",
+        "npm_" + "A1b2C3d4E5f6G7h8J9k0LmN1A2b3C4d5",
+    ]
+    (tmp_path / "tokens.txt").write_text("\\n".join(tokens), encoding="utf-8")
+
+    findings = scan_api_secrets(tmp_path)
+
+    assert len(findings) == len(tokens)
+    assert {finding.rule_id for finding in findings} == {
+        "api-secret/gitlab-personal-access-token",
+        "api-secret/shopify-access-token",
+        "api-secret/google-oauth-client-secret",
+        "api-secret/npm-access-token",
+    }
+    assert all(token not in finding.message for token in tokens)
+
+
+def test_detects_compact_jwt_without_disclosing_token(tmp_path: Path):
+    token = (
+        "eyJhbGciOiJIUzI1NiJ9"
+        ".eyJzdWIiOiIxMjM0NTY3ODkwIn0"
+        ".SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+    )
+    (tmp_path / "config.json").write_text(
+        '{"session": "' + token + '"}\\n', encoding="utf-8"
+    )
+
+    findings = scan_api_secrets(tmp_path)
+
+    assert len(findings) == 1
+    assert findings[0].rule_id == "api-secret/jwt-token"
+    assert token not in findings[0].message
+
+
+def test_detects_private_key_pem_marker_without_reading_key_material(tmp_path: Path):
+    marker = "-----BEGIN PRIVATE KEY-----"
+    (tmp_path / "private.pem").write_text(
+        marker + "\\nREDACTED_TEST_MATERIAL\\n", encoding="utf-8"
+    )
+
+    findings = scan_api_secrets(tmp_path)
+
+    assert len(findings) == 1
+    assert findings[0].rule_id == "api-secret/pem-private-key"
+    assert marker not in findings[0].message
