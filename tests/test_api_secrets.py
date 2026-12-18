@@ -77,3 +77,28 @@ def test_api_secret_check_runs_in_quick_scan_mode(tmp_path: Path):
 
     assert result.checks["api-secrets"] == "completed"
     assert any(finding.check == "api-secrets" for finding in result.findings)
+
+
+
+def test_detects_anthropic_provider_key_with_provider_specific_rule(tmp_path: Path):
+    token = "sk-ant-api03-" + "A1b2C3d4E5f6G7h8J9k0LmN1"
+    (tmp_path / "server.py").write_text(f'ANTHROPIC_API_KEY = "{token}"\\n', encoding="utf-8")
+
+    findings = scan_api_secrets(tmp_path)
+
+    assert len(findings) == 1
+    assert findings[0].rule_id == "api-secret/anthropic-api-key"
+    assert token not in findings[0].message
+
+
+def test_detects_jwt_and_service_role_secret_assignments(tmp_path: Path):
+    token = "Q7mP9xL2vR8nK4wT6yH3cB5d"
+    (tmp_path / "config.ts").write_text(
+        f'JWT_SECRET = "{token}"\\nSUPABASE_SERVICE_ROLE_KEY = "{token}"\\n',
+        encoding="utf-8",
+    )
+
+    findings = scan_api_secrets(tmp_path)
+
+    assert len(findings) == 2
+    assert all(token not in finding.message for finding in findings)
