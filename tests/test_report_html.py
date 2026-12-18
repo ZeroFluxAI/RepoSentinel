@@ -89,7 +89,7 @@ def test_html_report_prominently_labels_limited_scan_coverage():
         name: "completed"
         for name in (
             "local-policy", "dockerfile-policy", "kubernetes-policy", "terraform-policy",
-            "api-secrets", "gitleaks", "gitleaks-history", "semgrep", "pip-audit", "npm-audit", "osv-scanner",
+            "api-secrets", "appsec-code", "gitleaks", "gitleaks-history", "semgrep", "pip-audit", "npm-audit", "osv-scanner",
         )
     }
     checks["trivy-image"] = "not requested"
