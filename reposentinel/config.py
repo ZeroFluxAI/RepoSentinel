@@ -11,6 +11,7 @@ DEFAULTS = {
     "checks": {
         "local_policy": True,
         "api_secrets": True,
+        "appsec_code": True,
         "gitleaks": True,
         "gitleaks_history": True,
         "semgrep": True,
