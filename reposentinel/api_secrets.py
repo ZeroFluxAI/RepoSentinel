@@ -38,7 +38,7 @@ _PROVIDER_PATTERNS = (
     ("webhook-signing-secret", re.compile(r"\bwhsec_[A-Za-z0-9]{20,}\b")),
 )
 _ASSIGNMENT = re.compile(
-    r"""(?i)\b(api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|secret[_-]?key|private[_-]?key|password|passwd|webhook[_-]?secret)\b\s*[:=]\s*["']?([A-Za-z0-9_./+=-]{16,})"""
+    r"""(?i)\b([A-Za-z0-9_-]*(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|secret[_-]?key|private[_-]?key|password|passwd|webhook[_-]?secret))\b\s*[:=]\s*["']?([A-Za-z0-9_./+=-]{16,})"""
 )
 _PLACEHOLDERS = {
     "changeme", "change_me", "your_api_key", "your-api-key", "replace_me",
@@ -70,7 +70,7 @@ def _candidate_files(root: Path):
         )
         for filename in sorted(filenames):
             path = Path(current) / filename
-            if path.is_symlink() or (path.suffix.lower() not in _TEXT_SUFFIXES and filename.lower() not in _SPECIAL_NAMES):
+            if path.is_symlink() or (path.suffix.lower() not in _TEXT_SUFFIXES and filename.lower() not in _SPECIAL_NAMES and not filename.lower().startswith(".env.")):
                 continue
             try:
                 if path.stat().st_size > _MAX_FILE_BYTES:
