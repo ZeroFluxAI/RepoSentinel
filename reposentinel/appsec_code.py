@@ -31,7 +31,7 @@ _RULES = (
         "appsec/sql-string-interpolation",
     ),
     (
-        re.compile(r"""(?i)(?:\.innerHTML\s*=\s*(?!["'])|dangerouslySetInnerHTML\s*=\s*\{\s*\{\s*__html\s*:)"""),
+        re.compile(r"""(?i)(?:\.innerHTML\s*=(?!\s*["'])\s*|dangerouslySetInnerHTML\s*=\s*\{\s*\{\s*__html\s*:)"""),
         "high", "Potential DOM-based cross-site scripting",
         "HTML is assigned through an unsafe rendering sink. Prefer text rendering or a vetted sanitizer and validate any trusted-HTML boundary.",
         "appsec/unsafe-html-sink",
@@ -43,7 +43,7 @@ _RULES = (
         "appsec/shell-command-execution",
     ),
     (
-        re.compile(r"""(?i)(?:fetch|axios\.(?:get|post|put|delete)|requests\.(?:get|post|put|delete)|httpx\.(?:get|post))\s*\([^\n]*(?:req(?:uest)?\.(?:query|body|params)|params\[['"][^]]+['"]\])"""),
+        re.compile(r"""(?i)(?:fetch|axios\.(?:get|post|put|delete)|requests\.(?:get|post|put|delete)|httpx\.(?:get|post))\s*\([^\n]*(?:req(?:uest)?\.(?:query|body|params|args)|params\[['"][^]]+['"]\])"""),
         "warning", "Potential server-side request forgery",
         "An outbound HTTP request appears to use request-controlled input. Apply strict destination allowlists, block private and link-local ranges, and validate redirects.",
         "appsec/request-controlled-url",
