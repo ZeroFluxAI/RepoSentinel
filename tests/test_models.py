@@ -2,7 +2,7 @@ from reposentinel.models import Finding, ScanResult
 
 _EXPECTED_CHECKS = (
     "local-policy", "dockerfile-policy", "kubernetes-policy", "terraform-policy",
-    "api-secrets", "gitleaks", "gitleaks-history", "semgrep", "pip-audit", "npm-audit",
+    "api-secrets", "appsec-code", "gitleaks", "gitleaks-history", "semgrep", "pip-audit", "npm-audit",
     "osv-scanner", "trivy-image",
 )
 
@@ -78,10 +78,10 @@ def test_scan_coverage_marks_quick_scan_as_limited():
     }))
     coverage = result.to_dict()["scan_coverage"]
     assert coverage["state"] == "limited"
-    assert coverage["checks_completed"] == 5
+    assert coverage["checks_completed"] == 6
     assert coverage["checks_skipped"] == 6
     assert coverage["checks_not_applicable"] == 1
-    assert coverage["completed_percent"] == 45
+    assert coverage["completed_percent"] == 50
     assert result.to_dict()["risk_assessment_status"] == "inconclusive"
 
 
@@ -89,7 +89,7 @@ def test_scan_coverage_marks_missing_engine_as_incomplete():
     result = ScanResult("repo", checks=_all_checks(**{"osv-scanner": "skipped: executable not installed"}))
     coverage = result.to_dict()["scan_coverage"]
     assert coverage["state"] == "incomplete"
-    assert coverage["completed_percent"] == 91
+    assert coverage["completed_percent"] == 92
 
 
 def test_scan_coverage_is_complete_when_all_applicable_checks_complete():
@@ -117,7 +117,7 @@ def test_scan_coverage_counts_partial_and_failed_engines():
     assert coverage["state"] == "incomplete"
     assert coverage["checks_failed"] == 1
     assert coverage["checks_partial"] == 1
-    assert coverage["completed_percent"] == 80
+    assert coverage["completed_percent"] == 82
 
 def test_scan_with_no_recorded_checks_has_unknown_coverage():
     result = ScanResult("repo")
@@ -145,13 +145,13 @@ def test_four_completed_checks_cannot_claim_complete_repository_coverage():
     })
     coverage = result.to_dict()["scan_coverage"]
     assert coverage["state"] == "incomplete"
-    assert coverage["checks_unclassified"] == 8
+    assert coverage["checks_unclassified"] == 9
     assert coverage["checks_missing"] == [
-        "api-secrets", "gitleaks", "gitleaks-history", "semgrep", "pip-audit",
+        "api-secrets", "appsec-code", "gitleaks", "gitleaks-history", "semgrep", "pip-audit",
         "npm-audit", "osv-scanner", "trivy-image",
     ]
-    assert coverage["checks_applicable"] == 12
-    assert coverage["completed_percent"] == 33
+    assert coverage["checks_applicable"] == 13
+    assert coverage["completed_percent"] == 31
     assert result.to_dict()["risk_assessment_status"] == "inconclusive"
 
 
