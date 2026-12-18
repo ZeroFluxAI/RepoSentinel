@@ -150,5 +150,13 @@ def parse_osv_report(output: str, root: Path) -> list[Finding]:
                     source_path,
                     rule_id=f"osv/{identity}",
                     remediation=remediation,
+                    dependency_name=name,
+                    dependency_version=version,
+                    dependency_ecosystem=ecosystem,
+                    advisory_id=identifier,
+                    advisory_aliases=aliases,
+                    fixed_versions=fixed,
+                    dependency_relationship="unknown",
+                    reachability_status="not-assessed",
                 ))
     return findings
