@@ -210,7 +210,7 @@
           const coverageText = incomplete
             ? "<p><strong>Scan coverage is " + escapeText(coverage.state || "incomplete") + ":</strong> " + escapeText(coverage.completed_percent ?? "—") + "% of applicable checks completed. Install or repair missing scanners, then scan again.</p>"
             : "<p>All applicable checks completed. Review the scan scope and report before drawing conclusions.</p>";
-          return '<div class="empty-state"><strong>No findings were reported by the checks that ran.</strong><p>This does not establish that the repository is secure.</p>' + coverageText + skippedText + '<p>See the Overview page for the full scanner status and coverage breakdown.</p><button class="button button-primary" type="button" data-go="scans">Run another scan</button></div>';
+          return '<div class="empty-state"><strong>No findings were reported by the checks that ran.</strong><p>This does not establish that the repository is secure.</p>' + coverageText + skippedText + '<p>See the Overview page for the full scanner status and coverage breakdown. Use Scan repository in the left navigation to run another scan.</p></div>';
         })();
   }
   function renderPaths() {
