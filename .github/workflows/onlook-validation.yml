@@ -104,6 +104,34 @@ jobs:
           }
           report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
           coverage = report.get("scan_coverage", {})
+          checks = report.get("checks", {})
+          summary_lines = [
+              "# Onlook external repository validation",
+              "",
+              f"- Source revision: `{source_revision}`",
+              f"- Findings: **{report.get('finding_count', 0)}** "
+              f"(actionable: {report.get('actionable_count', 0)}, "
+              f"suppressed: {report.get('suppressed_count', 0)})",
+              f"- Observed risk index: **{report.get('observed_risk_index', 'unknown')}** "
+              f"({report.get('observed_risk_rating', 'unknown')})",
+              f"- Risk assessment: **{report.get('risk_assessment_status', 'unknown')}**",
+              f"- Coverage: **{coverage.get('state', 'unknown')}** "
+              f"({coverage.get('completed_percent', 0)}% of applicable checks completed)",
+              "",
+              "| Scanner | Status |",
+              "|---|---|",
+          ]
+          summary_lines.extend(
+              f"| {name} | {status} |" for name, status in sorted(checks.items())
+          )
+          if coverage.get("state") != "complete":
+              summary_lines.extend([
+                  "",
+                  "> **Warning:** Coverage is incomplete. Zero findings must not be treated as a clean security assessment.",
+              ])
+          Path(__import__("os").environ["GITHUB_STEP_SUMMARY"]).write_text(
+              "\\n".join(summary_lines) + "\\n", encoding="utf-8"
+          )
           print(json.dumps({
               "target": report.get("target"),
               "scan_metadata": report.get("scan_metadata"),
