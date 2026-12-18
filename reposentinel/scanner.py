@@ -1292,7 +1292,9 @@ def _load_gitleaks_report(
             check, "warning", "Gitleaks report unavailable",
             "The scanner did not produce a readable report; this check cannot be treated as clean.",
         )], False
-    findings = _parse_gitleaks(report, root)
+    findings = _parse_gitleaks(
+        report, root if check == "gitleaks" else None
+    )
     parse_failed = bool(findings) and findings[0].title in {
         "Could not parse Gitleaks report", "Invalid Gitleaks report"
     }
