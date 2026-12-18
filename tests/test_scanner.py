@@ -1,8 +1,8 @@
 import json
 import subprocess
+from pathlib import Path
 
 import pytest
-from pathlib import Path
 
 from reposentinel import scanner
 from reposentinel.scanner import (
@@ -1637,8 +1637,8 @@ def test_dockerfile_policy_scans_nested_files_and_prunes_generated_directories(t
         if item.check == "dockerfile-policy"
     ]
 
-    assert any(item.path and item.path.endswith("services/api/Dockerfile") for item in docker_findings)
-    assert not any(item.path and "node_modules" in item.path for item in docker_findings)
+    assert any(item.path and item.path.replace("\\", "/").endswith("services/api/Dockerfile") for item in docker_findings)
+    assert not any(item.path and "node_modules" in item.path.replace("\\", "/") for item in docker_findings)
 
 
 def test_dockerfile_policy_skips_symlinked_dockerfiles(tmp_path: Path):
