@@ -103,3 +103,15 @@ def test_html_report_prominently_labels_limited_scan_coverage():
     assert "Missing statuses: none" in rendered
     assert "does not establish that the repository is secure" in rendered
 
+
+
+def test_html_report_displays_per_scanner_finding_breakdown():
+    result = ScanResult(target="repo", findings=[
+        Finding("osv-scanner", "high", "Advisory", "Review dependency."),
+        Finding("gitleaks", "warning", "Possible secret", "Redacted."),
+    ])
+    rendered = render_html(result)
+    assert "Findings by scanner" in rendered
+    assert "osv-scanner" in rendered
+    assert "gitleaks" in rendered
+    assert "Counts show reported findings, not unique vulnerabilities or exploitability." in rendered
