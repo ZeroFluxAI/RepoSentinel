@@ -1612,3 +1612,44 @@ def test_gitleaks_does_not_classify_digest_shape_outside_exact_catalog_path():
 
     assert finding.triage_classification is None
     assert finding.suppressed is False
+
+
+
+def test_dockerfile_policy_scans_nested_files_and_prunes_generated_directories(tmp_path: Path):
+    nested = tmp_path / "services" / "api"
+    nested.mkdir(parents=True)
+    (nested / "Dockerfile").write_text(
+        "FROM python:latest\nUSER root\n",
+        encoding="utf-8",
+    )
+    generated = tmp_path / "node_modules" / "example"
+    generated.mkdir(parents=True)
+    (generated / "Dockerfile").write_text(
+        "FROM python:latest\nUSER root\n",
+        encoding="utf-8",
+    )
+
+    result = scan(tmp_path, local_only=True)
+    docker_findings = [
+        item for item in result.findings
+        if item.check == "dockerfile-policy"
+    ]
+
+    assert any(item.path and item.path.endswith("services/api/Dockerfile") for item in docker_findings)
+    assert not any(item.path and "node_modules" in item.path for item in docker_findings)
+
+
+def test_dockerfile_policy_skips_symlinked_dockerfiles(tmp_path: Path):
+    outside = tmp_path.parent / "outside-Dockerfile"
+    outside.write_text("FROM python:latest\nUSER root\n", encoding="utf-8")
+    link = tmp_path / "Dockerfile.external"
+    try:
+        link.symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlinks are unavailable in this environment")
+
+    result = scan(tmp_path, local_only=True)
+    assert not any(
+        item.check == "dockerfile-policy" and item.path and item.path.endswith("Dockerfile.external")
+        for item in result.findings
+    )
