@@ -1651,3 +1651,38 @@ def test_dockerfile_policy_skips_symlinked_dockerfiles(tmp_path: Path):
         item.path and item.path.endswith("Dockerfile.external")
         for item in docker_findings
     )
+
+@pytest.mark.parametrize(
+    ("tool", "filename", "check_name", "images"),
+    [
+        ("semgrep", None, "semgrep", None),
+        ("pip-audit", "requirements.txt", "pip-audit", None),
+        ("npm", "package-lock.json", "npm-audit", None),
+        ("trivy", None, "trivy-image", ["alpine:latest"]),
+    ],
+)
+def test_scan_marks_malformed_external_scanner_reports_as_errors(
+    tmp_path: Path, monkeypatch, tool, filename, check_name, images
+):
+    if filename:
+        (tmp_path / filename).write_text("{}\n", encoding="utf-8")
+
+    monkeypatch.setattr(
+        scanner.shutil,
+        "which",
+        lambda name: f"/fake/{name}" if name == tool else None,
+    )
+
+    def malformed_report(command, cwd):
+        return subprocess.CompletedProcess(command, 0, "{", "")
+
+    monkeypatch.setattr(scanner, "_run", malformed_report)
+
+    result = scan(tmp_path, images=images)
+
+    assert result.checks[check_name] == "error"
+    assert any(
+        finding.check == check_name and finding.severity == "warning"
+        for finding in result.findings
+    )
+
