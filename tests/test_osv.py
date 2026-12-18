@@ -80,3 +80,48 @@ def test_osv_finding_exposes_structured_dependency_context_without_claiming_reac
     assert payload["fixed_versions"] == ["1.5.5"]
     assert payload["dependency_relationship"] == "unknown"
     assert payload["reachability_status"] == "not-assessed"
+
+
+
+def test_osv_report_derives_critical_severity_from_cvss_v3_vector(tmp_path):
+    report = _report(tmp_path, [{
+        "id": "CVE-2026-9999",
+        "severity": [{
+            "type": "CVSS_V3",
+            "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        }],
+    }])
+    finding = parse_osv_report(json.dumps(report), tmp_path)[0]
+    assert finding.severity == "critical"
+
+
+def test_osv_report_uses_highest_valid_cvss_score_and_keeps_database_severity_authoritative(tmp_path):
+    report = _report(tmp_path, [
+        {
+            "id": "CVE-2026-1111",
+            "severity": [
+                {"type": "CVSS_V3", "score": "6.5"},
+                {"type": "CVSS_V3", "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"},
+            ],
+        },
+        {
+            "id": "CVE-2026-2222",
+            "database_specific": {"severity": "LOW"},
+            "severity": [{"type": "CVSS_V3", "score": "9.8"}],
+        },
+    ])
+    findings = parse_osv_report(json.dumps(report), tmp_path)
+    assert findings[0].severity == "critical"
+    assert findings[1].severity == "low"
+
+
+def test_osv_report_falls_back_conservatively_for_invalid_cvss_vector(tmp_path):
+    report = _report(tmp_path, [{
+        "id": "CVE-2026-3333",
+        "severity": [{
+            "type": "CVSS_V3",
+            "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H",
+        }],
+    }])
+    finding = parse_osv_report(json.dumps(report), tmp_path)[0]
+    assert finding.severity == "warning"
