@@ -66,3 +66,17 @@ def test_osv_report_rejects_malformed_vulnerability_identity(tmp_path):
     report = _report(tmp_path, [{"id": "../bad"}])
     with pytest.raises(ValueError, match="ID"):
         parse_osv_report(json.dumps(report), tmp_path)
+
+
+def test_osv_finding_exposes_structured_dependency_context_without_claiming_reachability(tmp_path):
+    finding = parse_osv_report(json.dumps(_report(tmp_path)), tmp_path)[0]
+    payload = finding.to_dict()
+
+    assert payload["dependency_name"] == "regex"
+    assert payload["dependency_version"] == "1.5.1"
+    assert payload["dependency_ecosystem"] == "crates.io"
+    assert payload["advisory_id"] == "GHSA-m5pq-gvj9-9vr8"
+    assert payload["advisory_aliases"] == ["CVE-2022-24713", "RUSTSEC-2022-0013"]
+    assert payload["fixed_versions"] == ["1.5.5"]
+    assert payload["dependency_relationship"] == "unknown"
+    assert payload["reachability_status"] == "not-assessed"
