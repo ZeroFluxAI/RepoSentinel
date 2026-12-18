@@ -1529,6 +1529,30 @@ def test_gitleaks_i18n_digest_hint_is_narrow_and_never_suppresses():
     assert "no suppression was applied" in finding.triage_note
 
 
+def test_gitleaks_classifies_redacted_digest_from_source_line(tmp_path: Path):
+    digest = "03a21915504df93cf5dba0636080f62e"
+    catalog = tmp_path / "packages" / "i18n" / "src" / "i18n.lock"
+    catalog.parent.mkdir(parents=True)
+    catalog.write_text(
+        '{\n  "chat.composer.mode.workspace-write": "' + digest + '",\n}\n',
+        encoding="utf-8",
+    )
+    report = json.dumps([{
+        "RuleID": "generic-api-key",
+        "Description": "Generic API Key",
+        "File": "packages/i18n/src/i18n.lock",
+        "StartLine": 2,
+        "Secret": "REDACTED",
+        "Match": "REDACTED",
+    }])
+
+    finding = _parse_gitleaks(report, tmp_path)[0]
+
+    assert finding.triage_classification == "likely-generated-i18n-digest"
+    assert finding.suppressed is False
+    assert finding.severity == "high"
+
+
 def test_gitleaks_does_not_classify_credential_named_i18n_entries_as_digests():
     digest = "03a21915504df93cf5dba0636080f62e"
     report = json.dumps([{
