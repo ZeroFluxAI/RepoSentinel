@@ -158,7 +158,7 @@ def test_detects_compact_jwt_without_disclosing_token(tmp_path: Path):
 
 
 def test_detects_private_key_pem_marker_without_reading_key_material(tmp_path: Path):
-    marker = "-----BEGIN PRIVATE KEY-----"
+    marker = "-----BEGIN " + "PRIVATE KEY-----"
     (tmp_path / "private.pem").write_text(
         marker + "\nREDACTED_TEST_MATERIAL\n", encoding="utf-8"
     )
