@@ -149,6 +149,17 @@
         ? `<strong>Scan coverage: ${escapeText(coverageState)}.</strong><span>${coverage.completed_percent ?? "—"}% of applicable checks completed · ${coverage.checks_completed ?? entries.filter(([, status]) => status === "completed").length} completed · ${coverage.checks_skipped ?? skippedChecks.length} skipped · ${coverage.checks_partial ?? partialChecks.length} partial · ${coverage.checks_failed ?? failedChecks.length} errors. Missing statuses: ${escapeText((coverage.checks_missing || []).join(", ") || "none")}. A zero-finding result must not be interpreted as a clean bill of health. Review the engine statuses below and install/repair missing scanners.</span>`
         : "";
     }
+    const breakdown = result?.finding_breakdown || {};
+    const breakdownEntries = Object.entries(breakdown);
+    $("#scanner-breakdown").innerHTML = breakdownEntries.length
+      ? breakdownEntries.map(([scanner, values]) => {
+        const severityMix = Object.entries(values.by_severity || {})
+          .sort(([left], [right]) => severityOrder.indexOf(left) - severityOrder.indexOf(right))
+          .map(([severity, total]) => `${escapeText(severity)}: ${Number(total) || 0}`)
+          .join(" · ");
+        return `<tr><td class="repo-cell">${escapeText(scanner)}</td><td>${Number(values.total) || 0}</td><td>${Number(values.actionable) || 0}</td><td>${Number(values.suppressed) || 0}</td><td>${severityMix || "—"}</td></tr>`;
+      }).join("")
+      : '<tr><td colspan="5" class="empty-cell">No findings in the latest scan.</td></tr>';
     $("#check-list").innerHTML = entries.length ? entries.map(([name, status]) => {
       const value = String(status);
       const cls = value.startsWith("skipped") ? "skipped" : value.includes("error") ? "error" : "";
