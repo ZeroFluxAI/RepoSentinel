@@ -1,0 +1,67 @@
+from pathlib import Path
+
+from reposentinel.api_secrets import scan_api_secrets
+
+
+def test_detects_provider_shaped_api_keys_without_exposing_values(tmp_path: Path):
+    token = "sk-proj-" + "A1b2C3d4E5f6G7h8J9k0LmN1"
+    source = tmp_path / "src" / "client.ts"
+    source.parent.mkdir()
+    source.write_text(f'const apiKey = "{token}";\n', encoding="utf-8")
+
+    findings = scan_api_secrets(tmp_path)
+
+    assert len(findings) == 1
+    assert findings[0].check == "api-secrets"
+    assert findings[0].severity == "high"
+    assert findings[0].path == "src/client.ts"
+    assert findings[0].line == 1
+    assert "openai-api-key" in findings[0].rule_id
+    assert token not in findings[0].title
+    assert token not in findings[0].message
+
+
+def test_detects_generic_high_entropy_credential_assignments(tmp_path: Path):
+    token = "Q7mP9xL2vR8nK4wT6yH3cB5d"
+    (tmp_path / "settings.py").write_text(
+        f'PAYMENT_API_KEY = "{token}"\n', encoding="utf-8"
+    )
+
+    findings = scan_api_secrets(tmp_path)
+
+    assert len(findings) == 1
+    assert findings[0].rule_id == "api-secret/credential-assignment/payment-api-key"
+    assert token not in findings[0].message
+
+
+def test_ignores_common_environment_placeholders(tmp_path: Path):
+    (tmp_path / ".env.example").write_text(
+        'OPENAI_API_KEY="your_api_key_here"\nAPI_TOKEN="replace_me"\n',
+        encoding="utf-8",
+    )
+
+    assert scan_api_secrets(tmp_path) == []
+
+
+def test_skips_generated_dependency_directories(tmp_path: Path):
+    generated = tmp_path / "node_modules" / "demo"
+    generated.mkdir(parents=True)
+    token = "sk-proj-" + "A1b2C3d4E5f6G7h8J9k0LmN1"
+    (generated / "bundle.js").write_text(token, encoding="utf-8")
+
+    assert scan_api_secrets(tmp_path) == []
+
+
+def test_scans_environment_and_frontend_files(tmp_path: Path):
+    token = "ghp_" + "A1b2C3d4E5f6G7h8J9k0LmN1"
+    (tmp_path / ".env").write_text(f"GITHUB_TOKEN={token}\n", encoding="utf-8")
+    (tmp_path / "public").mkdir()
+    (tmp_path / "public" / "config.js").write_text(
+        f'window.config = {{ token: "{token}" }};\n', encoding="utf-8"
+    )
+
+    findings = scan_api_secrets(tmp_path)
+
+    assert len(findings) == 2
+    assert {finding.path for finding in findings} == {".env", "public/config.js"}
+    assert all(token not in finding.message for finding in findings)
