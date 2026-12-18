@@ -40,6 +40,13 @@ _PROVIDER_PATTERNS = (
     ("sendgrid-api-key", re.compile(r"\bSG\.[A-Za-z0-9_-]{20,}\b")),
     ("resend-api-key", re.compile(r"\bre_[A-Za-z0-9_]{24,}\b")),
     ("webhook-signing-secret", re.compile(r"\bwhsec_[A-Za-z0-9]{20,}\b")),
+    ("google-oauth-client-secret", re.compile(r"\bGOCSPX-[A-Za-z0-9_-]{20,}\b")),
+    ("gitlab-personal-access-token", re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}\b")),
+    ("shopify-access-token", re.compile(r"\bshpat_[A-Za-z0-9]{20,}\b")),
+    ("npm-access-token", re.compile(r"\bnpm_[A-Za-z0-9]{30,}\b")),
+    ("digitalocean-access-token", re.compile(r"\bdop_v1_[a-f0-9]{40,}\b")),
+    ("jwt-token", re.compile(r"\b[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\b")),
+    ("pem-private-key", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
 )
 _ASSIGNMENT = re.compile(
     r"""(?i)\b([A-Za-z0-9_-]*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|client[_-]?secret|secret[_-]?access[_-]?key|secret[_-]?key|private[_-]?key|service[_-]?role[_-]?key|database[_-]?url|password|passwd|webhook[_-]?secret|jwt[_-]?secret|session[_-]?secret|credential|token|secret))\b\s*[:=]\s*["']?([A-Za-z0-9_./+=-]{16,})"""
