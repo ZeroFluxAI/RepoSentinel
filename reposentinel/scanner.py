@@ -15,6 +15,7 @@ import yaml
 from hcl2 import SerializationOptions
 from lark.exceptions import UnexpectedInput
 
+from .api_secrets import scan_api_secrets
 from .config import load_config
 from .container_scan import parse_trivy_report, validate_image_reference
 from .models import Finding, ScanResult
@@ -1344,6 +1345,7 @@ def scan(
     checks = config["checks"]
     check_names = {
         "local_policy": "local-policy",
+        "api_secrets": "api-secrets",
         "dockerfile_policy": "dockerfile-policy",
         "kubernetes_policy": "kubernetes-policy",
         "terraform_policy": "terraform-policy",
@@ -1381,6 +1383,11 @@ def scan(
         report_progress("Terraform infrastructure checks")
         result.findings.extend(_terraform_policy(root))
         result.checks["terraform-policy"] = "completed"
+
+    if checks.get("api_secrets", True):
+        report_progress("Built-in API key and credential detection")
+        result.findings.extend(scan_api_secrets(root))
+        result.checks["api-secrets"] = "completed"
 
     if local_only:
         # Make the deliberately limited scan scope explicit in every report.
