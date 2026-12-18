@@ -382,12 +382,12 @@ def _is_generated_i18n_digest(path: str | None, rule_id: str, secret: object, ma
         return False
     line = match.strip()
     entry = re.fullmatch(
-        r'["\\']([A-Za-z][A-Za-z0-9_-]*(?:\\.[A-Za-z0-9_-]+)+)["\\']\\s*:\\s*["\\']([0-9a-f]{32})["\\'],?',
+        r"""["']([A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)+)["']\s*:\s*["']([0-9a-f]{32})["'],?""",
         line,
     )
     if entry is None or entry.group(2) != secret:
         return False
-    key_segments = re.split(r"[.\\-_]", entry.group(1).lower())
+    key_segments = re.split(r"[._-]", entry.group(1).lower())
     sensitive_terms = ("api", "key", "token", "secret", "password", "credential", "auth", "private")
     return not any(term in segment for segment in key_segments for term in sensitive_terms)
 
