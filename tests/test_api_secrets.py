@@ -171,9 +171,9 @@ def test_detects_private_key_pem_marker_without_reading_key_material(tmp_path: P
 
 def test_ignores_token_variables_and_cancel_token_factory_calls(tmp_path: Path):
     (tmp_path / "cancel.ts").write_text(
-        "const token = createCancelToken();\\n"
-        "const token = cancelTokenForWorkspace;\\n"
-        "token.cancel();\\n",
+        "const token = createCancelToken();\n"
+        "const token = cancelTokenForWorkspace;\n"
+        "token.cancel();\n",
         encoding="utf-8",
     )
 
@@ -182,9 +182,9 @@ def test_ignores_token_variables_and_cancel_token_factory_calls(tmp_path: Path):
 
 def test_ignores_known_non_secret_test_fixture_values(tmp_path: Path):
     (tmp_path / "fixtures.ts").write_text(
-        "const secret = 'STARTER-KEY-VALUE';\\n"
-        "const secret = 'STARTER-SECRET-VALUE';\\n"
-        "const token = 'sk-from-the-users-shell';\\n",
+        "const secret = 'STARTER-KEY-VALUE';\n"
+        "const secret = 'STARTER-SECRET-VALUE';\n"
+        "const token = 'sk-from-the-users-shell';\n",
         encoding="utf-8",
     )
 
@@ -193,7 +193,7 @@ def test_ignores_known_non_secret_test_fixture_values(tmp_path: Path):
 
 def test_detects_unquoted_environment_credentials(tmp_path: Path):
     token = "Q7mP9xL2vR8nK4wT6yH3cB5dZ9"
-    (tmp_path / ".env").write_text(f"PAYMENT_API_KEY={token}\\n", encoding="utf-8")
+    (tmp_path / ".env").write_text(f"PAYMENT_API_KEY={token}\n", encoding="utf-8")
 
     findings = scan_api_secrets(tmp_path)
 
