@@ -4,22 +4,22 @@ This checklist records verified engineering evidence and owner-controlled releas
 
 ## Latest automated verification
 
-Verified on feature branch `feature/web-dashboard`, commit `ede8e5f5fe89146bd09ec6a2516f93850af0fc65`:
+Verified on feature branch `feature/web-dashboard`, commit `ed647dda614295bc4fabf6d935c59cb54e40c5a9`:
 
-- [x] Python CI passed for Python 3.10, 3.11, and 3.12; each matrix job reports 272 tests passed and Ruff clean.
-- [x] Windows installation/dashboard smoke test passed, including HTTP endpoint checks.
-- [x] Wheel and source distribution build, archive validation, wheel installation, and CLI smoke test passed.
-- [x] RepoSentinel Security Gate passed: repository analysis, Semgrep, Gitleaks history scan, SARIF uploads, and the blocking runtime dependency scan completed successfully.
-- [x] Full external Onlook repository validation workflow completed successfully.
+- [x] Python CI passed on Python 3.10, 3.11, and 3.12; each matrix job reports 300 tests passed and Ruff clean.
+- [x] Windows installation/dashboard smoke test passed; 300 tests passed, Ruff was clean, and the dashboard health endpoint and static page responded successfully.
+- [x] Wheel and source distribution build, archive validation, wheel installation, CLI smoke test, and packaged dashboard assets passed.
+- [x] RepoSentinel Security Gate passed: Git-history secret scan, repository analysis, Semgrep, dependency checks, and isolated SARIF uploads succeeded.
+- [ ] Latest Onlook external-repository revalidation on this commit is still running. The most recent completed Onlook validation (commit `78d7284b9d8061c54901daf01ae47ad4f92453df`, target revision `3bc70ce2e0edb10fb038ef0431919882f42e5a8d`) completed with 100% applicable-check coverage and reported 388 findings (385 actionable), including 103 OSV dependency advisories. These are scanner findings requiring triage, not 388 confirmed exploitable vulnerabilities.
 - [x] CI actions are pinned to full commit SHAs and write-capable permissions are isolated to dedicated jobs.
-- [x] Security, evidence, heuristic risk, AI explanation, notifications, and remediation limitations are documented.
 
 Evidence:
-- [Python CI](https://github.com/ZeroFluxAI/RepoSentinel/actions/runs/50200808644)
-- [Security Gate](https://github.com/ZeroFluxAI/RepoSentinel/actions/runs/50200809062)
-- [Onlook validation](https://github.com/ZeroFluxAI/RepoSentinel/actions/runs/50200808537)
+- [Python CI — 300 tests across Python 3.10/3.11/3.12 and Windows](https://github.com/ZeroFluxAI/RepoSentinel/actions/runs/50452060883)
+- [RepoSentinel Security Gate](https://github.com/ZeroFluxAI/RepoSentinel/actions/runs/50452061049)
+- [Most recent completed Onlook validation](https://github.com/ZeroFluxAI/RepoSentinel/actions/runs/50215635744)
+- [Current Onlook revalidation](https://github.com/ZeroFluxAI/RepoSentinel/actions/runs/50452060878)
 
-These are automated checks on the feature branch. They do not replace owner review, local user acceptance, or independent security assessment.
+Automated checks are not an independent security review and do not replace local user acceptance or owner review.
 
 ## Open release blockers
 
