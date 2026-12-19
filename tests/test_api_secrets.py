@@ -200,3 +200,11 @@ def test_detects_unquoted_environment_credentials(tmp_path: Path):
     assert len(findings) == 1
     assert findings[0].rule_id == "api-secret/credential-assignment/payment-api-key"
     assert token not in findings[0].message
+
+def test_ignores_low_entropy_provider_shaped_placeholder(tmp_path: Path):
+    (tmp_path / "access.test.ts").write_text(
+        "const token = 'ghp_12345678901234567890';\\n",
+        encoding="utf-8",
+    )
+
+    assert scan_api_secrets(tmp_path) == []
