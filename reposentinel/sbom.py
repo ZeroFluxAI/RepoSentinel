@@ -200,6 +200,124 @@ def _javascript_components(root: Path) -> list[dict]:
     return components
 
 
+
+def _parse_jsonc(text: str) -> object:
+    """Parse Bun's JSONC lockfile syntax without altering quoted string contents."""
+    without_comments = []
+    index = 0
+    in_string = False
+    escaped = False
+    while index < len(text):
+        char = text[index]
+        if in_string:
+            without_comments.append(char)
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            index += 1
+            continue
+        if char == '"':
+            in_string = True
+            without_comments.append(char)
+            index += 1
+            continue
+        if char == "/" and index + 1 < len(text):
+            if text[index + 1] == "/":
+                index += 2
+                while index < len(text) and text[index] not in "\r\n":
+                    index += 1
+                continue
+            if text[index + 1] == "*":
+                index += 2
+                while index + 1 < len(text) and text[index:index + 2] != "*/":
+                    if text[index] in "\r\n":
+                        without_comments.append(text[index])
+                    index += 1
+                if index + 1 >= len(text):
+                    raise ValueError("bun.lock contains an unterminated block comment.")
+                index += 2
+                continue
+        without_comments.append(char)
+        index += 1
+
+    source = "".join(without_comments)
+    normalized = []
+    index = 0
+    in_string = False
+    escaped = False
+    while index < len(source):
+        char = source[index]
+        if in_string:
+            normalized.append(char)
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            index += 1
+            continue
+        if char == '"':
+            in_string = True
+            normalized.append(char)
+            index += 1
+            continue
+        if char == ",":
+            lookahead = index + 1
+            while lookahead < len(source) and source[lookahead].isspace():
+                lookahead += 1
+            if lookahead < len(source) and source[lookahead] in "}]":
+                index += 1
+                continue
+        normalized.append(char)
+        index += 1
+    try:
+        return json.loads("".join(normalized))
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f"bun.lock contains invalid JSONC at line {exc.lineno}, column {exc.colno}."
+        ) from exc
+
+
+def _bun_components(root: Path) -> list[dict]:
+    """Read exact npm package versions from Bun's JSONC bun.lock format."""
+    lockfile = root / "bun.lock"
+    if not lockfile.is_file():
+        return []
+    data = _parse_jsonc(lockfile.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise TypeError("bun.lock must contain a JSON object.")
+    packages = data.get("packages", {})
+    if not isinstance(packages, dict):
+        raise TypeError("bun.lock packages section must be an object.")
+    components = []
+    for package_name, entry in packages.items():
+        if not isinstance(package_name, str) or not isinstance(entry, list) or not entry:
+            continue
+        identifier = entry[0]
+        if not isinstance(identifier, str):
+            continue
+        name, separator, version = identifier.rpartition("@")
+        if not separator or not name or not version:
+            continue
+        # Bun package identifiers use name@version, including scoped names.
+        # Do not turn aliases or non-registry references into misleading npm PURLs.
+        if (
+            version.startswith(("npm:", "file:", "workspace:"))
+            or "npm:" in name
+            or "file:" in name
+            or "workspace:" in name
+            or (not name.startswith("@") and "@" in name)
+        ):
+            continue
+        if any(char.isspace() for char in version):
+            continue
+        components.append(_component(name, version, "npm"))
+    return components
+
 def _native_ecosystem_components(root: Path) -> list[dict]:
     components = []
     cargo = root / "Cargo.lock"
@@ -236,8 +354,11 @@ def generate_sbom(root: Path) -> dict:
     """Create a CycloneDX 1.5 inventory from supported Python and npm manifests/lockfiles."""
     root = root.resolve()
     components = (
-        _python_components(root) + _npm_components(root)
-        + _javascript_components(root) + _native_ecosystem_components(root)
+        _python_components(root)
+        + _npm_components(root)
+        + _javascript_components(root)
+        + _bun_components(root)
+        + _native_ecosystem_components(root)
     )
     unique = {(item["purl"], item["name"]): item for item in components}
     ordered = sorted(unique.values(), key=lambda item: (item["purl"], item["name"]))

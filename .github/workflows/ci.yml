@@ -55,6 +55,19 @@ jobs:
           python -m pip install --force-reinstall --no-deps dist/*.whl
           python -m pip check
           reposentinel --help
+          python - <<'PY'
+          from importlib.metadata import entry_points
+          from importlib.resources import files
+
+          assert any(
+              entry.name == "reposentinel-web"
+              for entry in entry_points(group="console_scripts")
+          )
+          assert files("reposentinel").joinpath("web_static/index.html").is_file()
+          assert files("reposentinel").joinpath("web_static/app.css").is_file()
+          assert files("reposentinel").joinpath("web_static/app.js").is_file()
+          print("RepoSentinel web entry point and packaged assets verified.")
+          PY
       - name: Verify distribution archives
         run: |
           python - <<'PY'
@@ -73,9 +86,74 @@ jobs:
           print("Built wheel and source distribution verified.")
           PY
 
+  windows-smoke:
+    name: Windows installation and dashboard smoke test
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install RepoSentinel
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Run test suite on Windows
+        run: pytest
+      - name: Check lint on Windows
+        run: ruff check .
+      - name: Launch browser dashboard and verify HTTP endpoints
+        shell: pwsh
+        run: |
+          @'
+          import json
+          import subprocess
+          import sys
+          import time
+          from urllib.request import urlopen
+
+          process = subprocess.Popen(
+              [sys.executable, "-m", "reposentinel.web"],
+              stdout=subprocess.PIPE,
+              stderr=subprocess.STDOUT,
+              text=True,
+          )
+          try:
+              for attempt in range(40):
+                  if process.poll() is not None:
+                      output = process.stdout.read() if process.stdout else ""
+                      raise RuntimeError(f"Dashboard exited early: {output}")
+                  try:
+                      with urlopen("http://127.0.0.1:8765/api/health", timeout=2) as response:
+                          health = json.loads(response.read())
+                          assert response.status == 200
+                          assert health["status"] == "ok"
+                      with urlopen("http://127.0.0.1:8765/", timeout=2) as response:
+                          page = response.read().decode("utf-8")
+                          assert response.status == 200
+                          assert "RepoSentinel" in page
+                      print("Windows dashboard startup, health API, and static page smoke tests passed.")
+                      break
+                  except Exception:
+                      if attempt == 39:
+                          raise
+                      time.sleep(0.5)
+              else:
+                  raise RuntimeError("Dashboard did not become ready.")
+          finally:
+              process.terminate()
+              try:
+                  process.wait(timeout=10)
+              except subprocess.TimeoutExpired:
+                  process.kill()
+                  process.wait(timeout=5)
+          '@ | python -
   notify-failure:
     name: Notify Slack on main-branch CI failure
-    needs: [test, build]
+    needs: [test, build, windows-smoke]
     if: failure() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

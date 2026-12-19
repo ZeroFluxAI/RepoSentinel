@@ -2,6 +2,8 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from reposentinel import scanner
 from reposentinel.scanner import (
     _load_gitleaks_report,
@@ -79,6 +81,24 @@ def test_gitleaks_parser_never_exposes_secret_material():
     assert "token=" not in findings[0].message
 
 
+def test_gitleaks_parser_normalizes_absolute_paths_to_repository_relative(tmp_path: Path):
+    root = tmp_path / "repository"
+    root.mkdir()
+    report = json.dumps([{
+        "RuleID": "generic-api-key",
+        "Description": "API key",
+        "File": str(root / "src" / "app.py"),
+        "StartLine": 7,
+        "Secret": "never-copy-this-secret",
+    }])
+
+    findings = _parse_gitleaks(report, root)
+
+    assert len(findings) == 1
+    assert findings[0].path == "src/app.py"
+    assert "never-copy-this-secret" not in findings[0].message
+
+
 def test_gitleaks_parser_handles_invalid_json():
     findings = _parse_gitleaks("{")
     assert len(findings) == 1
@@ -134,6 +154,26 @@ def test_semgrep_severity_is_normalized_for_repo_sentinel():
     findings = _parse_semgrep(subprocess.CompletedProcess([], 1, json.dumps(payload), ""))
     assert findings[0].severity == "high"
     assert findings[0].line == 3
+
+
+def test_semgrep_parser_normalizes_absolute_paths_to_repository_relative(tmp_path: Path):
+    root = tmp_path / "repository"
+    root.mkdir()
+    payload = {
+        "results": [{
+            "extra": {"severity": "ERROR", "message": "Unsafe call"},
+            "path": str(root / "src" / "app.ts"),
+            "start": {"line": 9},
+            "check_id": "javascript.test",
+        }]
+    }
+    findings = _parse_semgrep(subprocess.CompletedProcess(
+        [], 1, json.dumps(payload), ""
+    ), root)
+
+    assert len(findings) == 1
+    assert findings[0].path == "src/app.ts"
+    assert findings[0].line == 9
 
 
 def test_git_history_secret_scan_runs_for_git_repositories(tmp_path: Path, monkeypatch):
@@ -1412,3 +1452,237 @@ resource "aws_kms_key" "asymmetric_key" {
     assert findings[0].rule_id == (
         "terraform/aws-kms-key-rotation-disabled/rotation_disabled"
     )
+
+def test_local_only_explicitly_reports_external_engines_as_skipped(tmp_path: Path):
+    result = scan(tmp_path, local_only=True)
+
+    for name in (
+        "gitleaks",
+        "gitleaks-history",
+        "semgrep",
+        "pip-audit",
+        "npm-audit",
+        "osv-scanner",
+    ):
+        assert result.checks[name].startswith("skipped: quick scan mode")
+    assert result.checks["trivy-image"] == "not requested"
+
+
+def test_scan_audits_all_root_requirements_files(tmp_path: Path, monkeypatch):
+    (tmp_path / "requirements.txt").write_text("requests==2.32.3\n", encoding="utf-8")
+    (tmp_path / "requirements-dev.txt").write_text("pytest==8.3.4\n", encoding="utf-8")
+    audited = []
+
+    def fake_which(name):
+        return "/fake/pip-audit" if name == "pip-audit" else None
+
+    def fake_run(command, cwd):
+        audited.append(command[2])
+        return subprocess.CompletedProcess(command, 0, json.dumps({"dependencies": []}), "")
+
+    monkeypatch.setattr(scanner.shutil, "which", fake_which)
+    monkeypatch.setattr(scanner, "_run", fake_run)
+    result = scan(tmp_path)
+
+    assert audited == ["requirements-dev.txt", "requirements.txt"]
+    assert result.checks["pip-audit"] == "completed"
+    assert result.checks["npm-audit"] == "not applicable: no package-lock.json"
+
+
+def test_scan_reports_dependency_audits_as_not_applicable_without_manifests(tmp_path: Path):
+    result = scan(tmp_path)
+    assert result.checks["pip-audit"] == "not applicable: no root requirements*.txt files"
+    assert result.checks["npm-audit"] == "not applicable: no package-lock.json"
+
+def test_optional_scanner_timeout_is_reported_without_aborting_scan(tmp_path: Path, monkeypatch):
+    def fake_which(name):
+        return "/fake/semgrep" if name == "semgrep" else None
+
+    def timeout(command, cwd):
+        raise subprocess.TimeoutExpired(command, 180)
+
+    monkeypatch.setattr(scanner.shutil, "which", fake_which)
+    monkeypatch.setattr(scanner, "_run", timeout)
+    result = scan(tmp_path)
+
+    assert result.checks["semgrep"] == "error"
+    assert any(item.title == "Semgrep execution error" for item in result.findings)
+    assert result.checks["osv-scanner"] == "skipped: executable not installed"
+
+
+
+
+def test_gitleaks_i18n_digest_hint_is_narrow_and_never_suppresses():
+    digest = "03a21915504df93cf5dba0636080f62e"
+    report = json.dumps([{
+        "RuleID": "generic-api-key",
+        "Description": "Generic API Key",
+        "File": "packages/i18n/src/i18n.lock",
+        "StartLine": 12,
+        "Secret": digest,
+        "Match": f'"chat.composer.mode.workspace-write": "{digest}",',
+    }])
+
+    finding = _parse_gitleaks(report)[0]
+
+    assert finding.triage_classification == "likely-generated-i18n-digest"
+    assert finding.suppressed is False
+    assert finding.severity == "high"
+    assert "no suppression was applied" in finding.triage_note
+
+
+def test_gitleaks_classifies_redacted_digest_from_source_line(tmp_path: Path):
+    digest = "03a21915504df93cf5dba0636080f62e"
+    catalog = tmp_path / "packages" / "i18n" / "src" / "i18n.lock"
+    catalog.parent.mkdir(parents=True)
+    catalog.write_text(
+        '{\n  "chat.composer.mode.workspace-write": "' + digest + '",\n}\n',
+        encoding="utf-8",
+    )
+    report = json.dumps([{
+        "RuleID": "generic-api-key",
+        "Description": "Generic API Key",
+        "File": "packages/i18n/src/i18n.lock",
+        "StartLine": 2,
+        "Secret": "REDACTED",
+        "Match": "REDACTED",
+    }])
+
+    finding = _parse_gitleaks(report, tmp_path)[0]
+
+    assert finding.triage_classification == "likely-generated-i18n-digest"
+    assert finding.suppressed is False
+    assert finding.severity == "high"
+
+
+def test_gitleaks_history_does_not_use_current_source_line_for_triage(tmp_path: Path):
+    digest = "03a21915504df93cf5dba0636080f62e"
+    catalog = tmp_path / "packages" / "i18n" / "src" / "i18n.lock"
+    catalog.parent.mkdir(parents=True)
+    catalog.write_text(
+        '{\n  "chat.composer.mode.workspace-write": "' + digest + '",\n}\n',
+        encoding="utf-8",
+    )
+    report_path = tmp_path / "gitleaks-history.json"
+    report_path.write_text(json.dumps([{
+        "RuleID": "generic-api-key",
+        "Description": "Generic API Key",
+        "File": "packages/i18n/src/i18n.lock",
+        "StartLine": 2,
+        "Secret": "REDACTED",
+        "Match": "REDACTED",
+    }]), encoding="utf-8")
+
+    findings, report_ok = scanner._load_gitleaks_report(
+        report_path, "gitleaks-history", tmp_path
+    )
+
+    assert report_ok is True
+    assert findings[0].triage_classification is None
+
+
+def test_gitleaks_does_not_classify_credential_named_i18n_entries_as_digests():
+    digest = "03a21915504df93cf5dba0636080f62e"
+    report = json.dumps([{
+        "RuleID": "generic-api-key",
+        "Description": "Generic API Key",
+        "File": "packages/i18n/src/i18n.lock",
+        "StartLine": 13,
+        "Secret": digest,
+        "Match": f'"api.token.value": "{digest}",',
+    }])
+
+    finding = _parse_gitleaks(report)[0]
+
+    assert finding.triage_classification is None
+    assert finding.suppressed is False
+    assert finding.severity == "high"
+
+
+def test_gitleaks_does_not_classify_digest_shape_outside_exact_catalog_path():
+    digest = "03a21915504df93cf5dba0636080f62e"
+    report = json.dumps([{
+        "RuleID": "generic-api-key",
+        "Description": "Generic API Key",
+        "File": "config/i18n.lock",
+        "StartLine": 13,
+        "Secret": digest,
+        "Match": f'"chat.composer.mode": "{digest}",',
+    }])
+
+    finding = _parse_gitleaks(report)[0]
+
+    assert finding.triage_classification is None
+    assert finding.suppressed is False
+
+
+
+def test_dockerfile_policy_scans_nested_files_and_prunes_generated_directories(tmp_path: Path):
+    nested = tmp_path / "services" / "api"
+    nested.mkdir(parents=True)
+    (nested / "Dockerfile").write_text(
+        "FROM python:latest\nUSER root\n",
+        encoding="utf-8",
+    )
+    generated = tmp_path / "node_modules" / "example"
+    generated.mkdir(parents=True)
+    (generated / "Dockerfile").write_text(
+        "FROM python:latest\nUSER root\n",
+        encoding="utf-8",
+    )
+
+    docker_findings = scanner._dockerfile_policy(tmp_path)
+
+    assert any(item.path and item.path.replace("\\", "/").endswith("services/api/Dockerfile") for item in docker_findings)
+    assert not any(item.path and "node_modules" in item.path.replace("\\", "/") for item in docker_findings)
+
+
+def test_dockerfile_policy_skips_symlinked_dockerfiles(tmp_path: Path):
+    outside = tmp_path.parent / "outside-Dockerfile"
+    outside.write_text("FROM python:latest\nUSER root\n", encoding="utf-8")
+    link = tmp_path / "Dockerfile.external"
+    try:
+        link.symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlinks are unavailable in this environment")
+
+    docker_findings = scanner._dockerfile_policy(tmp_path)
+    assert not any(
+        item.path and item.path.endswith("Dockerfile.external")
+        for item in docker_findings
+    )
+
+@pytest.mark.parametrize(
+    ("tool", "filename", "check_name", "images"),
+    [
+        ("semgrep", None, "semgrep", None),
+        ("pip-audit", "requirements.txt", "pip-audit", None),
+        ("npm", "package-lock.json", "npm-audit", None),
+        ("trivy", None, "trivy-image", ["alpine:latest"]),
+    ],
+)
+def test_scan_marks_malformed_external_scanner_reports_as_errors(
+    tmp_path: Path, monkeypatch, tool, filename, check_name, images
+):
+    if filename:
+        (tmp_path / filename).write_text("{}\n", encoding="utf-8")
+
+    monkeypatch.setattr(
+        scanner.shutil,
+        "which",
+        lambda name: f"/fake/{name}" if name == tool else None,
+    )
+
+    def malformed_report(command, cwd):
+        return subprocess.CompletedProcess(command, 0, "{", "")
+
+    monkeypatch.setattr(scanner, "_run", malformed_report)
+
+    result = scan(tmp_path, images=images)
+
+    assert result.checks[check_name] == "error"
+    assert any(
+        finding.check == check_name and finding.severity == "warning"
+        for finding in result.findings
+    )
+

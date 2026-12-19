@@ -1,39 +1,45 @@
 # Release readiness checklist
 
-This checklist records engineering evidence and release blockers. It is not an independent security review and does not certify the project as secure or compliant.
+This checklist records verified engineering evidence and owner-controlled release blockers. It is not an independent security review and does not certify the project as secure or compliant.
 
-## Engineering verification
+## Latest automated verification
 
-- [x] Python CI matrix covers Python 3.10, 3.11, and 3.12.
-- [x] Automated tests and Ruff lint pass on commit `2448c51446bb0ec182cb8df627e8f53c7b4c1b69` (162 tests passed in each Python 3.10, 3.11, and 3.12 matrix job; Ruff lint passed).
-- [x] RepoSentinel Security Gate passed on revision `2448c51446bb0ec182cb8df627e8f53c7b4c1b69` (repository analysis, Git-history secret scan, isolated SARIF upload, and blocking application-runtime OSV scan succeeded). The separate advisory-only toolchain OSV job reports 26 known vulnerabilities across six packages; see issue #12.
-- [x] Workflow actions are pinned to full commit SHAs, use Node 24-compatible releases, and write permissions are isolated by job.
-- [x] Evidence, AI explanation, trend analytics, Slack notifications, and observed-risk features disclose their scope and limitations.
-- [ ] Exercise the tag-triggered release workflow and inspect the produced wheel/source archives plus signed attestations. No tag has been created. A non-publishing workflow-dispatch dry run is now available to test build provenance without creating a release; a real tag-triggered publication still needs owner validation. The workflow performs a blocking OSV runtime scan and verifies the wheel/sdist version matches the requested tag. See [docs/RELEASING.md](RELEASING.md) and [issue #13](https://github.com/ZeroFluxAI/RepoSentinel/issues/13).
-- [x] Test installation and CLI operation from the built wheel in the read-only CI build job; wheel and source archive checks passed on revision `2448c51446bb0ec182cb8df627e8f53c7b4c1b69`.
-- [x] Add signed SLSA build provenance generation and verify wheel/source attestations before release publication. End-to-end tag-triggered verification remains pending.
+Verified on feature branch `feature/web-dashboard`, commit `ed647dda614295bc4fabf6d935c59cb54e40c5a9`:
 
-## Security and governance
+- [x] Python CI passed on Python 3.10, 3.11, and 3.12; each matrix job reports 300 tests passed and Ruff clean.
+- [x] Windows installation/dashboard smoke test passed; 300 tests passed, Ruff was clean, and the dashboard health endpoint and static page responded successfully.
+- [x] Wheel and source distribution build, archive validation, wheel installation, CLI smoke test, and packaged dashboard assets passed.
+- [x] RepoSentinel Security Gate passed: Git-history secret scan, repository analysis, Semgrep, dependency checks, and isolated SARIF uploads succeeded.
+- [x] Full Onlook external-repository validation passed on code commit `ed647dda614295bc4fabf6d935c59cb54e40c5a9`, scanning target revision `3871e71ef50e1527940894ce391e2aab95d8987d`: 100% of applicable checks completed; 343 findings (340 actionable), including 103 OSV dependency advisories and two critical dependency advisories. The built-in API-secret check reported 13 findings after false-positive reductions. These are scanner findings requiring triage, not confirmed exploitable vulnerabilities.
+- [x] CI actions are pinned to full commit SHAs and write-capable permissions are isolated to dedicated jobs.
 
-- [x] Document an internal security self-assessment and residual risks in SECURITY_REVIEW.md.
-- [ ] Obtain an independent review by a qualified reviewer who did not implement these changes.
-- [ ] Enable repository rules requiring the Python CI and security gate checks before merging to the default branch. The rulesets API returned an empty list; the branch-protection endpoint returned 403 to the integration, so legacy branch protection remains unverified.
-- [ ] Confirm tag protection/release permissions restrict who can create version tags. The repository currently has no tags or published releases, and the available integration cannot create or protect a tag.
-- [x] Document a vulnerability disclosure process and response targets in `SECURITY.md`.
-- [ ] Confirm GitHub private vulnerability reporting is enabled and designate an active response owner.
-- [x] Pin CI Python scanner versions in `requirements-security.txt`; weekly Dependabot updates and a scanner-version review procedure are documented.
-- [ ] Resolve the 26 OSV advisories currently reported in six scanner-toolchain transitive packages; see [issue #12](https://github.com/ZeroFluxAI/RepoSentinel/issues/12). The findings remain visible in the advisory-only OSV job.
-- [ ] Confirm the next scheduled Dependabot cycle and review scanner updates before each release.
+Evidence:
+- [Python CI — 300 tests across Python 3.10/3.11/3.12 and Windows](https://github.com/ZeroFluxAI/RepoSentinel/actions/runs/50452060883)
+- [RepoSentinel Security Gate](https://github.com/ZeroFluxAI/RepoSentinel/actions/runs/50452061049)
+- [Onlook external repository validation](https://github.com/ZeroFluxAI/RepoSentinel/actions/runs/50452060878)
+
+Automated checks are not an independent security review and do not replace local user acceptance or owner review.
+
+## Open release blockers
+
+- [ ] **Independent security review:** obtain a review from a qualified person who did not implement the changes. The internal `docs/SECURITY_REVIEW.md` is a self-assessment, not an independent audit.
+- [ ] **Scanner-toolchain advisories:** issue [#12](https://github.com/ZeroFluxAI/RepoSentinel/issues/12) remains open. The latest advisory-only OSV job still reports 26 advisories across six packages: `anyio` 4.9.0, `idna` 3.9.0, `mcp` 1.29.0, `pip` 9.0.3, `python-multipart` 0.0.9, and `wcmatch` 8.5.2. Do not suppress these alerts or force incompatible transitive overrides. The pinned Semgrep release currently resolves the affected `mcp` dependency; upgrade only after compatibility and regression testing.
+- [ ] **Repository governance:** require Python CI and Security Gate checks before merging to `main`. The integration previously could not verify branch protection (403); repository owner must confirm the settings directly.
+- [ ] **Tag/release permissions:** confirm who can create version tags and publish releases. No v1.0 tag or release has been created.
+- [ ] **Vulnerability response ownership:** designate an active response owner and verify GitHub private vulnerability reporting is enabled.
+- [ ] **Release workflow dry run:** run the documented non-publishing provenance dry run from `main`, inspect the wheel and source archive, and verify signed attestations. Then validate the actual tag-triggered publication path only when release approval is granted.
+- [ ] **Local acceptance:** run the dashboard on the user's Windows laptop and manually test local-folder and public-GitHub scans, cancellation/error states, report downloads, and dark/light themes.
+- [ ] **PR integration and review:** PR [#15](https://github.com/ZeroFluxAI/RepoSentinel/pull/15) and PR [#16](https://github.com/ZeroFluxAI/RepoSentinel/pull/16) remain draft and unmerged. Review and integrate them in dependency order; do not merge unreviewed code.
+- [ ] **Release metadata:** package metadata remains at `0.1.0` and `CHANGELOG.md` still has an Unreleased section. Set the final version and finalize release notes only after the preceding checks and integration are complete.
 
 ## Deferred product boundaries
 
-- [ ] Framework-specific compliance exports require independent validation of mappings to authoritative control requirements; the current evidence bundle is not a compliance report.
-- [ ] Additional safe remediation previews require rule-by-rule proof that a patch does not guess application-specific values; current preview remains limited to workflow permission defaults.
-- [x] Optional main-branch Slack failure alerts are implemented for Python CI and the security gate; no secret is exposed to pull-request jobs.
-- [ ] Configure and test the optional Slack webhook secret if operational alerts are required.
-- [ ] Production API deployment is blocked until authentication, repository authorization, isolated workers, storage protection, retention, quotas, and tenant isolation are implemented and reviewed.
-- [ ] Multi-tenant RBAC, authenticated dashboard, and persistent scan history remain future work.
+- [ ] Framework-specific compliance exports require independent validation against authoritative control requirements. The current evidence bundle is not a compliance report.
+- [ ] Production API deployment remains blocked until authentication, repository authorization, isolated workers, storage protection, retention, quotas, and tenant isolation are implemented and reviewed.
+- [ ] Multi-tenant RBAC, authenticated remote dashboard access, and persistent scan history remain future work.
+- [ ] Additional remediation previews should be added only when a safe patch can be generated without guessing application-specific values.
+- [ ] Optional Slack failure alerts require the owner to configure and test the webhook secret if operational notifications are required.
 
 ## Release decision
 
-**Current status: engineering hardening implemented; release approval still pending.** Owner-controlled governance and validation tasks are tracked in [issue #13](https://github.com/ZeroFluxAI/RepoSentinel/issues/13). Automated checks and workflow definitions provide evidence but do not replace independent review, repository protection configuration, an end-to-end tag-triggered release, confirmation of the vulnerability response owner, or production security controls. Do not describe RepoSentinel as a certified compliance product or expose the service foundation as a production API.
+**Status: automated engineering checks pass on the feature branch; v1.0 release approval is not yet justified.** The latest CI evidence is materially stronger than the earlier checklist, but the toolchain advisories, independent review, owner-controlled repository governance, vulnerability response ownership, end-to-end release validation, local acceptance, and PR integration remain outstanding. Do not describe RepoSentinel as a certified compliance product or expose the service foundation as a production API.

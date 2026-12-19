@@ -83,3 +83,58 @@ def test_html_report_shows_candidate_priority_evidence_and_escapes_text():
     assert "&lt;infra&gt;.yaml" in rendered
     assert "&lt;script&gt;bad()&lt;/script&gt;" in rendered
     assert "<script>bad()</script>" not in rendered
+
+def test_html_report_prominently_labels_limited_scan_coverage():
+    checks = {
+        name: "completed"
+        for name in (
+            "local-policy", "dockerfile-policy", "kubernetes-policy", "terraform-policy",
+            "api-secrets", "appsec-code", "gitleaks", "gitleaks-history", "semgrep", "pip-audit", "npm-audit", "osv-scanner",
+        )
+    }
+    checks["trivy-image"] = "not requested"
+    checks["gitleaks"] = "skipped: quick scan mode (built-in checks only)"
+    result = ScanResult(target="repo", checks=checks)
+    rendered = render_html(result)
+    assert "Scan coverage: limited" in rendered
+    assert "assessment inconclusive" in rendered
+    assert "11/12 applicable checks completed" in rendered
+    assert "1 skipped" in rendered
+    assert "Missing statuses: none" in rendered
+    assert "does not establish that the repository is secure" in rendered
+
+
+
+def test_html_report_displays_per_scanner_finding_breakdown():
+    result = ScanResult(target="repo", findings=[
+        Finding("osv-scanner", "high", "Advisory", "Review dependency."),
+        Finding("gitleaks", "warning", "Possible secret", "Redacted."),
+    ])
+    rendered = render_html(result)
+    assert "Findings by scanner" in rendered
+    assert "osv-scanner" in rendered
+    assert "gitleaks" in rendered
+    assert "Counts show reported findings, not unique vulnerabilities or exploitability." in rendered
+
+
+def test_html_report_displays_triage_hint_and_structured_dependency_context():
+    digest = Finding(
+        "gitleaks", "high", "Potential secret", "Redacted.", "packages/i18n/src/i18n.lock",
+        12, "generic-api-key", triage_classification="likely-generated-i18n-digest",
+        triage_note="Review required; no suppression was applied.",
+    )
+    dependency = Finding(
+        "osv-scanner", "high", "GHSA-1234: demo@1.0", "Advisory match.",
+        "bun.lock", rule_id="osv/abc", dependency_name="demo", dependency_version="1.0",
+        dependency_ecosystem="npm", advisory_id="GHSA-1234",
+        advisory_aliases=["CVE-2026-1234"], fixed_versions=["2.0"],
+        dependency_relationship="unknown", reachability_status="not-assessed",
+    )
+    rendered = render_html(ScanResult(target="repo", findings=[digest, dependency]))
+
+    assert "Triage hint:" in rendered
+    assert "likely-generated-i18n-digest" in rendered
+    assert "no suppression was applied" in rendered
+    assert "Dependency triage context" in rendered
+    assert "Reachability: not-assessed" in rendered
+    assert "Fixed versions in advisory: 2.0" in rendered

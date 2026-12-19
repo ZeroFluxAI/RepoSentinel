@@ -11,7 +11,7 @@ def _workflow(root, name):
 def test_ci_failure_notification_is_main_only_read_only_and_secret_gated():
     root = Path(__file__).resolve().parents[1]
     job = _workflow(root, "ci.yml")["jobs"]["notify-failure"]
-    assert job["needs"] == ["test", "build"]
+    assert job["needs"] == ["test", "build", "windows-smoke"]
     assert "failure()" in job["if"]
     assert "github.event_name != 'pull_request'" in job["if"]
     assert "github.ref == 'refs/heads/main'" in job["if"]
@@ -64,7 +64,7 @@ def test_ci_security_scanner_toolchain_uses_exact_reviewable_pins():
     root = Path(__file__).resolve().parents[1]
     pins = (root / "requirements-security.txt").read_text(encoding="utf-8")
     assert "pip-audit==2.10.1" in pins.splitlines()
-    assert "semgrep==1.189.0" in pins.splitlines()
+    assert "semgrep==1.190.0" in pins.splitlines()
     workflow = _workflow(root, "security.yml")
     install = next(step for step in workflow["jobs"]["scan"]["steps"] if step.get("name") == "Install RepoSentinel and scanners")
     assert "requirements-security.txt" in install["run"]

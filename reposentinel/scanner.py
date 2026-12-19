@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -14,6 +15,8 @@ import yaml
 from hcl2 import SerializationOptions
 from lark.exceptions import UnexpectedInput
 
+from .api_secrets import scan_api_secrets
+from .appsec_code import scan_appsec_code
 from .config import load_config
 from .container_scan import parse_trivy_report, validate_image_reference
 from .models import Finding, ScanResult
@@ -74,6 +77,16 @@ _UniqueKeyLoader.add_constructor(
 def _run(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     # Commands are fixed by RepoSentinel; repository content is never interpolated into argv.
     return subprocess.run(command, cwd=cwd, text=True, capture_output=True, check=False, timeout=180)
+
+
+def _run_optional(
+    command: list[str], cwd: Path
+) -> subprocess.CompletedProcess[str] | None:
+    """Run an optional scanner without allowing one tool timeout to abort the whole scan."""
+    try:
+        return _run(command, cwd)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
 
 
 def _workflow_action_references(document):
@@ -305,7 +318,9 @@ def _local_policy(root: Path, config: dict) -> list[Finding]:
     return findings
 
 
-def _parse_semgrep(result: subprocess.CompletedProcess[str]) -> list[Finding]:
+def _parse_semgrep(
+    result: subprocess.CompletedProcess[str], root: Path | None = None
+) -> list[Finding]:
     try:
         data = json.loads(result.stdout or "{}")
     except json.JSONDecodeError:
@@ -335,14 +350,67 @@ def _parse_semgrep(result: subprocess.CompletedProcess[str]) -> list[Finding]:
             severity,
             str(extra.get("message", "Semgrep finding")),
             str(metadata.get("technology", "")) or str(extra.get("message", "")),
-            item.get("path"),
+            _normalize_repo_path(item.get("path"), root),
             start.get("line"),
             item.get("check_id"),
         ))
     return findings
 
 
-def _parse_gitleaks(report: str) -> list[Finding]:
+def _normalize_repo_path(path: object, root: Path | None) -> str | None:
+    """Store scanner evidence paths relative to the scanned repository."""
+    if not path:
+        return None
+    candidate = Path(str(path))
+    if root is not None and candidate.is_absolute():
+        try:
+            return candidate.resolve().relative_to(root.resolve()).as_posix()
+        except (OSError, RuntimeError, ValueError):
+            pass
+    return candidate.as_posix()
+
+
+def _is_generated_i18n_digest(
+    path: str | None, rule_id: str, secret: object, match: object,
+    root: Path | None = None, line_number: object = None,
+) -> bool:
+    """Recognize only a narrow localization-digest shape; never suppress it.
+
+    The classification is a review hint. It remains a high-severity actionable
+    finding because a digest-shaped value could still be a credential.
+    """
+    if path != "packages/i18n/src/i18n.lock" or rule_id != "generic-api-key":
+        return False
+    line = match.strip() if isinstance(match, str) and len(match) <= 2048 else ""
+    # Gitleaks is invoked with --redact, so the JSON Secret/Match fields may
+    # contain redacted text. Re-read only the reported source line instead.
+    if root is not None and isinstance(line_number, int) and line_number > 0:
+        try:
+            target = (root / path).resolve()
+            target.relative_to(root.resolve())
+            source_lines = target.read_text(encoding="utf-8").splitlines()
+            if line_number <= len(source_lines):
+                line = source_lines[line_number - 1].strip()
+        except (OSError, UnicodeError, RuntimeError, ValueError):
+            return False
+    entry = re.fullmatch(
+        r"""["']([A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)+)["']\s*:\s*["']([0-9a-f]{32})["'],?""",
+        line,
+    )
+    if entry is None:
+        return False
+    if (
+        isinstance(secret, str)
+        and re.fullmatch(r"[0-9a-f]{32}", secret)
+        and entry.group(2) != secret
+    ):
+        return False
+    key_segments = re.split(r"[._-]", entry.group(1).lower())
+    sensitive_terms = ("api", "key", "token", "secret", "password", "credential", "auth", "private")
+    return not any(term in segment for segment in key_segments for term in sensitive_terms)
+
+
+def _parse_gitleaks(report: str, root: Path | None = None) -> list[Finding]:
     """Normalize Gitleaks JSON without ever copying secret or match values."""
     try:
         data = json.loads(report)
@@ -358,14 +426,23 @@ def _parse_gitleaks(report: str) -> list[Finding]:
             continue
         rule_id = str(item.get("RuleID") or "gitleaks/secret-detected")
         description = str(item.get("Description") or rule_id)
-        path = item.get("File")
+        path = _normalize_repo_path(item.get("File"), root)
         line = item.get("StartLine")
+        digest_hint = _is_generated_i18n_digest(
+            path, rule_id, item.get("Secret"), item.get("Match"), root, line
+        )
         findings.append(Finding(
             "gitleaks", "high", f"Potential secret: {description}",
             "A possible secret was detected. The secret value and matched text are intentionally redacted.",
-            str(path) if path else None,
+            path,
             line if isinstance(line, int) and line > 0 else None,
             rule_id,
+            triage_classification="likely-generated-i18n-digest" if digest_hint else None,
+            triage_note=(
+                "The finding matches a generated localization digest shape. This is a triage hint only: "
+                "the finding remains actionable and must be reviewed; no suppression was applied."
+                if digest_hint else None
+            ),
         ))
     return findings
 
@@ -460,9 +537,31 @@ def _parse_npm_audit(output: str) -> list[Finding]:
 
 
 
+def _dockerfile_files(root: Path) -> list[Path]:
+    """Find Dockerfiles throughout the repository without traversing generated trees."""
+    candidates = []
+    for current, directories, filenames in os.walk(root):
+        directories[:] = sorted(
+            name for name in directories if name not in _SCAN_EXCLUDED_DIRS
+        )
+        for filename in filenames:
+            if filename.startswith("Dockerfile") or filename.endswith(".Dockerfile"):
+                candidate = Path(current) / filename
+                # Do not follow repository-controlled symlinks outside the scan root.
+                if candidate.is_symlink():
+                    continue
+                try:
+                    candidate.resolve().relative_to(root.resolve())
+                except (OSError, RuntimeError, ValueError):
+                    continue
+                if candidate.is_file():
+                    candidates.append(candidate)
+    return sorted(candidates)
+
+
 def _dockerfile_policy(root: Path, strict: bool = False) -> list[Finding]:
-    """Check high-signal Dockerfile hardening practices."""
-    candidates = sorted(set(root.glob("Dockerfile*")) | set(root.glob("*.Dockerfile")))
+    """Check high-signal Dockerfile hardening practices across the repository."""
+    candidates = _dockerfile_files(root)
     findings = []
     for dockerfile in candidates:
         if not dockerfile.is_file():
@@ -734,13 +833,30 @@ def _kubernetes_policy(root: Path) -> list[Finding]:
 
 
 
+_SCAN_EXCLUDED_DIRS = frozenset({
+    ".git", ".hg", ".svn", ".venv", "venv", "__pycache__", "node_modules",
+    ".terraform", ".tox", ".mypy_cache", ".pytest_cache", ".ruff_cache",
+    ".next", ".nuxt", ".turbo", ".cache", "dist", "build", "coverage",
+    "vendor", "site-packages", "target",
+})
+
+
+def _terraform_files(root: Path) -> list[Path]:
+    """Walk once while pruning generated and dependency directories."""
+    candidates = []
+    for current, directories, filenames in os.walk(root):
+        directories[:] = sorted(
+            name for name in directories if name not in _SCAN_EXCLUDED_DIRS
+        )
+        for filename in filenames:
+            if filename.endswith(".tf"):
+                candidates.append(Path(current) / filename)
+    return sorted(candidates)
+
+
 def _terraform_policy(root: Path) -> list[Finding]:
     """Inspect Terraform resources for high-signal public-access and privilege risks."""
-    excluded = {".git", ".venv", "venv", "__pycache__", "node_modules", ".terraform"}
-    candidates = [
-        path for path in root.rglob("*.tf")
-        if not any(part in excluded for part in path.relative_to(root).parts)
-    ]
+    candidates = _terraform_files(root)
     findings = []
     for manifest in sorted(candidates):
         try:
@@ -1189,7 +1305,9 @@ def _terraform_policy(root: Path) -> list[Finding]:
                                     ))
     return findings
 
-def _load_gitleaks_report(report_path: Path, check: str) -> tuple[list[Finding], bool]:
+def _load_gitleaks_report(
+    report_path: Path, check: str, root: Path | None = None
+) -> tuple[list[Finding], bool]:
     """Load a Gitleaks report and fail closed when it is missing or malformed."""
     try:
         report = report_path.read_text(encoding="utf-8")
@@ -1198,7 +1316,9 @@ def _load_gitleaks_report(report_path: Path, check: str) -> tuple[list[Finding],
             check, "warning", "Gitleaks report unavailable",
             "The scanner did not produce a readable report; this check cannot be treated as clean.",
         )], False
-    findings = _parse_gitleaks(report)
+    findings = _parse_gitleaks(
+        report, root if check == "gitleaks" else None
+    )
     parse_failed = bool(findings) and findings[0].title in {
         "Could not parse Gitleaks report", "Invalid Gitleaks report"
     }
@@ -1212,40 +1332,102 @@ def scan(
     local_only: bool = False,
     profile: str = "balanced",
     images: list[str] | None = None,
+    respect_repository_config: bool = True,
+    progress_callback=None,
 ) -> ScanResult:
     root = root.resolve()
     if not root.is_dir():
         raise ValueError(f"Target is not a directory: {root}")
-    config = load_config(root, profile=profile)
+    config = load_config(root, profile=profile, respect_repository_config=respect_repository_config)
     image_references = [validate_image_reference(item) for item in (images or [])]
     if local_only and image_references:
         raise ValueError("Container image scanning requires external scanners; remove --local-only.")
     result = ScanResult(target=str(root))
     checks = config["checks"]
+    check_names = {
+        "local_policy": "local-policy",
+        "api_secrets": "api-secrets",
+        "appsec_code": "appsec-code",
+        "dockerfile_policy": "dockerfile-policy",
+        "kubernetes_policy": "kubernetes-policy",
+        "terraform_policy": "terraform-policy",
+        "gitleaks": "gitleaks",
+        "gitleaks_history": "gitleaks-history",
+        "semgrep": "semgrep",
+        "pip_audit": "pip-audit",
+        "npm_audit": "npm-audit",
+        "osv_scanner": "osv-scanner",
+    }
+    for config_name, report_name in check_names.items():
+        if not checks.get(config_name, True):
+            result.checks[report_name] = "skipped: disabled in configuration"
+
+    def report_progress(stage: str) -> None:
+        if progress_callback is not None:
+            progress_callback(stage)
 
     if checks.get("local_policy", True):
+        report_progress("Repository policy and workflow checks")
         result.findings.extend(_local_policy(root, config))
         result.checks["local-policy"] = "completed"
 
     if checks.get("dockerfile_policy", True):
+        report_progress("Dockerfile security checks")
         result.findings.extend(_dockerfile_policy(root, strict=config["policy"].get("strict_mode", False)))
         result.checks["dockerfile-policy"] = "completed"
 
     if checks.get("kubernetes_policy", True):
+        report_progress("Kubernetes manifest checks")
         result.findings.extend(_kubernetes_policy(root))
         result.checks["kubernetes-policy"] = "completed"
 
     if checks.get("terraform_policy", True):
+        report_progress("Terraform infrastructure checks")
         result.findings.extend(_terraform_policy(root))
         result.checks["terraform-policy"] = "completed"
 
+    if checks.get("appsec_code", True):
+        report_progress("Built-in application code security checks")
+        result.findings.extend(scan_appsec_code(root))
+        result.checks["appsec-code"] = "completed"
+    else:
+        result.checks["appsec-code"] = "skipped: disabled in configuration"
+
+    if checks.get("api_secrets", True):
+        report_progress("Built-in API key and credential detection")
+        result.findings.extend(scan_api_secrets(root))
+        result.checks["api-secrets"] = "completed"
+    else:
+        result.checks["api-secrets"] = "skipped: disabled in configuration"
+
     if local_only:
+        # Make the deliberately limited scan scope explicit in every report.
+        for name in ("gitleaks", "semgrep", "osv-scanner"):
+            if checks.get(name.replace("-", "_"), True):
+                result.checks[name] = "skipped: quick scan mode (built-in checks only)"
+            else:
+                result.checks[name] = "skipped: disabled in configuration"
+        if checks.get("gitleaks_history", True):
+            result.checks["gitleaks-history"] = "skipped: quick scan mode (built-in checks only)"
+        else:
+            result.checks["gitleaks-history"] = "skipped: disabled in configuration"
+        if checks.get("pip_audit", True):
+            result.checks["pip-audit"] = "skipped: quick scan mode (built-in checks only)"
+        else:
+            result.checks["pip-audit"] = "skipped: disabled in configuration"
+        if checks.get("npm_audit", True):
+            result.checks["npm-audit"] = "skipped: quick scan mode (built-in checks only)"
+        else:
+            result.checks["npm-audit"] = "skipped: disabled in configuration"
+        result.checks["trivy-image"] = "not requested"
+        report_progress("Finalizing findings and risk correlations")
         add_remediation_guidance(result)
         apply_suppressions(result, config.get("suppressions", []))
         result.deduplicate_findings()
         return result
 
     if checks.get("gitleaks", True):
+        report_progress("Secret detection")
         executable = shutil.which("gitleaks")
         if not executable:
             result.checks["gitleaks"] = "skipped: executable not installed"
@@ -1254,18 +1436,18 @@ def scan(
         else:
             with tempfile.TemporaryDirectory(prefix="reposentinel-gitleaks-") as temp_dir:
                 report_path = Path(temp_dir) / "gitleaks-report.json"
-                run = _run([
+                run = _run_optional([
                     executable, "dir", "--no-banner", "--redact",
                     "--report-format", "json", "--report-path", str(report_path), str(root),
                 ], root)
-                if run.returncode not in (0, 1):
+                if run is None or run.returncode not in (0, 1):
                     result.findings.append(Finding(
                         "gitleaks", "warning", "Gitleaks execution error",
                         "Gitleaks could not complete the scan; command output was withheld to prevent secret disclosure.",
                     ))
                     result.checks["gitleaks"] = "error"
                 else:
-                    parsed, report_ok = _load_gitleaks_report(report_path, "gitleaks")
+                    parsed, report_ok = _load_gitleaks_report(report_path, "gitleaks", root)
                     result.findings.extend(parsed)
                     result.checks["gitleaks"] = "completed" if report_ok else "error"
 
@@ -1274,100 +1456,143 @@ def scan(
                 if not git:
                     result.checks["gitleaks-history"] = "skipped: git executable not installed"
                 else:
-                    git_check = _run(
+                    git_check = _run_optional(
                         [git, "-C", str(root), "rev-parse", "--is-inside-work-tree"], root
                     )
-                    if git_check.returncode != 0 or git_check.stdout.strip() != "true":
+                    if git_check is None:
+                        result.findings.append(Finding(
+                            "gitleaks-history", "warning", "Git history inspection error",
+                            "Git could not inspect repository metadata within the execution boundary.",
+                        ))
+                        result.checks["gitleaks-history"] = "error"
+                    elif git_check.returncode != 0 or git_check.stdout.strip() != "true":
                         result.checks["gitleaks-history"] = "skipped: target is not a Git repository"
                     else:
-                        shallow_check = _run(
+                        shallow_check = _run_optional(
                             [git, "-C", str(root), "rev-parse", "--is-shallow-repository"], root
                         )
-                        is_shallow = (
-                            shallow_check.returncode == 0
-                            and shallow_check.stdout.strip() == "true"
-                        )
-                        if is_shallow:
+                        if shallow_check is None or shallow_check.returncode != 0:
                             result.findings.append(Finding(
-                                "gitleaks-history", "warning", "Git history is shallow",
-                                "Only commits available in this shallow clone can be scanned; fetch full history for complete coverage.",
+                                "gitleaks-history", "warning", "Git history inspection error",
+                                "Git could not determine whether repository history is shallow.",
                             ))
-                        with tempfile.TemporaryDirectory(prefix="reposentinel-git-history-") as temp_dir:
-                            report_path = Path(temp_dir) / "gitleaks-history.json"
-                            history_run = _run([
-                                executable, "git", "--no-banner", "--redact",
-                                "--report-format", "json", "--report-path", str(report_path), str(root),
-                            ], root)
-                            if history_run.returncode not in (0, 1):
+                            result.checks["gitleaks-history"] = "error"
+                        else:
+                            is_shallow = shallow_check.stdout.strip() == "true"
+                            if is_shallow:
                                 result.findings.append(Finding(
-                                    "gitleaks-history", "warning", "Gitleaks history scan error",
-                                    "Gitleaks could not complete the history scan; command output was withheld.",
+                                    "gitleaks-history", "warning", "Git history is shallow",
+                                    "Only commits available in this shallow clone can be scanned; fetch full history for complete coverage.",
                                 ))
-                                result.checks["gitleaks-history"] = "error"
-                            else:
-                                parsed, report_ok = _load_gitleaks_report(
-                                    report_path, "gitleaks-history"
-                                )
-                                result.findings.extend(parsed)
-                                result.checks["gitleaks-history"] = (
-                                    "error" if not report_ok
-                                    else "partial: shallow repository" if is_shallow
-                                    else "completed"
-                                )
+                            with tempfile.TemporaryDirectory(prefix="reposentinel-git-history-") as temp_dir:
+                                report_path = Path(temp_dir) / "gitleaks-history.json"
+                                history_run = _run_optional([
+                                    executable, "git", "--no-banner", "--redact",
+                                    "--report-format", "json", "--report-path", str(report_path), str(root),
+                                ], root)
+                                if history_run is None or history_run.returncode not in (0, 1):
+                                    result.findings.append(Finding(
+                                        "gitleaks-history", "warning", "Gitleaks history scan error",
+                                        "Gitleaks could not complete the history scan; command output was withheld.",
+                                    ))
+                                    result.checks["gitleaks-history"] = "error"
+                                else:
+                                    parsed, report_ok = _load_gitleaks_report(
+                                        report_path, "gitleaks-history", root
+                                    )
+                                    result.findings.extend(parsed)
+                                    result.checks["gitleaks-history"] = (
+                                        "error" if not report_ok
+                                        else "partial: shallow repository" if is_shallow
+                                        else "completed"
+                                    )
 
     if not checks.get("gitleaks", True) and checks.get("gitleaks_history", True):
         result.checks["gitleaks-history"] = "skipped: Gitleaks check is disabled"
 
     if checks.get("semgrep", True):
+        report_progress("Semgrep code analysis")
         executable = shutil.which("semgrep")
         if not executable:
             result.checks["semgrep"] = "skipped: executable not installed"
         else:
-            run = _run([executable, "scan", "--config", "auto", "--json", "--quiet", str(root)], root)
-            if run.returncode not in (0, 1):
+            command = [executable, "scan", "--config", "auto", "--json", "--quiet", "--no-git-ignore"]
+            for excluded in sorted(_SCAN_EXCLUDED_DIRS):
+                command.extend(["--exclude", f"**/{excluded}/**"])
+            command.append(str(root))
+            run = _run_optional(command, root)
+            if run is None or run.returncode not in (0, 1):
                 result.findings.append(Finding("semgrep", "warning", "Semgrep execution error",
                                                "Semgrep could not complete the scan; diagnostic output was withheld."))
                 result.checks["semgrep"] = "error"
             else:
-                result.findings.extend(_parse_semgrep(run))
-                result.checks["semgrep"] = "completed"
+                parsed = _parse_semgrep(run, root)
+                result.findings.extend(parsed)
+                invalid_report = bool(parsed) and parsed[0].title in {
+                    "Could not parse Semgrep output", "Invalid Semgrep report"
+                }
+                result.checks["semgrep"] = "error" if invalid_report else "completed"
 
-    if checks.get("pip_audit", True) and (root / "requirements.txt").exists():
+    requirements_files = sorted(root.glob("requirements*.txt"))
+    if checks.get("pip_audit", True) and not requirements_files:
+        result.checks["pip-audit"] = "not applicable: no root requirements*.txt files"
+    elif checks.get("pip_audit", True):
+        report_progress("Python dependency audit")
         executable = shutil.which("pip-audit")
         if not executable:
             result.checks["pip-audit"] = "skipped: executable not installed"
         else:
-            run = _run([executable, "-r", "requirements.txt", "--format", "json"], root)
-            if run.returncode not in (0, 1):
-                result.findings.append(Finding("pip-audit", "warning", "pip-audit execution error",
-                                               "pip-audit could not complete the scan; diagnostic output was withheld."))
-                result.checks["pip-audit"] = "error"
-            else:
-                result.findings.extend(_parse_pip_audit(run))
-                result.checks["pip-audit"] = "completed"
+            audit_errors = 0
+            for manifest in requirements_files:
+                run = _run_optional([
+                    executable, "-r", manifest.name, "--format", "json"
+                ], root)
+                if run is None or run.returncode not in (0, 1):
+                    audit_errors += 1
+                    result.findings.append(Finding(
+                        "pip-audit", "warning", "pip-audit execution error",
+                        f"pip-audit could not complete the scan for {manifest.name}; diagnostic output was withheld.",
+                        str(manifest.relative_to(root)),
+                    ))
+                else:
+                    parsed = _parse_pip_audit(run)
+                    result.findings.extend(parsed)
+                    if parsed and parsed[0].title in {
+                        "Could not parse pip-audit output", "Invalid pip-audit report"
+                    }:
+                        audit_errors += 1
+            result.checks["pip-audit"] = "error" if audit_errors else "completed"
 
 
+    if checks.get("npm_audit", True) and not (root / "package-lock.json").is_file():
+        result.checks["npm-audit"] = "not applicable: no package-lock.json"
     if checks.get("npm_audit", True) and (root / "package-lock.json").is_file():
+        report_progress("npm dependency audit")
         executable = shutil.which("npm")
         if not executable:
             result.checks["npm-audit"] = "skipped: npm executable not installed"
         else:
-            run = _run([
+            run = _run_optional([
                 executable, "audit", "--json", "--package-lock-only",
                 "--registry=https://registry.npmjs.org",
             ], root)
-            if run.returncode not in (0, 1):
+            if run is None or run.returncode not in (0, 1):
                 result.findings.append(Finding(
                     "npm-audit", "warning", "npm audit execution error",
                     "npm audit could not complete; diagnostic output was withheld.",
                 ))
                 result.checks["npm-audit"] = "error"
             else:
-                result.findings.extend(_parse_npm_audit(run.stdout))
-                result.checks["npm-audit"] = "completed"
+                parsed = _parse_npm_audit(run.stdout)
+                result.findings.extend(parsed)
+                invalid_report = bool(parsed) and parsed[0].title in {
+                    "Could not parse npm audit output", "Invalid npm audit report"
+                }
+                result.checks["npm-audit"] = "error" if invalid_report else "completed"
 
 
     if checks.get("osv_scanner", True):
+        report_progress("OSV vulnerability analysis")
         executable = shutil.which("osv-scanner")
         if not executable:
             result.checks["osv-scanner"] = "skipped: executable not installed"
@@ -1408,6 +1633,7 @@ def scan(
                         result.checks["osv-scanner"] = "error" if inconsistent else "completed"
 
     if image_references and checks.get("trivy_image", True):
+        report_progress("Container image vulnerability analysis")
         executable = shutil.which("trivy")
         if not executable:
             result.checks["trivy-image"] = "skipped: Trivy executable not installed"
@@ -1435,13 +1661,19 @@ def scan(
                         rule_id=f"trivy/execution-error/{image}",
                     ))
                     continue
-                result.findings.extend(parse_trivy_report(run.stdout, image))
+                parsed = parse_trivy_report(run.stdout, image)
+                result.findings.extend(parsed)
+                if parsed and parsed[0].title in {
+                    "Could not parse Trivy report", "Invalid Trivy report"
+                }:
+                    image_errors += 1
             result.checks["trivy-image"] = "error" if image_errors else "completed"
     elif image_references:
         result.checks["trivy-image"] = "skipped: disabled in configuration"
     else:
         result.checks["trivy-image"] = "not requested"
 
+    report_progress("Finalizing findings and risk correlations")
     add_remediation_guidance(result)
     apply_suppressions(result, config.get("suppressions", []))
     result.deduplicate_findings()

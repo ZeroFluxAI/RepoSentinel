@@ -18,30 +18,103 @@ _SEVERITIES = {
 }
 
 
+def _cvss_v3_score(vector: str) -> float | None:
+    """Calculate a CVSS v3.0/v3.1 base score from a complete base-metric vector."""
+    parts = vector.split("/")
+    if not parts or parts[0] not in {"CVSS:3.0", "CVSS:3.1"}:
+        return None
+    metrics = {}
+    for part in parts[1:]:
+        if ":" not in part:
+            return None
+        key, value = part.split(":", 1)
+        if key in metrics:
+            return None
+        metrics[key] = value
+
+    required = {"AV", "AC", "PR", "UI", "S", "C", "I", "A"}
+    if not required.issubset(metrics):
+        return None
+    values = {
+        "AV": {"N": 0.85, "A": 0.62, "L": 0.55, "P": 0.20},
+        "AC": {"L": 0.77, "H": 0.44},
+        "PR_U": {"N": 0.85, "L": 0.62, "H": 0.27},
+        "PR_C": {"N": 0.85, "L": 0.68, "H": 0.50},
+        "UI": {"N": 0.85, "R": 0.62},
+        "CIA": {"H": 0.56, "L": 0.22, "N": 0.0},
+    }
+    scope = metrics["S"]
+    if scope not in {"U", "C"}:
+        return None
+    try:
+        attack_vector = values["AV"][metrics["AV"]]
+        attack_complexity = values["AC"][metrics["AC"]]
+        privileges = values["PR_C" if scope == "C" else "PR_U"][metrics["PR"]]
+        user_interaction = values["UI"][metrics["UI"]]
+        confidentiality = values["CIA"][metrics["C"]]
+        integrity = values["CIA"][metrics["I"]]
+        availability = values["CIA"][metrics["A"]]
+    except KeyError:
+        return None
+
+    impact_subscore = 1 - (
+        (1 - confidentiality) * (1 - integrity) * (1 - availability)
+    )
+    if scope == "U":
+        impact = 6.42 * impact_subscore
+    else:
+        impact = 7.52 * (impact_subscore - 0.029) - 3.25 * (
+            impact_subscore - 0.02
+        ) ** 15
+    if impact <= 0:
+        return 0.0
+
+    exploitability = (
+        8.22 * attack_vector * attack_complexity * privileges * user_interaction
+    )
+    score = (
+        min(impact + exploitability, 10)
+        if scope == "U"
+        else min(1.08 * (impact + exploitability), 10)
+    )
+    # CVSS rounds upward to one decimal place rather than using bankers' rounding.
+    return int(score * 10 + 0.000001) / 10 if score * 10 == int(score * 10) else (
+        (int(score * 10) + 1) / 10
+    )
+
+
+def _score_severity(score: float) -> str:
+    if score >= 9:
+        return "critical"
+    if score >= 7:
+        return "high"
+    if score >= 4:
+        return "warning"
+    if score > 0:
+        return "low"
+    return "info"
+
+
 def _severity(vulnerability: dict) -> str:
     database_specific = vulnerability.get("database_specific")
     if isinstance(database_specific, dict):
         value = database_specific.get("severity")
         if isinstance(value, str) and value.upper() in _SEVERITIES:
             return _SEVERITIES[value.upper()]
-    for item in vulnerability.get("severity", []) if isinstance(vulnerability.get("severity"), list) else []:
+
+    scores = []
+    severity_items = vulnerability.get("severity")
+    for item in severity_items if isinstance(severity_items, list) else []:
         if not isinstance(item, dict):
             continue
         score = item.get("score")
         try:
             numeric = float(score)
         except (TypeError, ValueError):
-            continue
-        if 0 <= numeric <= 10:
-            if numeric >= 9:
-                return "critical"
-            if numeric >= 7:
-                return "high"
-            if numeric >= 4:
-                return "warning"
-            if numeric > 0:
-                return "low"
-    return "warning"
+            numeric = _cvss_v3_score(score) if isinstance(score, str) else None
+        if numeric is not None and 0 <= numeric <= 10:
+            scores.append(numeric)
+    return _score_severity(max(scores)) if scores else "warning"
 
 
 def _source_path(value: object, root: Path) -> str | None:
@@ -150,5 +223,13 @@ def parse_osv_report(output: str, root: Path) -> list[Finding]:
                     source_path,
                     rule_id=f"osv/{identity}",
                     remediation=remediation,
+                    dependency_name=name,
+                    dependency_version=version,
+                    dependency_ecosystem=ecosystem,
+                    advisory_id=identifier,
+                    advisory_aliases=aliases,
+                    fixed_versions=fixed,
+                    dependency_relationship="unknown",
+                    reachability_status="not-assessed",
                 ))
     return findings

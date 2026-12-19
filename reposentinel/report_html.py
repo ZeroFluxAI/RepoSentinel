@@ -15,6 +15,11 @@ h1, h2 { line-height: 1.2; }
 .metric, .finding, .checks { border: 1px solid #344955; border-radius: .7rem; padding: 1rem; background: #182630; }
 .metric { min-width: 130px; }
 .metric strong { display: block; font-size: 1.5rem; }
+.coverage { border: 1px solid #54758a; border-radius: .7rem; padding: 1rem; margin: 1rem 0; background: #182630; }
+.coverage.incomplete { border-color: #d97777; }
+.coverage.limited { border-color: #d6a64d; }
+.coverage h2 { margin-top: 0; }
+.coverage p { margin-bottom: 0; }
 .finding { margin: .8rem 0; }
 .attack-path { border-left: 4px solid #7a9; }
 .finding h3 { margin: .3rem 0 .6rem; }
@@ -33,8 +38,12 @@ def render_html(result, attack_paths=None) -> str:
     summary = result.to_dict()
     if attack_paths is None:
         attack_paths = build_attack_paths(result.findings)
+    coverage = summary["scan_coverage"]
+    risk_label = f"{summary['observed_risk_index']}/100 · {summary['observed_risk_rating']}"
+    if coverage["state"] != "complete":
+        risk_label += " · assessment inconclusive"
     metric_cards = [
-        ("Observed risk index", f"{summary['observed_risk_index']}/100 · {summary['observed_risk_rating']}"),
+        ("Observed risk index", risk_label),
         ("Total findings", summary["finding_count"]),
         ("Actionable", summary["actionable_count"]),
         ("Suppressed", summary["suppressed_count"]),
@@ -44,6 +53,38 @@ def render_html(result, attack_paths=None) -> str:
     metrics = "".join(
         f'<div class="metric"><strong>{escape(str(value))}</strong>{escape(label)}</div>'
         for label, value in metric_cards
+    )
+    coverage_state = escape(str(coverage["state"]))
+    coverage_banner = (
+        f'<section class="coverage {coverage_state}" aria-label="Scan coverage">'
+        f'<h2>Scan coverage: {coverage_state}</h2>'
+        f'<p>{coverage["completed_percent"]}% coverage · '
+        f'{coverage["checks_completed"]}/{coverage["checks_applicable"]} applicable checks completed. '
+        f'{coverage["checks_skipped"]} skipped · {coverage["checks_partial"]} partial · '
+        f'{coverage["checks_failed"]} errors · {coverage["checks_not_applicable"]} not applicable. '
+        f'Missing statuses: {escape(", ".join(coverage["checks_missing"]) or "none")}. '
+        f'{escape(str(coverage["note"]))}</p></section>'
+    )
+
+    breakdown_rows = "".join(
+        "<tr>"
+        f"<th scope='row'>{escape(str(check))}</th>"
+        f"<td>{values['total']}</td>"
+        f"<td>{values['actionable']}</td>"
+        f"<td>{values['suppressed']}</td>"
+        f"<td>{escape(', '.join(f'{severity}: {count}' for severity, count in values['by_severity'].items()))}</td>"
+        "</tr>"
+        for check, values in summary["finding_breakdown"].items()
+    )
+    breakdown_section = (
+        '<section class="checks" aria-label="Finding breakdown">'
+        "<h2>Findings by scanner</h2>"
+        "<p class='muted'>Counts show reported findings, not unique vulnerabilities or exploitability.</p>"
+        "<table><thead><tr><th scope='col'>Scanner</th><th scope='col'>Total</th>"
+        "<th scope='col'>Actionable</th><th scope='col'>Suppressed</th>"
+        "<th scope='col'>Severity</th></tr></thead>"
+        f"<tbody>{breakdown_rows or '<tr><td colspan=5>No findings.</td></tr>'}</tbody></table>"
+        "</section>"
     )
 
     checks = "".join(
@@ -112,6 +153,22 @@ def render_html(result, attack_paths=None) -> str:
             f"<p><strong>Local AI explanation (review before acting)</strong><br>{escape(finding.ai_explanation)}</p>"
             if finding.ai_explanation else ""
         )
+        triage_hint = (
+            f'<p class="muted"><strong>Triage hint:</strong> {escape(finding.triage_classification)}. '
+            f'{escape(finding.triage_note or "")}</p>'
+            if finding.triage_classification else ""
+        )
+        dependency_context = (
+            '<p><strong>Dependency triage context</strong><br>'
+            f'{escape(finding.dependency_ecosystem or "Unknown ecosystem")}: '
+            f'{escape(finding.dependency_name or "Unknown package")}@'
+            f'{escape(finding.dependency_version or "unknown")}. '
+            f'Advisory: {escape(finding.advisory_id or "unknown")}. '
+            f'Relationship: {escape(finding.dependency_relationship)}. '
+            f'Reachability: {escape(finding.reachability_status)}. '
+            f'Fixed versions in advisory: {escape(", ".join(finding.fixed_versions) or "none listed")}.</p>'
+            if finding.dependency_name else ""
+        )
         finding_cards.append(
             '<article class="finding">'
             f'<div class="severity {severity_class}">{escape(severity)} · {escape(state)}</div>'
@@ -120,6 +177,8 @@ def render_html(result, attack_paths=None) -> str:
             f"<p>{escape(finding.message)}</p>"
             f"{remediation}"
             f"{ai_explanation}"
+            f"{triage_hint}"
+            f"{dependency_context}"
             f'<p class="muted"><code>{escape(finding.rule_id or "no-rule-id")}</code></p>'
             "</article>"
         )
@@ -142,6 +201,8 @@ def render_html(result, attack_paths=None) -> str:
 <p class="muted">Target: {escape(result.target)}</p>
 </header>
 <section class="summary" aria-label="Scan summary">{metrics}</section>
+{coverage_banner}
+{breakdown_section}
 <section class="checks">
 <h2>Check status</h2>
 <ul>{checks or "<li>No check status recorded.</li>"}</ul>

@@ -187,6 +187,44 @@ packages:
     validate_sbom(bom)
 
 
+
+def test_sbom_includes_bun_lock_packages_and_scoped_names(tmp_path):
+    (tmp_path / "bun.lock").write_text(
+        """
+        {
+          // Bun lockfile comment
+          "lockfileVersion": 1,
+          "workspaces": {
+            "": {
+              "name": "demo",
+              "dependencies": {"react": "^19.0.0",},
+            },
+          },
+          "packages": {
+            "react": ["react@19.2.8", "", {"note": "https://example.com/a//b"}, "sha512-example",],
+            "@scope/tool": ["@scope/tool@2.1.0", "", {}, "sha512-example",],
+            "left-pad": ["left-pad@1.3.0", "", {}, "sha512-example",],
+            "alias": ["alias@npm:real-package@1.0.0", "", {}, "sha512-example",],
+          },
+        }
+        """,
+        encoding="utf-8",
+    )
+    bom = generate_sbom(tmp_path)
+    by_name = {item["name"]: item for item in bom["components"]}
+    assert by_name["react"]["purl"] == "pkg:npm/react@19.2.8"
+    assert by_name["@scope/tool"]["purl"] == "pkg:npm/%40scope/tool@2.1.0"
+    assert by_name["left-pad"]["version"] == "1.3.0"
+    assert "alias@npm:real-package" not in by_name
+    validate_sbom(bom)
+
+
+def test_invalid_bun_lockfile_shape_fails_clearly(tmp_path):
+    (tmp_path / "bun.lock").write_text('{"packages": []}', encoding="utf-8")
+    with pytest.raises(TypeError, match="packages section"):
+        generate_sbom(tmp_path)
+
+
 def test_sbom_rejects_malformed_pnpm_and_cargo_lockfiles(tmp_path):
     (tmp_path / "pnpm-lock.yaml").write_text("packages: []\n", encoding="utf-8")
     with pytest.raises(TypeError, match="packages section"):

@@ -36,3 +36,8 @@ A scan is immutable after completion. Re-scans create new scan IDs. Baselines ar
 ## Deferred implementation
 
 Authentication provider integration, RBAC, queueing, worker isolation, storage encryption, audit-log persistence, quotas, artifact retention, and deployment hardening remain implementation work. Do not expose the API publicly until those controls are implemented and reviewed.
+
+
+## Local browser interface
+
+The optional local web interface is served by `reposentinel-web` on `127.0.0.1` and invokes the existing scanner in-process. It is a single-user local tool, not a production multi-tenant service. See `docs/WEB_APP.md` for its operational and security boundaries.
