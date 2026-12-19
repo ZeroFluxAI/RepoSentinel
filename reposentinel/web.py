@@ -107,6 +107,13 @@ def _run_job(
                 finished_at=datetime.now(timezone.utc).isoformat(),
                 error=str(exc)[:500],
             )
+    except Exception as exc:  # noqa: BLE001 - keep unexpected worker failures from leaving jobs stuck.
+        with _JOBS_LOCK:
+            _JOBS[job_id].update(
+                status="failed",
+                finished_at=datetime.now(timezone.utc).isoformat(),
+                error=f"Unexpected scan error ({type(exc).__name__}). Check the local console for diagnostics.",
+            )
 
 
 def create_handler():
