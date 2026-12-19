@@ -178,3 +178,21 @@ def test_dashboard_renders_dependency_context_and_gitleaks_triage_hints():
     assert "item.triage_classification" in script
     assert "item.dependency_name" in script
     assert "item.reachability_status" in script
+
+def test_unexpected_worker_exception_marks_scan_as_failed(monkeypatch, tmp_path):
+    job_id = "unexpected-worker-error"
+    monkeypatch.setitem(web._JOBS, job_id, {"id": job_id, "status": "queued"})
+
+    def fail_scan(*_args, **_kwargs):
+        raise KeyError("sensitive internal detail")
+
+    monkeypatch.setattr(web, "scan", fail_scan)
+    web._run_job(job_id, tmp_path, "balanced", True)
+
+    try:
+        job = web._JOBS[job_id]
+        assert job["status"] == "failed"
+        assert "KeyError" in job["error"]
+        assert "sensitive internal detail" not in job["error"]
+    finally:
+        web._JOBS.pop(job_id, None)
