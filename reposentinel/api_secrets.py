@@ -70,7 +70,10 @@ def _looks_like_placeholder(value: str) -> bool:
     lowered = value.lower().strip()
     if lowered in _PLACEHOLDERS or lowered.startswith(("your_", "your-", "<", "$", "${", "{{")):
         return True
-    if any(marker in lowered for marker in ("example", "placeholder", "changeme", "replace_me", "dummy")):
+    if any(marker in lowered for marker in (
+        "example", "placeholder", "changeme", "replace_me", "dummy",
+        "from-the-users-shell",
+    )):
         return True
     return len(set(value)) < 5 or _entropy(value) < 3.0
 
