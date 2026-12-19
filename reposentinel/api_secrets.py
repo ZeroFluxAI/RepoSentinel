@@ -50,12 +50,14 @@ _PROVIDER_PATTERNS = (
     ("pem-private-key", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
 )
 _ASSIGNMENT = re.compile(
-    r"""(?i)\b([A-Za-z0-9_-]*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|client[_-]?secret|secret[_-]?access[_-]?key|secret[_-]?key|private[_-]?key|service[_-]?role[_-]?key|database[_-]?url|password|passwd|webhook[_-]?secret|jwt[_-]?secret|session[_-]?secret|credential|token|secret))\b\s*[:=]\s*["']?([A-Za-z0-9_./+=-]{16,})"""
+    r"""(?i)\b([A-Za-z0-9_-]*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|client[_-]?secret|secret[_-]?access[_-]?key|secret[_-]?key|private[_-]?key|service[_-]?role[_-]?key|database[_-]?url|password|passwd|webhook[_-]?secret|jwt[_-]?secret|session[_-]?secret|credential|token|secret))\b\s*[:=]\s*(?:"([^"\r\n]{16,})"|'([^'\r\n]{16,})'|([A-Za-z0-9_./+=-]{24,})(?=\s*(?:#.*)?$))"""
 )
 _PLACEHOLDERS = {
     "changeme", "change_me", "your_api_key", "your-api-key", "replace_me",
     "replace_this", "example", "sample", "dummy", "placeholder", "redacted",
     "null", "undefined", "none", "password123", "xxx", "xxxx",
+    "starter-key-value", "starter-secret-value", "starter-symlink-secret",
+    "from-the-users-shell",
 }
 
 
@@ -122,7 +124,8 @@ def scan_api_secrets(root: Path) -> list:
                     break
             else:
                 for match in _ASSIGNMENT.finditer(line):
-                    if _looks_like_placeholder(match.group(2)):
+                    value = next((item for item in match.groups()[1:] if item is not None), "")
+                    if _looks_like_placeholder(value):
                         continue
                     key_name = re.sub(r"[^a-z0-9]+", "-", match.group(1).lower()).strip("-")
                     findings.append(Finding(
