@@ -115,7 +115,11 @@ def scan_api_secrets(root: Path) -> list:
             # Provider-specific token formats are high-signal and don't require
             # an assignment name (common in frontend and generated config files).
             for rule_id, pattern in _PROVIDER_PATTERNS:
-                if pattern.search(line):
+                provider_match = pattern.search(line)
+                if provider_match and (
+                    rule_id == "pem-private-key"
+                    or not _looks_like_placeholder(provider_match.group(0))
+                ):
                     findings.append(Finding(
                         "api-secrets", "high", "Potential exposed API credential",
                         "A provider-shaped credential was detected in source/configuration. The value is redacted; rotate it if it was real and remove it from published code and history.",
