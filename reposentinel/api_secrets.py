@@ -75,6 +75,8 @@ def _looks_like_placeholder(value: str) -> bool:
         "from-the-users-shell",
     )):
         return True
+    if re.search(r"(?:0123456789|1234567890){2,}", lowered):
+        return True
     return len(set(value)) < 5 or _entropy(value) < 3.0
 
 
