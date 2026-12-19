@@ -10,14 +10,13 @@ Verified on feature branch `feature/web-dashboard`, commit `ed647dda614295bc4fab
 - [x] Windows installation/dashboard smoke test passed; 300 tests passed, Ruff was clean, and the dashboard health endpoint and static page responded successfully.
 - [x] Wheel and source distribution build, archive validation, wheel installation, CLI smoke test, and packaged dashboard assets passed.
 - [x] RepoSentinel Security Gate passed: Git-history secret scan, repository analysis, Semgrep, dependency checks, and isolated SARIF uploads succeeded.
-- [ ] Latest Onlook external-repository revalidation on this commit is still running. The most recent completed Onlook validation (commit `78d7284b9d8061c54901daf01ae47ad4f92453df`, target revision `3bc70ce2e0edb10fb038ef0431919882f42e5a8d`) completed with 100% applicable-check coverage and reported 388 findings (385 actionable), including 103 OSV dependency advisories. These are scanner findings requiring triage, not 388 confirmed exploitable vulnerabilities.
+- [x] Full Onlook external-repository validation passed on code commit `ed647dda614295bc4fabf6d935c59cb54e40c5a9`, scanning target revision `3871e71ef50e1527940894ce391e2aab95d8987d`: 100% of applicable checks completed; 343 findings (340 actionable), including 103 OSV dependency advisories and two critical dependency advisories. The built-in API-secret check reported 13 findings after false-positive reductions. These are scanner findings requiring triage, not confirmed exploitable vulnerabilities.
 - [x] CI actions are pinned to full commit SHAs and write-capable permissions are isolated to dedicated jobs.
 
 Evidence:
 - [Python CI — 300 tests across Python 3.10/3.11/3.12 and Windows](https://github.com/ZeroFluxAI/RepoSentinel/actions/runs/50452060883)
 - [RepoSentinel Security Gate](https://github.com/ZeroFluxAI/RepoSentinel/actions/runs/50452061049)
-- [Most recent completed Onlook validation](https://github.com/ZeroFluxAI/RepoSentinel/actions/runs/50215635744)
-- [Current Onlook revalidation](https://github.com/ZeroFluxAI/RepoSentinel/actions/runs/50452060878)
+- [Onlook external repository validation](https://github.com/ZeroFluxAI/RepoSentinel/actions/runs/50452060878)
 
 Automated checks are not an independent security review and do not replace local user acceptance or owner review.
 
