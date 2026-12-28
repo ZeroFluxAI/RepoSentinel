@@ -115,7 +115,7 @@ jobs:
 
   osv-scan:
     name: OSV-Scanner dependency vulnerability scan
-    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@b063649de1d90608953d3544d68935524358a428
     with:
       scan-args: |-
         --lockfile=requirements.txt
@@ -128,7 +128,7 @@ jobs:
 
   osv-toolchain-advisory:
     name: OSV-Scanner security-toolchain advisory report
-    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@b063649de1d90608953d3544d68935524358a428
     with:
       scan-args: |-
         --lockfile=requirements-security.txt
